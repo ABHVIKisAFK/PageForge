@@ -20,14 +20,19 @@ def convert_file(source: str | Path, output_dir: str | Path, fmt: str = "txt",
         doc = read_image(source, language=language)
     else:
         raise ValueError(f"Unsupported input type: {source.suffix}")
-    if ai_correct:\n        from .ai_corrector import correct_document\n        doc = correct_document(doc)\n    destination = Path(output_dir) / f"{source.stem}.{fmt}"
-    # Avoid overwriting when different input folders contain the same basename.
+    if ai_correct:
+        from .ai_corrector import correct_document
+        doc = correct_document(doc)
+    destination = Path(output_dir) / f"{source.stem}.{fmt}"
     if destination.exists():
-        destination = Path(output_dir) / f"{source.stem}_{abs(hash(str(source.resolve()))) & 0xffffffff:08x}.{fmt}"
+        import hashlib
+        suffix = hashlib.sha256(str(source.resolve()).encode()).hexdigest()[:8]
+        destination = Path(output_dir) / f"{source.stem}_{suffix}.{fmt}"
     return EXPORTERS[fmt](doc, destination)
 
 def batch_convert(input_dir: str | Path, output_dir: str | Path, fmt: str = "txt",
-                  recursive: bool = False, ocr: bool = True, language: str = "eng", ai_correct: bool = False) -> dict:
+                  recursive: bool = False, ocr: bool = True, language: str = "eng",
+                  ai_correct: bool = False) -> dict:
     root = Path(input_dir)
     if not root.is_dir():
         raise ValueError(f"Input directory does not exist: {root}")
