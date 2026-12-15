@@ -27,7 +27,7 @@ For Hindi OCR, install the Tesseract Hindi language data available for your Term
 
 ## Usage
 ```bash
-scribd2text extract sample.pdf --format docx
+scribd2text extract sample.pdf --format docx\nscribd2text extract https://example.org/public-file.pdf --format txt
 scribd2text extract scan.pdf --format txt --lang eng
 scribd2text extract page.jpg --format pdf
 scribd2text extract sample.pdf --format json --output output/document.json
