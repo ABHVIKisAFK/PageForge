@@ -48,4 +48,18 @@ pytest
 - Optional AI-assisted correction with uncertain text clearly flagged.
 - More robust Termux installation checks.
 
-AI correction is planned as an optional review layer, never as a source of fabricated text.
+AI correction is an optional, explicit opt-in proofreading layer. It sends page text to the configured provider, so only enable it for documents you are permitted to share. It never fills missing pages or silently replaces the source.
+
+### Configure optional AI proofreading
+Set credentials in your Termux shell (do not commit them to GitHub):
+```bash
+export SCRIBD2TEXT_AI_BASE_URL="https://api.groq.com/openai/v1"
+export SCRIBD2TEXT_AI_API_KEY="your-provider-key"
+export SCRIBD2TEXT_AI_MODEL="your-provider-model"
+```
+Then opt in per run:
+```bash
+scribd2text extract document.pdf --format docx --ai-correct
+scribd2text batch ./documents --format txt --recursive --ai-correct
+```
+Without the flag, text is never sent to an AI provider. The adapter uses an OpenAI-compatible chat-completions endpoint and has a 12,000-character per-page limit.
