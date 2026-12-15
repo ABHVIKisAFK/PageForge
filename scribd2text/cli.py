@@ -7,6 +7,7 @@ from urllib.parse import urlparse
 from .engine.ingestion import read_pdf, read_image, download_public_pdf, IngestionError
 from .engine.batch import batch_convert
 from .engine.ai_corrector import correct_document
+from .engine.quality import assess_document
 from .exporters.txt import export_txt
 from .exporters.json_export import export_json
 from .exporters.docx import export_docx
@@ -25,6 +26,12 @@ def main(argv=None):
     ex.add_argument("--lang", default="eng")
     ex.add_argument("--ai-correct", action="store_true",
                     help="Opt in to send extracted page text to your configured AI provider for proofreading.")
+
+    inspect = sub.add_parser("inspect", help="Extract and report document quality without exporting.")
+    inspect.add_argument("source")
+    inspect.add_argument("--no-ocr", action="store_true")
+    inspect.add_argument("--lang", default="eng")
+
     batch = sub.add_parser("batch", help="Convert all supported files in a directory.")
     batch.add_argument("input_dir")
     batch.add_argument("-f", "--format", choices=EXPORTERS, default="txt")
@@ -33,6 +40,7 @@ def main(argv=None):
     batch.add_argument("--no-ocr", action="store_true")
     batch.add_argument("--lang", default="eng")
     batch.add_argument("--ai-correct", action="store_true")
+
     args = parser.parse_args(argv)
     try:
         if args.command == "batch":
@@ -60,6 +68,16 @@ def main(argv=None):
                 doc = read_pdf(source, ocr=not args.no_ocr, language=args.lang)
             else:
                 doc = read_image(source, language=args.lang)
+
+            if args.command == "inspect":
+                report = assess_document(doc)
+                print(f"Pages: {report.page_count} | Pages with text: {report.pages_with_text}")
+                print(f"Empty pages: {report.empty_pages if report.empty_pages else 'none'}")
+                print(f"Low-confidence OCR pages: {report.low_confidence_pages if report.low_confidence_pages else 'none'}")
+                for warning in report.warnings:
+                    print(f"Warning: {warning}")
+                return 0
+
             if args.ai_correct:
                 doc = correct_document(doc)
             output = Path(args.output) if args.output else Path("output") / f"{source.stem}.{args.format}"
