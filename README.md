@@ -20,7 +20,7 @@ pkg install python tesseract
 python -m pip install --upgrade pip
 git clone https://github.com/ABHVIKisAFK/Scribd2text.git
 cd Scribd2text
-pip install -e ".[ocr,dev]"
+pip install -e ".[ocr,web,dev]"
 ```
 
 For Hindi OCR, install the Tesseract Hindi language data available for your Termux package setup, then use `--lang hin`.
@@ -35,7 +35,7 @@ scribd2text extract sample.pdf --format json --output output/document.json
 
 Without OCR extras, digital PDFs still work. Scanned pages need both the Python OCR extra and the Tesseract system executable.
 
-## Tests
+## Local browser interface\n\nStart the private, device-local web UI with:\n\n```bash\npython -m scribd2text.web\n```\n\nThen open `http://127.0.0.1:8765` on the same device. It binds to localhost only. Uploaded files are processed locally and removed after conversion; generated exports are kept in `~/Scribd2Text/output`.\n\n## Tests
 ```bash
 pip install -e ".[dev]"
 pytest
