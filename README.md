@@ -8,7 +8,9 @@ A Termux-friendly document extraction and conversion toolkit for files and pages
 - Preserve page boundaries and report OCR warnings/confidence.
 - Export to TXT, DOCX, PDF, and structured JSON.
 - Conservative text cleanup that does not invent missing words.
-- CLI with single-file extraction, quality inspection and recursive batch conversion.\n- Local-only browser interface with upload and export.\n- Optional AI proofreading through an OpenAI-compatible provider, enabled only by an explicit flag.
+- CLI with single-file extraction, quality inspection and recursive batch conversion.
+- Local-only browser interface with upload and export.
+- Optional AI proofreading through an OpenAI-compatible provider, enabled only by an explicit flag.
 
 ## Access rule
 Scribd2Text processes local files and directly reachable public PDF files. It does not bypass paywalls, logins, DRM, download restrictions, or protected page viewers. If a page is not available through an authorised route, provide a file you are allowed to use or stop.
