@@ -13,4 +13,5 @@ jobs:
         with:
           python-version: "3.11"
       - run: python -m pip install -e ".[dev]"
-      - run: python -m compileall -q scribd2text\n      - run: pytest -q
+      - run: python -m compileall -q scribd2text
+      - run: pytest -q
