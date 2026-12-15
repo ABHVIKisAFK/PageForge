@@ -1,6 +1,7 @@
 """Optional local-only browser interface. Start with: python -m scribd2text.web"""
 from pathlib import Path
 from uuid import uuid4
+import re
 from flask import Flask, request, render_template_string, send_file, abort
 from werkzeug.utils import secure_filename
 from .engine.ingestion import read_pdf, read_image, IMAGE_SUFFIXES
@@ -69,11 +70,14 @@ def extract():
 @app.get("/download/<name>")
 def download(name):
     # Only generated files in the dedicated output directory may be served.
-    if Path(name).name != name or not name.startswith(tuple("0123456789abcdef")):
+    if not re.fullmatch(r"[0-9a-f]{32}\\.(txt|docx|pdf|json)", name):
         abort(404)
     target = OUTPUTS / name
     if not target.is_file(): abort(404)
     return send_file(target, as_attachment=True, download_name=target.name)
 
-if __name__ == "__main__":
+def main():
     app.run(host="127.0.0.1", port=8765, debug=False)
+
+if __name__ == "__main__":
+    main()
