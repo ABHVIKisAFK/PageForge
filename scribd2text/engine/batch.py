@@ -10,7 +10,7 @@ EXPORTERS = {"txt": export_txt, "docx": export_docx, "pdf": export_pdf, "json": 
 SUPPORTED = IMAGE_SUFFIXES | {".pdf"}
 
 def convert_file(source: str | Path, output_dir: str | Path, fmt: str = "txt",
-                 ocr: bool = True, language: str = "eng") -> Path:
+                 ocr: bool = True, language: str = "eng", ai_correct: bool = False) -> Path:
     source = Path(source)
     if fmt not in EXPORTERS:
         raise ValueError(f"Unsupported export format: {fmt}")
@@ -20,14 +20,14 @@ def convert_file(source: str | Path, output_dir: str | Path, fmt: str = "txt",
         doc = read_image(source, language=language)
     else:
         raise ValueError(f"Unsupported input type: {source.suffix}")
-    destination = Path(output_dir) / f"{source.stem}.{fmt}"
+    if ai_correct:\n        from .ai_corrector import correct_document\n        doc = correct_document(doc)\n    destination = Path(output_dir) / f"{source.stem}.{fmt}"
     # Avoid overwriting when different input folders contain the same basename.
     if destination.exists():
         destination = Path(output_dir) / f"{source.stem}_{abs(hash(str(source.resolve()))) & 0xffffffff:08x}.{fmt}"
     return EXPORTERS[fmt](doc, destination)
 
 def batch_convert(input_dir: str | Path, output_dir: str | Path, fmt: str = "txt",
-                  recursive: bool = False, ocr: bool = True, language: str = "eng") -> dict:
+                  recursive: bool = False, ocr: bool = True, language: str = "eng", ai_correct: bool = False) -> dict:
     root = Path(input_dir)
     if not root.is_dir():
         raise ValueError(f"Input directory does not exist: {root}")
@@ -36,7 +36,7 @@ def batch_convert(input_dir: str | Path, output_dir: str | Path, fmt: str = "txt
     results = []
     for source in files:
         try:
-            output = convert_file(source, output_dir, fmt, ocr, language)
+            output = convert_file(source, output_dir, fmt, ocr, language, ai_correct)
             results.append({"source": str(source), "output": str(output), "status": "ok"})
         except Exception as exc:
             results.append({"source": str(source), "output": None, "status": "error", "error": str(exc)})
