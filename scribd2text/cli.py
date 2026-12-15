@@ -3,34 +3,42 @@ import argparse
 from pathlib import Path
 import sys
 from urllib.parse import urlparse
+
 from .engine.ingestion import read_pdf, read_image, download_public_pdf, IngestionError
-from .engine.batch import batch_convert\nfrom .engine.ai_corrector import correct_document
+from .engine.batch import batch_convert
+from .engine.ai_corrector import correct_document
 from .exporters.txt import export_txt
 from .exporters.json_export import export_json
 from .exporters.docx import export_docx
 from .exporters.pdf import export_pdf
+
+EXPORTERS = {"txt": export_txt, "docx": export_docx, "pdf": export_pdf, "json": export_json}
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="scribd2text", description="Extract and convert documents you can access.")
     sub = parser.add_subparsers(dest="command", required=True)
     ex = sub.add_parser("extract", help="Extract a local PDF/image or a directly accessible PDF URL.")
     ex.add_argument("source")
-    ex.add_argument("-f", "--format", choices=["txt", "docx", "pdf", "json"], default="txt")
+    ex.add_argument("-f", "--format", choices=EXPORTERS, default="txt")
     ex.add_argument("-o", "--output")
     ex.add_argument("--no-ocr", action="store_true")
-    ex.add_argument("--lang", default="eng")\n    ex.add_argument("--ai-correct", action="store_true", help="Opt in to send extracted page text to your configured AI provider for proofreading.")
+    ex.add_argument("--lang", default="eng")
+    ex.add_argument("--ai-correct", action="store_true",
+                    help="Opt in to send extracted page text to your configured AI provider for proofreading.")
     batch = sub.add_parser("batch", help="Convert all supported files in a directory.")
     batch.add_argument("input_dir")
-    batch.add_argument("-f", "--format", choices=["txt", "docx", "pdf", "json"], default="txt")
+    batch.add_argument("-f", "--format", choices=EXPORTERS, default="txt")
     batch.add_argument("-o", "--output-dir", default="output")
     batch.add_argument("-r", "--recursive", action="store_true")
     batch.add_argument("--no-ocr", action="store_true")
     batch.add_argument("--lang", default="eng")
+    batch.add_argument("--ai-correct", action="store_true")
     args = parser.parse_args(argv)
     try:
         if args.command == "batch":
             result = batch_convert(args.input_dir, args.output_dir, args.format,
-                                   args.recursive, not args.no_ocr, args.lang)
+                                   args.recursive, not args.no_ocr, args.lang,
+                                   args.ai_correct)
             print(f"Batch complete: {result['succeeded']}/{result['total']} succeeded; {result['failed']} failed.")
             for item in result["results"]:
                 print(f"[{item['status'].upper()}] {item['source']} -> {item['output'] or item.get('error')}")
@@ -52,13 +60,15 @@ def main(argv=None):
                 doc = read_pdf(source, ocr=not args.no_ocr, language=args.lang)
             else:
                 doc = read_image(source, language=args.lang)
-            exporters = {"txt": export_txt, "docx": export_docx, "pdf": export_pdf, "json": export_json}
+            if args.ai_correct:
+                doc = correct_document(doc)
             output = Path(args.output) if args.output else Path("output") / f"{source.stem}.{args.format}"
-            exporters[args.format](doc, output)
+            EXPORTERS[args.format](doc, output)
             print(f"Done: {output.resolve()}")
             print(f"Pages: {len(doc.pages)} | Characters: {len(doc.text)}")
             for page in doc.pages:
-                if page.warnings: print(f"Page {page.number} warning: {'; '.join(page.warnings)}")
+                if page.warnings:
+                    print(f"Page {page.number} warning: {'; '.join(page.warnings)}")
             return 0
         finally:
             if downloaded is not None:
