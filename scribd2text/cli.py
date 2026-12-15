@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 from urllib.parse import urlparse
 from .engine.ingestion import read_pdf, read_image, download_public_pdf, IngestionError
-from .engine.batch import batch_convert
+from .engine.batch import batch_convert\nfrom .engine.ai_corrector import correct_document
 from .exporters.txt import export_txt
 from .exporters.json_export import export_json
 from .exporters.docx import export_docx
@@ -18,7 +18,7 @@ def main(argv=None):
     ex.add_argument("-f", "--format", choices=["txt", "docx", "pdf", "json"], default="txt")
     ex.add_argument("-o", "--output")
     ex.add_argument("--no-ocr", action="store_true")
-    ex.add_argument("--lang", default="eng")
+    ex.add_argument("--lang", default="eng")\n    ex.add_argument("--ai-correct", action="store_true", help="Opt in to send extracted page text to your configured AI provider for proofreading.")
     batch = sub.add_parser("batch", help="Convert all supported files in a directory.")
     batch.add_argument("input_dir")
     batch.add_argument("-f", "--format", choices=["txt", "docx", "pdf", "json"], default="txt")
