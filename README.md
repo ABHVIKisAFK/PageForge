@@ -8,7 +8,7 @@ A Termux-friendly document extraction and conversion toolkit for files and pages
 - Preserve page boundaries and report OCR warnings/confidence.
 - Export to TXT, DOCX, PDF, and structured JSON.
 - Conservative text cleanup that does not invent missing words.
-- CLI designed for Android/Termux and desktop Python.
+- CLI with single-file extraction, quality inspection and recursive batch conversion.\n- Local-only browser interface with upload and export.\n- Optional AI proofreading through an OpenAI-compatible provider, enabled only by an explicit flag.
 
 ## Access rule
 Scribd2Text processes local files and directly reachable public PDF files. It does not bypass paywalls, logins, DRM, download restrictions, or protected page viewers. If a page is not available through an authorised route, provide a file you are allowed to use or stop.
@@ -27,15 +27,28 @@ For Hindi OCR, install the Tesseract Hindi language data available for your Term
 
 ## Usage
 ```bash
-scribd2text extract sample.pdf --format docx\nscribd2text extract https://example.org/public-file.pdf --format txt
+scribd2text extract sample.pdf --format docx
+scribd2text extract https://example.org/public-file.pdf --format txt
 scribd2text extract scan.pdf --format txt --lang eng
 scribd2text extract page.jpg --format pdf
-scribd2text extract sample.pdf --format json --output output/document.json\nscribd2text inspect sample.pdf\nscribd2text batch ./documents --format docx --recursive
+scribd2text extract sample.pdf --format json --output output/document.json
+scribd2text inspect sample.pdf
+scribd2text batch ./documents --format docx --recursive
 ```
 
 Without OCR extras, digital PDFs still work. Scanned pages need both the Python OCR extra and the Tesseract system executable.
 
-## Local browser interface\n\nStart the private, device-local web UI with:\n\n```bash\npython -m scribd2text.web\n```\n\nThen open `http://127.0.0.1:8765` on the same device. It binds to localhost only. Uploaded files are processed locally and removed after conversion; generated exports are kept in `~/Scribd2Text/output`.\n\n## Tests
+## Local browser interface
+
+Start the private, device-local web UI with:
+
+```bash
+python -m scribd2text.web
+```
+
+Then open `http://127.0.0.1:8765` on the same device. It binds to localhost only. Uploaded files are processed locally and removed after conversion; generated exports are kept in `~/Scribd2Text/output`.
+
+## Tests
 ```bash
 pip install -e ".[dev]"
 pytest
