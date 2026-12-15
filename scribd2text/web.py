@@ -70,7 +70,7 @@ def extract():
 @app.get("/download/<name>")
 def download(name):
     # Only generated files in the dedicated output directory may be served.
-    if not re.fullmatch(r"[0-9a-f]{32}\\.(txt|docx|pdf|json)", name):
+    if not re.fullmatch(r"[0-9a-f]{32}\.(txt|docx|pdf|json)", name):
         abort(404)
     target = OUTPUTS / name
     if not target.is_file(): abort(404)
