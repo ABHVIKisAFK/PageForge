@@ -51,7 +51,7 @@ def read_pdf(path: str | Path, ocr: bool = True, language: str = "eng", dpi: int
     try:
         pdf = fitz.open(source)
         for i, page in enumerate(pdf, 1):
-            text = clean_text(page.get_text("text"))
+            text = clean_text(page.get_text("text", sort=True))
             origin = "pdf_text"
             confidence = None
             warnings = []
