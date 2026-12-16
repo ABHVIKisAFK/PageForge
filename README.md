@@ -182,14 +182,24 @@ test -n "$BOWMARK_API_KEY" && echo "Bowmark key loaded"
 
 The key is optional for the documented Scribd MCP sign-in flow. Scribd2Text reads it from the environment and sends it only as an HTTPS bearer header when present. Never commit a real key, and rotate any key that has been exposed in chat or source control.
 
-Bulk text export is available for documents you own or have explicit permission to reproduce. Bowmark's `getDocumentText` returns the full text exposed for a public document; the result may not include original page layout. Export one or more documents as plain UTF-8 text:
+Bulk reconstruction is available for documents you own or have explicit permission to reproduce. Bowmark's `getDocumentText` supplies the source text. Scribd2Text turns that text into a clean, flowing document with paragraph spacing, heading detection, numbered and bulleted lists, and simple pipe-delimited tables. If the response includes explicit page text or form-feed page separators, those page boundaries are retained. Otherwise the text is reflowed naturally across the new document's pages rather than inventing original page breaks.
 
 ```bash
+# Reconstruct a PDF (default)
 scribd2text bowmark extract 123456789 --rights-confirmed
-scribd2text bowmark extract 123456789 987654321 --rights-confirmed
+
+# Create an editable Word document
+scribd2text bowmark extract 123456789 --rights-confirmed --format docx
+
+# Export multiple documents as PDFs
+scribd2text bowmark extract 123456789 987654321 --rights-confirmed --format pdf
+
+# JSON/text are also available
+scribd2text bowmark extract 123456789 --rights-confirmed --format json
+scribd2text bowmark extract 123456789 --rights-confirmed --format txt
 ```
 
-Files are written to `~/storage/downloads/Scribd2Text` on Termux when Android storage is available, otherwise to `output/`. Use `--output-dir PATH` to choose another folder and `--overwrite` to replace existing outputs. This export preserves the text Bowmark returns; it does not promise page layout, images, or formatting. The command requires the explicit `--rights-confirmed` acknowledgement and will not overwrite existing files by default.
+Files are written to `~/storage/downloads/Scribd2Text` on Termux when Android storage is available, otherwise to `output/`. Use `--output-dir PATH` to choose another folder and `--overwrite` to replace existing outputs. The reconstructed PDF/DOCX is a clean reflow, not a pixel-perfect copy: the source API must provide page geometry, fonts, images, and layout coordinates for those to be reproduced. The command requires the explicit `--rights-confirmed` acknowledgement and will not overwrite existing files by default.
 
 
 
