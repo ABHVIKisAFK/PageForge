@@ -37,6 +37,26 @@ def document_id_from_url(value: str) -> str:
     return match.group(1)
 
 
+def _document_text_arguments(tool: Any, document: str | int) -> dict[str, str]:
+    """Build the call arguments from the tool's advertised MCP input schema."""
+    schema = getattr(tool, "inputSchema", None) or {}
+    properties = schema.get("properties", {}) if isinstance(schema, dict) else {}
+    required = schema.get("required", []) if isinstance(schema, dict) else []
+    preferred = ("document_id", "id", "document", "scribd_url", "url")
+    key = next((name for name in preferred if name in properties), None)
+    if key is None and len(required) == 1 and required[0] in properties:
+        key = required[0]
+    if key is None:
+        raise BowmarkError(
+            "Bowmark's getDocumentText schema has no recognised document identifier argument. "
+            "Run 'scribd2text bowmark tools' and check the service schema."
+        )
+    value = str(document)
+    if key in {"scribd_url", "url"} and value.isdigit():
+        value = f"https://www.scribd.com/document/{value}"
+    return {key: value}
+
+
 def _decode_result(result: Any) -> Any:
     if getattr(result, "isError", False):
         details = []
@@ -119,10 +139,18 @@ class BowmarkScribdClient:
         return await self._call(("getDocument", "get_document", "scribd_get_document"), {"document": str(document)})
 
     async def get_document_text(self, document: str | int) -> Any:
-        """Read the full text Bowmark exposes for a document."""
-        return await self._call(("getDocumentText", "get_document_text", "scribd_get_document_text"), {
-            "document": str(document)
-        })
+        """Read full text, matching the argument name advertised by MCP tools/list."""
+        aliases = {"getdocumenttext", "get_document_text", "scribd_get_document_text"}
+        async with self._session() as session:
+            result = await session.list_tools()
+            tool = next((item for item in result.tools if item.name.lower() in aliases), None)
+            if tool is None:
+                available = ", ".join(sorted(item.name for item in result.tools))
+                raise BowmarkError(
+                    "Bowmark does not expose getDocumentText. Available tools: " + available
+                )
+            arguments = _document_text_arguments(tool, document)
+            return _decode_result(await session.call_tool(tool.name, arguments))
 
     async def ask_document(self, document: str | int, question: str) -> Any:
         return await self._call(("askDocument", "ask_document", "scribd_ask_document"), {
