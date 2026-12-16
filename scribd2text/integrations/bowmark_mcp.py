@@ -76,6 +76,17 @@ def _document_download_arguments(tool: Any, document: str | int, file_format: st
     return arguments
 
 
+def _unwrap_bowmark_envelope(value: Any) -> Any:
+    """Unwrap Bowmark's {ok, status, result, logs, error} response envelope."""
+    while (
+        isinstance(value, dict)
+        and "result" in value
+        and ("ok" in value or "status" in value)
+    ):
+        value = value["result"]
+    return value
+
+
 def _decode_result(result: Any) -> Any:
     if getattr(result, "isError", False):
         details = []
@@ -149,7 +160,7 @@ class BowmarkScribdClient:
                     f"Bowmark does not expose the expected tool ({', '.join(aliases)}). "
                     f"Available tools: {', '.join(sorted(available.values()))}"
                 )
-            return _decode_result(await session.call_tool(selected, arguments))
+            return _unwrap_bowmark_envelope(_decode_result(await session.call_tool(selected, arguments)))
 
     async def search_documents(self, query: str) -> Any:
         return await self._call(("searchDocuments", "search_documents", "scribd_search_documents"), {"query": query})
@@ -169,7 +180,7 @@ class BowmarkScribdClient:
                     "Bowmark does not expose getDocumentText. Available tools: " + available
                 )
             arguments = _document_text_arguments(tool, document)
-            return _decode_result(await session.call_tool(tool.name, arguments))
+            return _unwrap_bowmark_envelope(_decode_result(await session.call_tool(tool.name, arguments)))
 
     async def download_document(self, document: str | int, file_format: str = "pdf") -> Any:
         """Request the original file; callers must reject Bowmark's text-only fallback."""
