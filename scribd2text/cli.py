@@ -8,6 +8,7 @@ from .engine.ingestion import read_pdf, read_image, download_public_pdf, Ingesti
 from .engine.batch import batch_convert
 from .engine.ai_corrector import correct_document
 from .engine.quality import assess_document
+from .engine.doctor import diagnose
 from .exporters.txt import export_txt
 from .exporters.json_export import export_json
 from .exporters.docx import export_docx
@@ -33,6 +34,8 @@ def main(argv=None):
     inspect.add_argument("--no-ocr", action="store_true")
     inspect.add_argument("--lang", default="eng")
 
+    doctor = sub.add_parser("doctor", help="Check required packages and optional OCR/web support.")
+
     batch = sub.add_parser("batch", help="Convert all supported files in a directory.")
     batch.add_argument("input_dir")
     batch.add_argument("-f", "--format", choices=EXPORTERS, default="txt")
@@ -46,6 +49,13 @@ def main(argv=None):
 
     args = parser.parse_args(argv)
     try:
+        if args.command == "doctor":
+            report = diagnose()
+            for check in report["checks"]:
+                print(f"[{check['status'].upper()}] {check['name']}: {check['detail']}")
+            print(f"Required components missing: {report['required_missing']}")
+            return 1 if report["required_missing"] else 0
+
         if args.command == "batch":
             result = batch_convert(args.input_dir, args.output_dir, args.format,
                                    args.recursive, not args.no_ocr, args.lang,
