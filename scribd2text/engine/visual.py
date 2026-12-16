@@ -38,9 +38,10 @@ def read_image_sequence(directory: str | Path, language: str = "eng") -> Documen
             "No page images found. Add PNG, JPG, TIFF, BMP or WebP files to the folder."
         )
 
-    pages = []
+    # Validate the entire sequence before OCR starts. This catches duplicates
+    # even when optional OCR dependencies are not installed.
     seen_hashes = {}
-    for number, path in enumerate(files, 1):
+    for path in files:
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
         if digest in seen_hashes:
             previous = seen_hashes[digest]
@@ -48,6 +49,9 @@ def read_image_sequence(directory: str | Path, language: str = "eng") -> Documen
                 f"Duplicate page image: {path.name} matches {previous}; remove the duplicate."
             )
         seen_hashes[digest] = path.name
+
+    pages = []
+    for number, path in enumerate(files, 1):
         try:
             page_doc = read_image(path, language=language)
         except Exception as exc:
