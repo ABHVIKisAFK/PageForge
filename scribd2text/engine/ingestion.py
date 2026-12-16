@@ -20,7 +20,7 @@ class IngestionError(RuntimeError):
 
 
 def _validate_public_pdf_url(url: str):
-    """Reject URL forms and DNS answers that could target local/private networks."""
+    """Return a parsed URL and its validated public IP addresses."""
     try:
         parsed = urlparse(url)
         if (
@@ -46,28 +46,53 @@ def _validate_public_pdf_url(url: str):
 
         if not addresses or any(not address.is_global for address in addresses):
             raise IngestionError("URL host resolves to a non-public network address.")
-        return parsed
+        return parsed, frozenset(addresses)
     except IngestionError:
         raise
     except (OSError, UnicodeError, ValueError) as exc:
         raise IngestionError(f"Could not validate public PDF URL: {exc}") from exc
 
 
+def _connected_peer_ip(response) -> ipaddress.IPv4Address | ipaddress.IPv6Address:
+    """Read the actual socket peer, failing closed if the transport hides it."""
+    try:
+        connection = response.raw._connection
+        peer = connection.sock.getpeername()[0]
+        return ipaddress.ip_address(peer)
+    except (AttributeError, OSError, TypeError, ValueError, IndexError) as exc:
+        raise IngestionError("Could not verify the connected server IP address.") from exc
+
+
 def download_public_pdf(url: str, destination: str | Path) -> Path:
-    parsed = _validate_public_pdf_url(url)
+    parsed, validated_addresses = _validate_public_pdf_url(url)
     target = Path(destination)
     target.parent.mkdir(parents=True, exist_ok=True)
     total = 0
     try:
-        # Redirects are deliberately disabled: every destination must be supplied
-        # and validated explicitly rather than followed into a private network.
-        with requests.get(url, stream=True, timeout=(10, 30), allow_redirects=False) as r:
+        # Disable environment proxies so the peer-IP check verifies the origin
+        # connection rather than a user-configured proxy.
+        with requests.get(
+            url,
+            stream=True,
+            timeout=(10, 30),
+            allow_redirects=False,
+            proxies={"http": "", "https": ""},
+        ) as r:
             if 300 <= r.status_code < 400:
                 raise IngestionError("PDF URL returned a redirect. Use its final public HTTPS PDF URL.")
             r.raise_for_status()
             response_url = urlparse(r.url)
-            if response_url.scheme != "https" or response_url.hostname != parsed.hostname:
+            response_host = response_url.hostname.encode("idna").decode("ascii").lower() if response_url.hostname else ""
+            expected_host = parsed.hostname.encode("idna").decode("ascii").lower()
+            if response_url.scheme.lower() != "https" or response_host != expected_host:
                 raise IngestionError("PDF response changed host or used a non-HTTPS URL.")
+
+            # DNS may change between validation and connect. Verify the actual
+            # TCP peer before reading any response body.
+            peer_ip = _connected_peer_ip(r)
+            if not peer_ip.is_global or peer_ip not in validated_addresses:
+                raise IngestionError("Connected server IP did not match the validated public DNS result.")
+
             ctype = r.headers.get("Content-Type", "").lower()
             if "pdf" not in ctype and not response_url.path.lower().endswith(".pdf"):
                 raise IngestionError("URL did not return a direct PDF file.")
@@ -88,40 +113,45 @@ def download_public_pdf(url: str, destination: str | Path) -> Path:
         raise
     return target
 
+
 def read_pdf(path: str | Path, ocr: bool = True, language: str = "eng", dpi: int = 180) -> Document:
     source = Path(path)
-    if not source.is_file(): raise IngestionError(f"File not found: {source}")
+    if not source.is_file():
+        raise IngestionError(f"File not found: {source}")
     pages = []
     try:
-        pdf = fitz.open(source)
-        for i, page in enumerate(pdf, 1):
-            text = clean_text(page.get_text("text", sort=True))
-            origin = "pdf_text"
-            confidence = None
-            warnings = []
-            if len(text.strip()) < 20 and ocr:
-                try:
-                    pix = page.get_pixmap(dpi=dpi, alpha=False)
-                    image = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
-                    text, confidence = image_to_text(image, language)
-                    text = clean_text(text)
-                    origin = "ocr"
-                    if not text: warnings.append("No text detected on this page.")
-                except Exception as exc:
-                    warnings.append(f"OCR unavailable: {exc}")
-            elif len(text.strip()) < 20:
-                warnings.append("Very little embedded text; try OCR mode.")
-            pages.append(Page(i, text, origin, confidence, warnings))
-        metadata = dict(pdf.metadata or {})
-        pdf.close()
+        with fitz.open(source) as pdf:
+            for i, page in enumerate(pdf, 1):
+                text = clean_text(page.get_text("text", sort=True))
+                origin = "pdf_text"
+                confidence = None
+                warnings = []
+                if len(text.strip()) < 20 and ocr:
+                    try:
+                        pix = page.get_pixmap(dpi=dpi, alpha=False)
+                        image = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
+                        text, confidence = image_to_text(image, language)
+                        text = clean_text(text)
+                        origin = "ocr"
+                        if not text:
+                            warnings.append("No text detected on this page.")
+                    except Exception as exc:
+                        warnings.append(f"OCR unavailable: {exc}")
+                elif len(text.strip()) < 20:
+                    warnings.append("Very little embedded text; try OCR mode.")
+                pages.append(Page(i, text, origin, confidence, warnings))
+            metadata = dict(pdf.metadata or {})
     except Exception as exc:
         raise IngestionError(f"Could not read PDF: {exc}") from exc
     return Document(metadata.get("title") or source.stem, str(source), pages, metadata)
 
+
 def read_image(path: str | Path, language: str = "eng") -> Document:
     source = Path(path)
-    if source.suffix.lower() not in IMAGE_SUFFIXES: raise IngestionError("Unsupported image type.")
-    if not source.is_file(): raise IngestionError(f"File not found: {source}")
+    if source.suffix.lower() not in IMAGE_SUFFIXES:
+        raise IngestionError("Unsupported image type.")
+    if not source.is_file():
+        raise IngestionError(f"File not found: {source}")
     try:
         with Image.open(source) as im:
             text, confidence = image_to_text(im.convert("RGB"), language)
