@@ -18,7 +18,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Detect suspicious files and indicators
+      - name: Detect monitored files and indicators
         id: scan
         shell: bash
         env:
@@ -27,36 +27,45 @@ jobs:
         run: |
           set -euo pipefail
 
-          if [[ "$BEFORE" =~ ^0+$ ]]; then
-            CHANGED="$(git ls-tree -r --name-only "$AFTER")"
-          else
-            CHANGED="$(git diff --diff-filter=AM --name-only "$BEFORE" "$AFTER")"
-          fi
-
           ALERTS=""
-          while IFS= read -r file; do
-            [[ -z "$file" ]] && continue
+
+          scan_file() {
+            local file="$1"
+            [[ -z "$file" ]] && return 0
 
             case "$file" in
               .github/setup.js|.claude/settings.json|.claude/settings.local.json|.gemini/settings.json|.gemini/settings.local.json|*cheopis*|*deploy-pipeline-action*)
-                ALERTS+=$'\n- Monitored path: '"$file"
+                ALERTS+=$'\n- Monitored path: ' "$file"
                 ;;
             esac
 
-            # Do not scan this workflow's own source: it necessarily contains
-            # the indicator strings used by this detector.
+            # This workflow contains its own indicator strings, so exclude it
+            # from content scanning to avoid a permanent self-alert.
             if [[ "$file" != ".github/workflows/security-watch.yml" && -f "$file" ]] &&
                grep -IqiE 'cheopis|deploy-pipeline-action' -- "$file"; then
-              ALERTS+=$'\n- Monitored indicator found in file: '"$file"
+              ALERTS+=$'\n- Monitored indicator found in file: ' "$file"
             fi
-          done <<< "$CHANGED"
+          }
+
+          if [[ "$BEFORE" =~ ^0+$ ]]; then
+            while IFS= read -r -d '' file; do
+              scan_file "$file"
+            done < <(git ls-tree -r --name-only -z "$AFTER")
+          else
+            # --no-renames makes both sides of a rename visible. NUL-delimited
+            # paths keep unusual filenames from being split or misinterpreted.
+            while IFS= read -r -d '' file; do
+              scan_file "$file"
+            done < <(git diff --no-renames --name-only -z "$BEFORE" "$AFTER")
+          fi
 
           if [[ -n "$ALERTS" ]]; then
+            DELIMITER="$(python -c 'import uuid; print(uuid.uuid4().hex)')"
             {
               echo "found=true"
-              echo "details<<EOF"
+              echo "details<<$DELIMITER"
               printf '%s\n' "$ALERTS"
-              echo "EOF"
+              echo "$DELIMITER"
             } >> "$GITHUB_OUTPUT"
           else
             echo "found=false" >> "$GITHUB_OUTPUT"
