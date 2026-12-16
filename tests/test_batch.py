@@ -126,3 +126,12 @@ def test_resume_manifest_survives_output_directory_move(tmp_path, monkeypatch):
     result = batch.batch_convert(source.parent, moved, resume=True)
 
     assert result["skipped"] == 1
+
+def test_resume_rejects_wrong_manifest_shape(tmp_path):
+    source = tmp_path / "docs"
+    source.mkdir()
+    output = tmp_path / "out"
+    output.mkdir()
+    (output / batch.MANIFEST_NAME).write_text("[]", encoding="utf-8")
+    with pytest.raises(ValueError, match="invalid resume manifest"):
+        batch.batch_convert(source, output, resume=True)
