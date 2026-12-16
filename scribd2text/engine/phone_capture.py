@@ -121,6 +121,23 @@ def _capture_png(destination: Path) -> None:
         shared_file.unlink(missing_ok=True)
 
 
+def _foreground_package() -> str:
+    """Return the resumed Android app package, if Android reports one."""
+    raw = _rish("dumpsys activity activities", timeout=15).decode("utf-8", "replace")
+    for line in raw.splitlines():
+        if "topResumedActivity" not in line and "mResumedActivity" not in line:
+            continue
+        match = re.search(r"\\b(?:u\\d+\\s+)?([A-Za-z0-9_.]+)/", line)
+        if match:
+            return match.group(1)
+    return ""
+
+
+def _is_scribd_foreground() -> bool:
+    """Only capture while the Scribd app itself is the foreground activity."""
+    return "scribd" in _foreground_package().casefold()
+
+
 def _signature(path: Path) -> bytes:
     with Image.open(path) as source:
         image = source.convert("L")
@@ -200,7 +217,7 @@ def capture_viewer(
     url: str,
     language: str = "eng",
     max_screens: int = 250,
-    scroll_wait: float = 3.0,
+    scroll_wait: float = 1.0,
     confirm_ready: bool = True,
     progress=None,
     original_pages_dir: str | Path | None = None,
@@ -234,9 +251,9 @@ def capture_viewer(
         if opened.returncode:
             raise PhoneCaptureError(opened.stderr.strip() or "Could not return the browser to the foreground.")
 
-    # Allow the browser to finish rendering before the first screenshot. The
-    # web UI calls this with confirm_ready=False after its separate prepare step.
-    time.sleep(2.0)
+    # Give Android a brief moment to hand the URL to the Scribd app. The loop
+    # below waits for Scribd to become foreground before taking any screenshot.
+    time.sleep(0.5)
 
     pages: list[Page] = []
     records = []
@@ -259,9 +276,17 @@ def capture_viewer(
                     stopped_by_user = True
                     stop_reason = "stopped_by_user"
                     break
+                if not _is_scribd_foreground():
+                    if progress:
+                        progress(screens_seen, len(pages), "waiting_for_scribd")
+                    time.sleep(0.5)
+                    continue
                 image_path = root / f"screen_{index:04d}.png"
                 _capture_png(image_path)
-                _wait_for_render_stable(image_path)
+                # If the user switched apps during the screenshot, discard it.
+                if not _is_scribd_foreground():
+                    image_path.unlink(missing_ok=True)
+                    continue
                 screens_seen = index
                 signature = _signature(image_path)
                 if previous_signature is not None and signature == previous_signature:
@@ -295,15 +320,15 @@ def capture_viewer(
                         previous_text = text
 
                 if progress:
-                    progress(index, len(pages))
+                    progress(index, len(pages), "capturing")
                 previous_signature = signature
+                # Scribd's app turns document pages with a horizontal
+                # right-to-left gesture, not a vertical scroll.
                 _rish(
-                    f"input swipe {width // 2} {int(height * 0.80)} "
-                    f"{width // 2} {int(height * 0.32)} 420"
+                    f"input swipe {int(width * 0.82)} {height // 2} "
+                    f"{int(width * 0.18)} {height // 2} 320"
                 )
-                # Three seconds is the minimum settling interval; the next
-                # capture is compared with the previous screen before OCR.
-                # Short intervals keep the UI Stop control responsive.
+                # Let the page-turn animation settle before the next capture.
                 deadline = time.monotonic() + scroll_wait
                 while time.monotonic() < deadline:
                     if stop_event is not None and stop_event.is_set():

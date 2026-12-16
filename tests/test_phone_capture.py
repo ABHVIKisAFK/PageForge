@@ -75,6 +75,8 @@ def test_capture_viewer_scrolls_ocr_and_stops_at_bottom(tmp_path, monkeypatch):
     import builtins
 
     monkeypatch.setattr(phone, "_screen_size", lambda: (1080, 2400))
+    monkeypatch.setattr(phone, "_is_scribd_foreground", lambda: True)
+    monkeypatch.setattr(phone, "_is_scribd_foreground", lambda: True)
     monkeypatch.setattr(phone.shutil, "which", lambda name: "/usr/bin/termux-open-url")
     monkeypatch.setattr(
         phone.subprocess, "run",
@@ -122,6 +124,7 @@ def test_capture_viewer_scrolls_ocr_and_stops_at_bottom(tmp_path, monkeypatch):
     assert doc.metadata["viewer_page_labels"] == ["1/3", "3/3"]
     assert doc.metadata["page_sequence_check"]["missing_labels"] == [2]
     assert len(swipe_commands) == 4
+    assert all("input swipe 885 1200 194 1200 320" in command for command in swipe_commands)
     assert doc.metadata["end_detection"] == "two consecutive unchanged screen captures"
 
 

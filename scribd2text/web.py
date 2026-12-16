@@ -144,7 +144,7 @@ startPhone.addEventListener('click',async()=>{
         phoneStatus.append(label,txtLink,separator,pdfLink);activePhoneJob=null;startPhone.disabled=false;preparePhone.disabled=false;stopPhone.disabled=true;return;
       }
       if(state.status==='error'){phoneStatus.textContent='Capture failed: '+state.error;activePhoneJob=null;startPhone.disabled=false;preparePhone.disabled=false;stopPhone.disabled=true;return}
-      phoneStatus.textContent='Capturing screen '+(state.screen||0)+' · '+(state.segments||0)+' text segments. Switch back here when finished.';
+      phoneStatus.textContent=state.phase==='waiting_for_scribd'?'Paused · switch back to the Scribd app to continue.':'Capturing screen '+(state.screen||0)+' · '+(state.segments||0)+' text segments.';
       setTimeout(poll,2000);
     };
     setTimeout(poll,1500);
@@ -283,9 +283,9 @@ def _phone_worker(job_id, url, language):
         pdf_target = OUTPUTS / f"{job_id}.pdf"
         with tempfile.TemporaryDirectory(prefix=f"{job_id}-screens-", dir=OUTPUTS) as capture_dir:
             doc = capture_viewer(
-                url, language=language, max_screens=250, scroll_wait=3.0,
+                url, language=language, max_screens=250, scroll_wait=1.0,
                 confirm_ready=False,
-                progress=lambda screen, segments: job.update(screen=screen, segments=segments),
+                progress=lambda screen, segments, phase="capturing": job.update(screen=screen, segments=segments, phase=phase),
                 original_pages_dir=capture_dir,
                 stop_event=_PHONE_STOP_EVENTS[job_id],
             )
