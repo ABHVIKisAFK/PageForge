@@ -31,7 +31,7 @@ def document_id_from_url(value: str) -> str:
         "scribd.com", "www.scribd.com", "m.scribd.com"
     }:
         raise ValueError("Enter a Scribd document URL or numeric document ID.")
-    match = re.search(r"/document/(\\d+)(?:/|$)", parsed.path)
+    match = re.search(r"/document/(\d+)(?:/|$)", parsed.path)
     if not match:
         raise ValueError("The URL does not contain a Scribd document ID.")
     return match.group(1)
