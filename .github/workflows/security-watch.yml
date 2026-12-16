@@ -38,13 +38,16 @@ jobs:
             [[ -z "$file" ]] && continue
 
             case "$file" in
-              .github/setup.js|.claude/settings.json|.gemini/settings.json|*cheopis*)
-                ALERTS+=$'\n- Suspicious path: '"$file"
+              .github/setup.js|.claude/settings.json|.claude/settings.local.json|.gemini/settings.json|.gemini/settings.local.json|*cheopis*|*deploy-pipeline-action*)
+                ALERTS+=$'\n- Monitored path: '"$file"
                 ;;
             esac
 
-            if [[ -f "$file" ]] && grep -IqiE 'cheopis|deploy-pipeline-action' "$file"; then
-              ALERTS+=$'\n- Suspicious indicator found in: '"$file"
+            # Do not scan this workflow's own source: it necessarily contains
+            # the indicator strings used by this detector.
+            if [[ "$file" != ".github/workflows/security-watch.yml" && -f "$file" ]] &&
+               grep -IqiE 'cheopis|deploy-pipeline-action' -- "$file"; then
+              ALERTS+=$'\n- Monitored indicator found in file: '"$file"
             fi
           done <<< "$CHANGED"
 
@@ -68,7 +71,7 @@ jobs:
           ACTOR: ${{ github.actor }}
         run: |
           gh issue create \
-            --title "Security alert: suspicious file or indicator detected" \
+            --title "Security alert: monitored file or indicator detected" \
             --body "$(cat <<EOF
           @ABHVIKisAFK
 
@@ -80,6 +83,6 @@ jobs:
           **Findings:**
           $ALERT_DETAILS
 
-          Do not run or open suspicious scripts until they have been reviewed. This alert is a signal for manual investigation, not proof of malware.
+          This is a detection signal, not proof of malware. Review the changed file and commit before running or merging anything suspicious.
           EOF
           )"
