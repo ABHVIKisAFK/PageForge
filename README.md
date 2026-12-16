@@ -19,9 +19,9 @@ It works with files on your device and direct links to public PDF files. It does
 
 ## Install on Android with Termux
 
-You only need to do this setup once.
+Follow the section for the way you downloaded the project. You only need to install the Termux packages once.
 
-**1. Install the required packages**
+### 1. Prepare Termux
 
 Open Termux and run:
 
@@ -30,50 +30,61 @@ pkg update && pkg upgrade
 pkg install python git tesseract unzip
 ```
 
-**2. Download the project**
-
-Choose the method that matches the repository's visibility.
-
-### If the GitHub repository is public
-
-You can clone it directly from Termux:
-
-```bash
-git clone https://github.com/ABHVIKisAFK/Scribd2text.git
-cd Scribd2text
-```
-
-### If the GitHub repository is private
-
-A private repository cannot be cloned anonymously. You must be signed in to a GitHub account that has permission to access it.
-
-1. Open the repository page in your browser and sign in to GitHub.
-2. Open the private Scribd2Text repository.
-3. Tap **Code**, then choose **Download ZIP**.
-4. Wait for the ZIP file to finish downloading.
-5. In Termux, allow storage access and extract it:
+Give Termux access to your phone's shared storage. Run this command:
 
 ```bash
 termux-setup-storage
+```
+
+Android will show a permission prompt. Tap **Allow**. You only need to do this once. If Android does not show a prompt, storage access may already be enabled.
+
+### 2. Download the project
+
+#### Option A: Download ZIP (recommended for private repositories)
+
+1. Open the Scribd2Text repository page in your browser and sign in to an account that has access.
+2. Tap **Code**, then **Download ZIP**.
+3. Wait for the ZIP to finish downloading.
+4. Return to Termux and run these commands one at a time:
+
+```bash
 cd ~/storage/downloads
+ls
+```
+
+Check the filename shown by `ls`. For the standard GitHub download, continue with:
+
+```bash
 unzip Scribd2text-main.zip
 cd Scribd2text-main
 ```
 
-If the downloaded ZIP has a slightly different filename, use that filename in the `unzip` command. GitHub may also name the extracted folder after the repository's default branch.
+If your ZIP has a different name, replace `Scribd2text-main.zip` with the exact filename shown by `ls`. If the extracted folder has a different name, use that folder name in the `cd` command.
 
-**Important:** Do not enter your normal GitHub account password into a `git clone` prompt. For private repositories, Git command-line access needs a properly configured SSH key or a personal access token. Downloading the ZIP through the browser is the simpler option if you do not want to set that up.
+**Important:** Do not type the next command while Android is waiting for a storage permission answer. Tap **Allow** first, wait for the Termux prompt to return, and then enter the commands above. Also, do not run `cd` by itself: that takes you back to Termux's home folder.
 
-**3. Install Scribd2Text**
+#### Option B: Clone a public repository
 
-Make sure you are inside the extracted or cloned `Scribd2text` project folder, then run:
+If the repository is public, you can clone it directly:
+
+```bash
+cd ~
+git clone https://github.com/ABHVIKisAFK/Scribd2text.git
+cd Scribd2text
+```
+
+A private repository cannot be cloned anonymously. For command-line access to a private repository, configure an SSH key or a personal access token first. Never enter your normal GitHub account password at a Git prompt.
+
+### 3. Install Scribd2Text
+
+You must be inside the project folder (the folder containing `pyproject.toml`). Run:
 
 ```bash
 python -m pip install --upgrade pip
-pip install -e ".[ocr,web]"
+python -m pip install -e ".[ocr,web]"
 ```
 
-That's it. Check that everything is ready:
+Check the installation:
 
 ```bash
 scribd2text doctor
@@ -83,10 +94,9 @@ If the `scribd2text` command is not found immediately after installation, close 
 
 ## Your first document
 
-Put the PDF or image somewhere you can find it in Termux. For example, if it is in your phone's Downloads folder:
+If you have not already enabled Termux storage access, follow step 1 above. Put the PDF or image in your phone's Downloads folder, then run:
 
 ```bash
-termux-setup-storage
 scribd2text extract ~/storage/downloads/myfile.pdf
 ```
 
