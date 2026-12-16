@@ -486,3 +486,20 @@ From the project folder:
 python -m pip install -e ".[dev]"
 pytest
 ```
+
+
+## Sequential visual OCR (local page images)
+
+For page images that you are authorised to reproduce, place the images in one
+folder and use zero-padded or numbered filenames such as `page_001.png`,
+`page_002.png`, and `page_003.png`. Scribd2Text sorts filenames naturally,
+OCRs each image, rejects byte-identical duplicates, and combines the pages in
+order into one output document.
+
+```bash
+scribd2text visual extract ./my-page-images --format docx
+```
+
+You can also choose `txt`, `pdf`, or `json`, and specify an output path
+with `-o`. This backend processes local image files only. It does not open
+websites, control a browser, or collect pages from online document viewers.
