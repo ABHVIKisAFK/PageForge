@@ -168,18 +168,22 @@ def capture_viewer(
     seen_image_hashes: set[str] = set()
 
     stopped_by_user = False
+    stop_reason = "max_screens"
+    screens_seen = 0
     try:
         with tempfile.TemporaryDirectory(prefix="scribd2text-phone-") as temp:
             root = Path(temp)
             for index in range(1, max_screens + 1):
                 image_path = root / f"screen_{index:04d}.png"
                 _capture_png(image_path)
+                screens_seen = index
                 signature = _signature(image_path)
                 if previous_signature is not None and signature == previous_signature:
                     stable_count += 1
                 else:
                     stable_count = 0
                 if stable_count >= 2:
+                    stop_reason = "end_of_document"
                     break
 
                 digest = hashlib.sha256(image_path.read_bytes()).hexdigest()
@@ -212,6 +216,7 @@ def capture_viewer(
                 time.sleep(scroll_wait)
     except KeyboardInterrupt:
         stopped_by_user = True
+        stop_reason = "stopped_by_user"
 
     if not pages:
         raise PhoneCaptureError(
@@ -238,7 +243,7 @@ def capture_viewer(
         pages=pages,
         metadata={
             "extraction": "user_authorised_android_visible_screen_ocr",
-            "screen_count": records[-1]["screen"] if records else 0,
+            "screen_count": screens_seen,
             "captured_segments": len(pages),
             "viewer_page_labels": labels,
             "page_sequence_check": {
@@ -248,6 +253,7 @@ def capture_viewer(
             },
             "capture_log": records,
             "stopped_by_user": stopped_by_user,
+            "stop_reason": stop_reason,
             "end_detection": "two consecutive unchanged screen captures",
             "note": "Screen segments are OCR captures, not guaranteed one-to-one original PDF pages.",
         },
