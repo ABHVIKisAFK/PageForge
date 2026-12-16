@@ -136,6 +136,7 @@ def test_capture_preserves_unique_screen_images_for_original_view(tmp_path, monk
     import builtins
 
     monkeypatch.setattr(phone, "_screen_size", lambda: (1080, 2400))
+    monkeypatch.setattr(phone, "_is_scribd_foreground", lambda: True)
     monkeypatch.setattr(phone.shutil, "which", lambda name: "/usr/bin/termux-open-url")
     monkeypatch.setattr(
         phone.subprocess, "run",
