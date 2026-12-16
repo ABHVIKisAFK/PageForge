@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "scribd2text"
-version = "0.1.0"
-description = "Turn PDFs and scanned pages into text, Word, PDF, or JSON files."
+version = "0.2.0"
+description = "Local-first OCR and document conversion for PDFs and page images."
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = ["PyMuPDF>=1.24", "Pillow>=10", "python-docx>=1.1", "reportlab>=4", "requests>=2.31"]
@@ -13,7 +13,6 @@ dependencies = ["PyMuPDF>=1.24", "Pillow>=10", "python-docx>=1.1", "reportlab>=4
 [project.optional-dependencies]
 ocr = ["pytesseract>=0.3.10"]
 web = ["Flask>=3.0"]
-bowmark = ["mcp>=1.26,<2"]
 dev = ["pytest>=8"]
 
 [project.scripts]
