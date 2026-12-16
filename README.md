@@ -40,7 +40,7 @@ The optional Bowmark integration connects to a remote MCP service. Depending on 
 - Ask a question about a document.
 - Request full document text and export it as a reconstructed PDF, DOCX, TXT or JSON, if the server exposes a compatible full-text tool.
 
-The integration uses the server's advertised argument schema for its full-text tool. The actual availability of full-text retrieval depends on the live Bowmark service and your account permissions. The project has local tests for its client and reconstruction logic, but a successful test suite does not by itself prove that a live Bowmark account can retrieve a particular document.
+The integration uses the live server's advertised MCP schemas. For documents marked view-restricted, the export command requests the original PDF through Bowmark's `downloadDocument` tool and accepts it only when Bowmark reports `source: "scribd"` (the signed-in Scribd account has download access). If Bowmark returns its text-only fallback instead, Scribd2Text refuses to export it as an original PDF. For documents not marked view-restricted, it uses `getDocumentText` and reconstructs the returned text. The project has local tests for these paths, but a successful test suite does not prove that a live account can download a particular document.
 
 ### Batch conversion and resume
 
@@ -297,7 +297,7 @@ You can use either a full Scribd document URL or a numeric document ID in these 
 
 ### 4. Export document text to a new file
 
-For documents you own or are authorised to reproduce, the bulk export command accepts one or more Scribd URLs or IDs. It requests text from Bowmark's compatible full-text MCP tool, then creates a new document.
+For documents you own or are authorised to reproduce, the bulk export command accepts one or more Scribd URLs or IDs. It checks the document metadata first. For a document not marked view-restricted, it requests the full text and reconstructs it. For a view-restricted document, it requests the original PDF and proceeds only if Bowmark confirms the source is Scribd itself, meaning the connected Scribd account has download access.
 
 PDF (default):
 
@@ -332,7 +332,7 @@ On Termux, generated Bowmark exports are saved in:
 
 On other systems, the default is the project's `output/` folder. Choose another output folder with `--output-dir`. Existing files are not overwritten unless you add `--overwrite`.
 
-**Important:** this feature depends on Bowmark exposing a compatible full-text tool (currently matched by the client as `getDocumentText` or its listed aliases). If the server does not provide it, the command will report the available tools or schema problem. Run `scribd2text bowmark tools` and check the error rather than assuming the document was downloaded.
+**Important:** the restricted-document path requires a connected Scribd account that has permission to download the original PDF. Bowmark may return a text-only fallback when original download access is unavailable; Scribd2Text deliberately rejects that response instead of treating it as a PDF or using it to get around download restrictions. Public, non-view-restricted documents use Bowmark's `getDocumentText` tool. Run `scribd2text bowmark tools` to see the live tool signatures.
 
 The output is a reconstructed document, not necessarily an exact copy of the Scribd page. When only text is returned, Scribd2Text can format the text but cannot recreate missing images, original fonts, exact page geometry or the original visual layout.
 
