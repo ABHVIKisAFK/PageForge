@@ -46,7 +46,7 @@ termux-setup-storage
 scribd2text-web
 ```
 
-Open `http://127.0.0.1:8765` in your browser.
+Open `http://127.0.0.1:8765` in your browser. The page includes both the redesigned local-file converter and an **Android browser capture** panel for the Shizuku workflow. Use **Open Scribd**, sign in and verify the first page, return to the local page, then press **Start auto-capture**. The browser is brought forward and the capture runs in the background; return to the local page to download the result.
 
 The page supports:
 - One local PDF, image or approved page-text JSON file.
