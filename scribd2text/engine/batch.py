@@ -37,7 +37,12 @@ def convert_file(source: str | Path, output_dir: str | Path, fmt: str = "txt",
 
 def _file_signature(path: Path) -> dict:
     stat = path.stat()
-    return {"size": stat.st_size, "mtime_ns": stat.st_mtime_ns}
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return {"size": stat.st_size, "mtime_ns": stat.st_mtime_ns,
+            "sha256": digest.hexdigest()}
 
 
 def _write_manifest(path: Path, data: dict) -> None:
@@ -94,7 +99,7 @@ def batch_convert(input_dir: str | Path, output_dir: str | Path, fmt: str = "txt
         signature = _file_signature(source)
         key = f"{relative}|{fmt}|{language}|ocr={int(ocr)}|ai={int(ai_correct)}"
         previous = entries.get(key, {}) if resume else {}
-        previous_output = Path(previous.get("output", "")) if previous.get("output") else None
+        previous_output = output_root / previous["output"] if previous.get("output") else None
         if (
             resume
             and previous.get("status") == "ok"
@@ -108,7 +113,8 @@ def batch_convert(input_dir: str | Path, output_dir: str | Path, fmt: str = "txt
 
         try:
             output = convert_file(source, output_root, fmt, ocr, language, ai_correct)
-            entries[key] = {"status": "ok", "signature": signature, "output": str(output)}
+            entries[key] = {"status": "ok", "signature": signature,
+                            "output": output.resolve().relative_to(output_root).as_posix()}
             results.append({"source": str(source), "output": str(output), "status": "ok"})
         except Exception as exc:
             entries[key] = {"status": "error", "signature": signature, "output": None,
