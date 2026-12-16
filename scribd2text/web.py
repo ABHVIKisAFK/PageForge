@@ -10,6 +10,7 @@ import tempfile
 from flask import Flask, request, render_template_string, send_file, abort, jsonify
 from markupsafe import Markup, escape
 from werkzeug.utils import secure_filename
+from urllib.parse import quote_plus
 
 from .engine.ingestion import (
     read_pdf, read_image, download_public_pdf, IMAGE_SUFFIXES,
@@ -30,6 +31,7 @@ OUTPUTS = ROOT / "output"
 ALLOWED = IMAGE_SUFFIXES | {".pdf", ".json"}
 EXPORTERS = {"txt": export_txt, "docx": export_docx, "pdf": export_pdf, "json": export_json}
 _PHONE_JOBS = {}
+_PHONE_STOP_EVENTS = {}
 _PHONE_LOCK = threading.Lock()
 
 app = Flask(__name__)
@@ -63,16 +65,19 @@ PAGE = r"""<!doctype html>
 <header class="top"><div class="mark">S</div><div><div class="brand">Scribd2Text</div><div class="subbrand">PRIVATE · LOCAL DOCUMENT STUDIO</div></div></header>
 <section class="hero"><div class="eyebrow">No cloud processing · No API key</div><h1>Your documents.<br>Readable and organised.</h1><p>Convert PDFs, scanned pages and approved page-text exports into clean files. Processing stays on this device.</p></section>
 <section class="panel" style="margin-bottom:18px">
-<h2 class="section-title">Android browser capture</h2>
-<p class="hint">Paste a Scribd link. The browser opens normally, then Shizuku scrolls the visible pages while local Tesseract OCR reads them.</p>
-<label class="field" for="phone-url">Scribd document URL</label>
-<input class="url" id="phone-url" type="url" placeholder="https://www.scribd.com/document/…" autocomplete="url">
+<h2 class="section-title">Find and capture a Scribd document</h2>
+<p class="hint">Search in Scribd's normal interface, choose the exact result yourself, then paste its shared document link below. No private storage or hidden viewer access.</p>
+<label class="field" for="phone-query">Document title to search</label>
+<input class="url" id="phone-query" type="search" placeholder="e.g. Next Topper DPP" autocomplete="off">
+<div class="actions"><button class="submit" id="phone-search" type="button">1 · Search in Scribd</button><span class="status">You'll choose the matching document in Scribd.</span></div>
+<label class="field" for="phone-url">Selected document's shared link</label>
+<input class="url" id="phone-url" type="url" placeholder="Paste the Scribd link for the result you selected" autocomplete="url">
 <div class="grid">
 <div><label class="field" for="phone-output">Automatic outputs</label><div class="hint" id="phone-output">OCR text (.txt) + original-view PDF (.pdf)</div></div>
 <div><label class="field" for="phone-lang">OCR language</label><select class="select" id="phone-lang"><option value="eng">English</option><option value="hin">Hindi</option><option value="eng+hin">English + Hindi</option></select></div>
 </div>
-<div class="actions"><button class="submit" id="phone-prepare" type="button">1 · Open Scribd</button><button class="submit" id="phone-start" type="button" disabled>2 · Start auto-capture</button><span class="status" id="phone-status" aria-live="polite">Requires Shizuku rish and Tesseract on this phone.</span></div>
-<p class="note">Open the link and sign in normally. Return to this page and start capture. It reopens the same link, scrolls the screen and saves the result under Downloads/Scribd2Text/output. Only use this with material you are authorised to reproduce.</p>
+<div class="actions"><button class="submit" id="phone-prepare" type="button">2 · Open selected document</button><button class="submit" id="phone-start" type="button" disabled>3 · Start auto-capture</button><button class="submit" id="phone-stop" type="button" disabled>Stop</button><span class="status" id="phone-status" aria-live="polite">Requires Shizuku rish and Tesseract on this phone.</span></div>
+<p class="note">After opening the selected link, return here and start capture. The viewer will be brought forward, then visible pages are captured locally. Stop is always available while a job is running. Use only material you are authorised to reproduce.</p>
 </section>
 <main class="panel">
 <h2 class="section-title">Start a conversion</h2><p class="hint">Choose one source type. Multiple images are treated as pages and sorted by filename.</p>
@@ -103,8 +108,17 @@ zone.addEventListener('dragleave',()=>zone.classList.remove('over'));
 zone.addEventListener('drop',e=>{e.preventDefault();zone.classList.remove('over');if(e.dataTransfer.files.length){input.files=e.dataTransfer.files;showFiles(input.files);url.value=''}});
 form.addEventListener('submit',()=>{submit.disabled=true;submit.textContent='Processing…';status.textContent='Keep this tab open while the local conversion runs.'});
 
-const phoneUrl=document.getElementById('phone-url'),preparePhone=document.getElementById('phone-prepare'),startPhone=document.getElementById('phone-start'),phoneStatus=document.getElementById('phone-status');
-let phoneReady=false;
+const phoneUrl=document.getElementById('phone-url'),phoneQuery=document.getElementById('phone-query'),searchPhone=document.getElementById('phone-search'),preparePhone=document.getElementById('phone-prepare'),startPhone=document.getElementById('phone-start'),stopPhone=document.getElementById('phone-stop'),phoneStatus=document.getElementById('phone-status');
+let phoneReady=false,activePhoneJob=null;
+searchPhone.addEventListener('click',async()=>{
+  try{
+    const query=phoneQuery.value.trim();if(!query)throw new Error('Enter a document title first.');
+    searchPhone.disabled=true;phoneStatus.textContent='Opening Scribd search…';
+    const response=await fetch('/phone/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query})});
+    const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not open Scribd search.');
+    phoneStatus.textContent='Search opened. Choose the exact document in Scribd, use its Share option to copy its link, then paste that link below.';
+  }catch(error){phoneStatus.textContent=error.message}finally{searchPhone.disabled=false}
+});
 preparePhone.addEventListener('click',async()=>{
   try{
     preparePhone.disabled=true;
@@ -118,7 +132,7 @@ startPhone.addEventListener('click',async()=>{
     startPhone.disabled=true;preparePhone.disabled=true;phoneStatus.textContent='Starting capture. The Scribd tab will come to the foreground.';
     const response=await fetch('/phone/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:phoneUrl.value.trim(),lang:document.getElementById('phone-lang').value})});
     const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not start capture.');
-    phoneStatus.textContent='Capturing visible pages… switch back here after it finishes.';
+    activePhoneJob=data.job_id;stopPhone.disabled=false;phoneStatus.textContent='Capturing visible pages… switch back here for progress or Stop.';
     const poll=async()=>{
       const result=await fetch('/phone/status/'+data.job_id);const state=await result.json();
       if(state.status==='complete'){
@@ -127,14 +141,21 @@ startPhone.addEventListener('click',async()=>{
         const txtLink=document.createElement('a');txtLink.href=state.download_txt;txtLink.textContent='Download OCR text';
         const separator=document.createTextNode(' · ');
         const pdfLink=document.createElement('a');pdfLink.href=state.download_pdf;pdfLink.textContent='Download original-view PDF';
-        phoneStatus.append(label,txtLink,separator,pdfLink);startPhone.disabled=false;preparePhone.disabled=false;return;
+        phoneStatus.append(label,txtLink,separator,pdfLink);activePhoneJob=null;startPhone.disabled=false;preparePhone.disabled=false;stopPhone.disabled=true;return;
       }
-      if(state.status==='error'){phoneStatus.textContent='Capture failed: '+state.error;startPhone.disabled=false;preparePhone.disabled=false;return}
+      if(state.status==='error'){phoneStatus.textContent='Capture failed: '+state.error;activePhoneJob=null;startPhone.disabled=false;preparePhone.disabled=false;stopPhone.disabled=true;return}
       phoneStatus.textContent='Capturing screen '+(state.screen||0)+' · '+(state.segments||0)+' text segments. Switch back here when finished.';
       setTimeout(poll,2000);
     };
     setTimeout(poll,1500);
-  }catch(error){phoneStatus.textContent=error.message;startPhone.disabled=false;preparePhone.disabled=false}
+  }catch(error){phoneStatus.textContent=error.message;startPhone.disabled=false;preparePhone.disabled=false;stopPhone.disabled=true}
+});
+
+stopPhone.addEventListener('click',async()=>{
+  if(!activePhoneJob)return;
+  stopPhone.disabled=true;phoneStatus.textContent='Stopping capture…';
+  try{const response=await fetch('/phone/stop/'+activePhoneJob,{method:'POST'});const data=await response.json();if(!response.ok)throw new Error(data.error||'Stop request failed.');phoneStatus.textContent='Stop requested. Waiting for the current screenshot to finish.';}
+  catch(error){phoneStatus.textContent=error.message;stopPhone.disabled=false}
 });
 
 </script></body></html>"""
@@ -223,6 +244,21 @@ def extract():
 
 
 
+@app.post("/phone/search")
+def phone_search():
+    data = request.get_json(silent=True) or request.form
+    query = (data.get("query") or "").strip()
+    if not query or len(query) > 180:
+        return jsonify(error="Enter a document title up to 180 characters."), 400
+    opener = shutil.which("termux-open-url")
+    if not opener:
+        return jsonify(error="termux-open-url is missing. Run: pkg install termux-tools"), 400
+    search_url = "https://www.scribd.com/search?query=" + quote_plus(query)
+    result = subprocess.run([opener, search_url], check=False, capture_output=True, text=True)
+    if result.returncode:
+        return jsonify(error=result.stderr.strip() or "Android could not open Scribd search."), 400
+    return jsonify(status="opened")
+
 @app.post("/phone/prepare")
 def phone_prepare():
     data = request.get_json(silent=True) or request.form
@@ -251,6 +287,7 @@ def _phone_worker(job_id, url, language):
                 confirm_ready=False,
                 progress=lambda screen, segments: job.update(screen=screen, segments=segments),
                 original_pages_dir=capture_dir,
+                stop_event=_PHONE_STOP_EVENTS[job_id],
             )
             export_original_pdf(Path(capture_dir).glob("*.png"), pdf_target)
             # OCR the final PDF so TXT is generated from the retained visual file.
@@ -266,6 +303,7 @@ def _phone_worker(job_id, url, language):
     except Exception as exc:
         job.update(status="error", error=str(exc))
     finally:
+        _PHONE_STOP_EVENTS.pop(job_id, None)
         _PHONE_LOCK.release()
 
 
@@ -283,6 +321,7 @@ def phone_start():
         return jsonify(error="A phone capture is already running."), 409
     job_id = uuid4().hex
     _PHONE_JOBS[job_id] = {"status": "running", "screen": 0, "segments": 0}
+    _PHONE_STOP_EVENTS[job_id] = threading.Event()
     try:
         worker = threading.Thread(
             target=_phone_worker, args=(job_id, url, language), daemon=True
@@ -294,6 +333,18 @@ def phone_start():
         raise
     return jsonify(job_id=job_id, status="running")
 
+
+@app.post("/phone/stop/<job_id>")
+def phone_stop(job_id):
+    if not re.fullmatch(r"[0-9a-f]{32}", job_id) or job_id not in _PHONE_JOBS:
+        abort(404)
+    if _PHONE_JOBS[job_id].get("status") != "running":
+        return jsonify(error="This capture is no longer running."), 409
+    event = _PHONE_STOP_EVENTS.get(job_id)
+    if event is None:
+        return jsonify(error="Stop control is unavailable for this job."), 409
+    event.set()
+    return jsonify(status="stop_requested")
 
 @app.get("/phone/status/<job_id>")
 def phone_status(job_id):
