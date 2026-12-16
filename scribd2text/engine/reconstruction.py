@@ -52,7 +52,7 @@ def document_from_bowmark_text(payload: Any, document_id: str) -> Document:
             raise ReconstructionError("Bowmark returned no usable full text.")
         # Form-feed is an explicit page separator in text exports. Only use it
         # when it is actually present; never estimate page breaks from length.
-        chunks = text.split("\\f") if "\\f" in text else [text]
+        chunks = text.split("\f") if "\f" in text else [text]
         pages = [
             Page(index, clean_text(chunk), "bowmark_full_text")
             for index, chunk in enumerate(chunks, 1)
@@ -60,7 +60,7 @@ def document_from_bowmark_text(payload: Any, document_id: str) -> Document:
         pages = [page for page in pages if page.text]
         if not pages:
             raise ReconstructionError("Bowmark returned no usable full text.")
-        layout_source = "explicit_page_separators" if "\\f" in text else "flow_text"
+        layout_source = "explicit_page_separators" if "\f" in text else "flow_text"
 
     metadata = {
         "document_id": str(document_id),
