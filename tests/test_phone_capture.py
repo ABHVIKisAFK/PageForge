@@ -118,6 +118,7 @@ def test_capture_preserves_unique_screen_images_for_original_view(tmp_path, monk
 
     monkeypatch.setattr(phone, "_signature", fake_signature)
     monkeypatch.setattr(phone, "_capture_png", fake_capture)
+    monkeypatch.setattr(phone, "_wait_for_render_stable", lambda path: None)
     monkeypatch.setattr(phone, "image_to_text", lambda image, language: ("Recognised text", 0.9))
     monkeypatch.setattr(phone, "_rish", lambda command, timeout=20: b"")
 
