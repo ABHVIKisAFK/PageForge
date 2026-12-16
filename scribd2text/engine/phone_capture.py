@@ -90,6 +90,37 @@ def _signature(path: Path) -> bytes:
         return image.tobytes()
 
 
+def _wait_for_render_stable(path: Path, timeout: float = 12.0, interval: float = 0.35) -> None:
+    """Replace path with a fresh screenshot after the visible screen settles.
+
+    Two consecutive matching screen signatures are required. If the viewer
+    keeps changing until timeout, fail rather than silently OCR a partial render.
+    """
+    probe = path.with_name(path.stem + "_render_probe.png")
+    deadline = time.monotonic() + timeout
+    previous = None
+    stable = 0
+    try:
+        while time.monotonic() < deadline:
+            _capture_png(probe)
+            current = _signature(probe)
+            if current == previous:
+                stable += 1
+            else:
+                stable = 0
+            if stable >= 2:
+                probe.replace(path)
+                return
+            previous = current
+            time.sleep(interval)
+    finally:
+        probe.unlink(missing_ok=True)
+    raise PhoneCaptureError(
+        "The document view did not finish rendering within 12 seconds. "
+        "Wait for the page to settle and retry."
+    )
+
+
 def _page_label(text: str) -> str | None:
     patterns = (
         r"^\s*page\s*(\d{1,4})\s*(?:of|/)\s*(\d{1,4})\s*$",
@@ -183,6 +214,7 @@ def capture_viewer(
             for index in range(1, max_screens + 1):
                 image_path = root / f"screen_{index:04d}.png"
                 _capture_png(image_path)
+                _wait_for_render_stable(image_path)
                 screens_seen = index
                 signature = _signature(image_path)
                 if previous_signature is not None and signature == previous_signature:
