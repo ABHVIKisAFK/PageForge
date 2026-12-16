@@ -61,12 +61,10 @@ pip install -e ".[dev]"
 pytest
 ```
 
-## Roadmap
-- Local browser interface and batch queue.
-- Resumeable jobs and richer layout reconstruction.
-- Table/layout detection and document quality reports.
-- Optional AI-assisted correction with uncertain text clearly flagged.
-- More robust Termux installation checks.
+## Remaining roadmap
+- Richer layout reconstruction and table detection.
+- Better progress reporting for very large batch jobs.
+- More robust Termux installation checks and real-device testing.
 
 AI correction is an optional, explicit opt-in proofreading layer. It sends page text to the configured provider, so only enable it for documents you are permitted to share. It never fills missing pages or silently replaces the source.
 
