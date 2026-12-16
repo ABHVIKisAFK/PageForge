@@ -54,3 +54,37 @@ def test_upload_rebuilds_approved_page_json_as_pdf(tmp_path, monkeypatch):
     assert download.status_code == 200
     assert download.data.startswith(b"%PDF-")
 
+def test_direct_public_pdf_url_is_processed_locally(tmp_path, monkeypatch):
+    from io import BytesIO
+    import fitz
+
+    monkeypatch.setattr(web, "UPLOADS", tmp_path / "uploads")
+    monkeypatch.setattr(web, "OUTPUTS", tmp_path / "output")
+
+    def fake_download(url, destination):
+        assert url == "https://files.example.test/sample.pdf"
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        pdf = fitz.open()
+        page = pdf.new_page()
+        page.insert_text((72, 72), "A direct public PDF test document.")
+        pdf.save(destination)
+        pdf.close()
+        return destination
+
+    monkeypatch.setattr(web, "download_public_pdf", fake_download)
+    response = web.app.test_client().post(
+        "/",
+        data={"url": "https://files.example.test/sample.pdf", "format": "txt"},
+    )
+    assert response.status_code == 200
+    assert b"Extracted 1 page" in response.data
+    assert list((tmp_path / "output").glob("*.txt"))
+    assert not list((tmp_path / "uploads").glob("*"))
+
+
+def test_web_requires_exactly_one_source(tmp_path, monkeypatch):
+    monkeypatch.setattr(web, "UPLOADS", tmp_path / "uploads")
+    monkeypatch.setattr(web, "OUTPUTS", tmp_path / "output")
+    response = web.app.test_client().post("/", data={"url": "https://files.example.test/a.pdf"})
+    assert response.status_code == 400
+
