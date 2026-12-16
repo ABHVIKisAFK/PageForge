@@ -76,7 +76,6 @@ def test_capture_viewer_scrolls_ocr_and_stops_at_bottom(tmp_path, monkeypatch):
 
     monkeypatch.setattr(phone, "_screen_size", lambda: (1080, 2400))
     monkeypatch.setattr(phone, "_is_scribd_foreground", lambda: True)
-    monkeypatch.setattr(phone, "_is_scribd_foreground", lambda: True)
     monkeypatch.setattr(phone.shutil, "which", lambda name: "/usr/bin/termux-open-url")
     monkeypatch.setattr(
         phone.subprocess, "run",

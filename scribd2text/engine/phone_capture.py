@@ -127,7 +127,7 @@ def _foreground_package() -> str:
     for line in raw.splitlines():
         if "topResumedActivity" not in line and "mResumedActivity" not in line:
             continue
-        match = re.search(r"\\b(?:u\\d+\\s+)?([A-Za-z0-9_.]+)/", line)
+        match = re.search(r"\b(?:u\d+\s+)?([A-Za-z0-9_.]+)/", line)
         if match:
             return match.group(1)
     return ""
