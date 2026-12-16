@@ -104,6 +104,12 @@ def main(argv=None):
             print(f"Screen segments: {len(doc.pages)} | Characters: {len(doc.text)}")
             labels = doc.metadata.get("viewer_page_labels") or []
             print(f"Detected viewer page labels: {', '.join(labels) if labels else 'not detected'}")
+            page_check = doc.metadata.get("page_sequence_check", {})
+            if page_check.get("missing_labels"):
+                print(f"Possible missing viewer pages: {page_check['missing_labels']}")
+            else:
+                print(f"Page sequence check: {page_check.get('status', 'not available')}")
+            print(f"Capture stopped: {doc.metadata.get('stop_reason', 'unknown')}")
             return 0
 
         if args.command == "doctor":
