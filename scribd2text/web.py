@@ -55,7 +55,12 @@ def extract():
     upload.save(source)
     try:
         lang = (request.form.get("lang") or "eng")[:20]
-        if suffix == ".json":\n            doc = read_page_export(source)\n        elif suffix == ".pdf":\n            doc = read_pdf(source, language=lang)\n        else:\n            doc = read_image(source, language=lang)\n        fmt = request.form.get("format", "txt").lower()
+        if suffix == ".json":
+            doc = read_page_export(source)
+        elif suffix == ".pdf":
+            doc = read_pdf(source, language=lang)
+        else:
+            doc = read_image(source, language=lang)\n        fmt = request.form.get("format", "txt").lower()
         exporters = {"txt": export_txt, "docx": export_docx, "pdf": export_pdf, "json": export_json}
         if fmt not in exporters: abort(400)
         target = OUTPUTS / f"{job}.{fmt}"
