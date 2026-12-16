@@ -102,15 +102,17 @@ def test_capture_preserves_unique_screen_images_for_original_view(tmp_path, monk
     monkeypatch.setattr(builtins, "input", lambda prompt: "")
     monkeypatch.setattr(phone.time, "sleep", lambda seconds: None)
     signatures = [b"A", b"B", b"B", b"B"]
-    counter = {"value": 0}
+    signature_counter = {"value": 0}
+    capture_counter = {"value": 0}
 
     def fake_signature(path):
-        value = signatures[counter["value"]]
-        counter["value"] += 1
+        value = signatures[signature_counter["value"]]
+        signature_counter["value"] += 1
         return value
 
     def fake_capture(path):
-        value = signatures[counter["value"]]
+        value = signatures[capture_counter["value"]]
+        capture_counter["value"] += 1
         Image.new("RGB", (32, 48), (ord(value), 0, 0)).save(path)
 
     monkeypatch.setattr(phone, "_signature", fake_signature)
