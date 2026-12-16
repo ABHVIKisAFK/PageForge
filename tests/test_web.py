@@ -22,3 +22,35 @@ def test_upload_rejects_unsupported_extension(tmp_path, monkeypatch):
         content_type="multipart/form-data",
     )
     assert response.status_code == 400
+
+def test_upload_rebuilds_approved_page_json_as_pdf(tmp_path, monkeypatch):
+    import json
+    import re
+    from io import BytesIO
+
+    monkeypatch.setattr(web, "UPLOADS", tmp_path / "uploads")
+    monkeypatch.setattr(web, "OUTPUTS", tmp_path / "output")
+    payload = {
+        "title": "Approved test document",
+        "source": "approved-test-export",
+        "expected_page_count": 2,
+        "pages": [
+            {"number": 1, "text": "First test page."},
+            {"number": 2, "text": "Second test page."},
+        ],
+    }
+    response = web.app.test_client().post(
+        "/",
+        data={
+            "document": (BytesIO(json.dumps(payload).encode("utf-8")), "pages.json"),
+            "format": "pdf",
+        },
+        content_type="multipart/form-data",
+    )
+    assert response.status_code == 200
+    match = re.search(rb"/download/([0-9a-f]{32}\\.pdf)", response.data)
+    assert match
+    download = web.app.test_client().get("/download/" + match.group(1).decode())
+    assert download.status_code == 200
+    assert download.data.startswith(b"%PDF-")
+
