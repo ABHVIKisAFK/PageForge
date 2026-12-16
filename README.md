@@ -11,6 +11,7 @@ Scribd2Text converts documents you supply into editable Word files, PDFs, plain 
 - Combine multiple page images into one ordered document.
 - Detect byte-identical duplicate page images before OCR.
 - Import approved page-by-page text from JSON.
+- Import visible semantic text from a locally saved HTML file, without network access or browser-session access.
 - Export to DOCX, PDF, TXT or JSON.
 - Inspect empty pages and low-confidence OCR results.
 - Batch-convert folders and resume interrupted jobs.
@@ -164,6 +165,16 @@ scribd2text inspect ./notes.pdf
 ```bash
 scribd2text batch ./documents --format docx --recursive --resume
 ```
+
+### Import a locally saved HTML page
+
+Save the page as an HTML file in your browser, then import its visible semantic text locally:
+
+```bash
+scribd2text import-html ~/storage/downloads/saved-page.html --format docx
+```
+
+This reads the saved file only. It does not run page JavaScript, access your browser session, fetch hidden viewer resources, or recreate original page geometry. If the saved file contains only a script-driven viewer shell, use the existing visible-screen OCR workflow instead.
 
 ### Import an approved page-text JSON export
 
