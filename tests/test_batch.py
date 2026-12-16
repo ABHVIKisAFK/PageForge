@@ -94,3 +94,35 @@ def test_batch_does_not_ingest_nested_output_files(tmp_path, monkeypatch):
     monkeypatch.setattr(batch, "convert_file", _fake_converter)
     result = batch.batch_convert(source, out, recursive=True)
     assert result["total"] == 1
+
+def test_resume_uses_content_hash_even_if_timestamp_is_preserved(tmp_path, monkeypatch):
+    source = tmp_path / "docs" / "one.pdf"
+    source.parent.mkdir()
+    source.write_text("first")
+    original_stat = source.stat()
+    monkeypatch.setattr(batch, "convert_file", _fake_converter)
+    output = tmp_path / "out"
+
+    batch.batch_convert(source.parent, output, resume=True)
+    source.write_text("other")
+    import os
+    os.utime(source, ns=(original_stat.st_atime_ns, original_stat.st_mtime_ns))
+    result = batch.batch_convert(source.parent, output, resume=True)
+
+    assert result["skipped"] == 0
+    assert result["results"][0]["status"] == "ok"
+
+
+def test_resume_manifest_survives_output_directory_move(tmp_path, monkeypatch):
+    source = tmp_path / "docs" / "one.pdf"
+    source.parent.mkdir()
+    source.write_text("first")
+    monkeypatch.setattr(batch, "convert_file", _fake_converter)
+    output = tmp_path / "out"
+
+    batch.batch_convert(source.parent, output, resume=True)
+    moved = tmp_path / "moved-output"
+    output.rename(moved)
+    result = batch.batch_convert(source.parent, moved, resume=True)
+
+    assert result["skipped"] == 1
