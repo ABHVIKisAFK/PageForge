@@ -170,3 +170,64 @@ def test_error_messages_escape_uploaded_filename_html(tmp_path, monkeypatch):
     )
     assert response.status_code == 400
     assert b"<script>alert(1)</script>" not in response.data
+
+
+def test_phone_prepare_opens_only_scribd_links(monkeypatch):
+    from types import SimpleNamespace
+
+    calls = []
+    monkeypatch.setattr(web.shutil, "which", lambda name: "/usr/bin/termux-open-url")
+    monkeypatch.setattr(
+        web.subprocess, "run",
+        lambda args, **kwargs: calls.append(args) or SimpleNamespace(returncode=0, stderr=""),
+    )
+    client = web.app.test_client()
+    response = client.post(
+        "/phone/prepare",
+        json={"url": "https://www.scribd.com/document/123/example"},
+    )
+    assert response.status_code == 200
+    assert calls[0][1] == "https://www.scribd.com/document/123/example"
+
+    rejected = client.post("/phone/prepare", json={"url": "https://example.com/file"})
+    assert rejected.status_code == 400
+
+
+def test_phone_start_runs_local_capture_and_exports(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from scribd2text.models import Document, Page
+
+    monkeypatch.setattr(web, "OUTPUTS", tmp_path / "output")
+    monkeypatch.setattr(
+        web, "capture_viewer",
+        lambda *args, **kwargs: Document(
+            "captured", "https://www.scribd.com/document/123/example",
+            [Page(1, "captured text", "android_screen_ocr")],
+            {"page_sequence_check": {"status": "page numbers not detected"}},
+        ),
+    )
+
+    class ImmediateThread:
+        def __init__(self, target, args, daemon):
+            self.target, self.args = target, args
+
+        def start(self):
+            self.target(*self.args)
+
+    monkeypatch.setattr(web.threading, "Thread", ImmediateThread)
+    client = web.app.test_client()
+    response = client.post(
+        "/phone/start",
+        json={
+            "url": "https://www.scribd.com/document/123/example",
+            "format": "txt",
+            "lang": "eng",
+        },
+    )
+    assert response.status_code == 200
+    job_id = response.json["job_id"]
+    state = client.get(f"/phone/status/{job_id}")
+    assert state.status_code == 200
+    assert state.json["status"] == "complete"
+    assert state.json["characters"] == len("captured text")
+    assert (tmp_path / "output" / f"{job_id}.txt").is_file()
