@@ -127,7 +127,7 @@ def capture_viewer(
     url: str,
     language: str = "eng",
     max_screens: int = 250,
-    scroll_wait: float = 1.35,
+    scroll_wait: float = 3.0,
     confirm_ready: bool = True,
     progress=None,
     original_pages_dir: str | Path | None = None,
@@ -222,6 +222,8 @@ def capture_viewer(
                     f"input swipe {width // 2} {int(height * 0.80)} "
                     f"{width // 2} {int(height * 0.32)} 420"
                 )
+                # Three seconds is the minimum settling interval; the next
+                # capture is compared with the previous screen before OCR.
                 time.sleep(scroll_wait)
     except KeyboardInterrupt:
         stopped_by_user = True
