@@ -5,6 +5,7 @@ import re
 import shutil
 import subprocess
 import threading
+import tempfile
 
 from flask import Flask, request, render_template_string, send_file, abort, jsonify
 from markupsafe import Markup, escape
@@ -19,6 +20,7 @@ from .engine.phone_capture import capture_viewer, _validate_viewer_url, PhoneCap
 from .exporters.txt import export_txt
 from .exporters.docx import export_docx
 from .exporters.pdf import export_pdf
+from .exporters.original_pdf import export_original_pdf
 from .exporters.json_export import export_json
 
 DOWNLOADS = Path.home() / "storage" / "downloads"
@@ -66,7 +68,7 @@ PAGE = r"""<!doctype html>
 <label class="field" for="phone-url">Scribd document URL</label>
 <input class="url" id="phone-url" type="url" placeholder="https://www.scribd.com/document/…" autocomplete="url">
 <div class="grid">
-<div><label class="field" for="phone-format">Save as</label><select class="select" id="phone-format"><option value="docx">Word document (.docx)</option><option value="pdf">PDF (.pdf)</option><option value="txt">Plain text (.txt)</option><option value="json">Structured data (.json)</option></select></div>
+<div><label class="field" for="phone-output">Automatic outputs</label><div class="hint" id="phone-output">Editable Word (.docx) + original-view PDF (.pdf)</div></div>
 <div><label class="field" for="phone-lang">OCR language</label><select class="select" id="phone-lang"><option value="eng">English</option><option value="hin">Hindi</option><option value="eng+hin">English + Hindi</option></select></div>
 </div>
 <div class="actions"><button class="submit" id="phone-prepare" type="button">1 · Open Scribd</button><button class="submit" id="phone-start" type="button" disabled>2 · Start auto-capture</button><span class="status" id="phone-status" aria-live="polite">Requires Shizuku rish and Tesseract on this phone.</span></div>
@@ -114,16 +116,18 @@ preparePhone.addEventListener('click',async()=>{
 startPhone.addEventListener('click',async()=>{
   try{
     startPhone.disabled=true;preparePhone.disabled=true;phoneStatus.textContent='Starting capture. The Scribd tab will come to the foreground.';
-    const response=await fetch('/phone/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:phoneUrl.value.trim(),format:document.getElementById('phone-format').value,lang:document.getElementById('phone-lang').value})});
+    const response=await fetch('/phone/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:phoneUrl.value.trim(),lang:document.getElementById('phone-lang').value})});
     const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not start capture.');
     phoneStatus.textContent='Capturing visible pages… switch back here after it finishes.';
     const poll=async()=>{
       const result=await fetch('/phone/status/'+data.job_id);const state=await result.json();
       if(state.status==='complete'){
         phoneStatus.replaceChildren();
-        const label=document.createElement('span');label.textContent='Complete · '+state.pages+' segments · '+state.characters+' characters · ';
-        const link=document.createElement('a');link.href=state.download;link.textContent='Download '+state.format.toUpperCase();
-        phoneStatus.append(label,link);startPhone.disabled=false;preparePhone.disabled=false;return;
+        const label=document.createElement('span');label.textContent='Complete · '+state.pages+' text segments · '+state.characters+' characters. ';
+        const docxLink=document.createElement('a');docxLink.href=state.download_docx;docxLink.textContent='Download editable DOCX';
+        const separator=document.createTextNode(' · ');
+        const pdfLink=document.createElement('a');pdfLink.href=state.download_pdf;pdfLink.textContent='Download original-view PDF';
+        phoneStatus.append(label,docxLink,separator,pdfLink);startPhone.disabled=false;preparePhone.disabled=false;return;
       }
       if(state.status==='error'){phoneStatus.textContent='Capture failed: '+state.error;startPhone.disabled=false;preparePhone.disabled=false;return}
       phoneStatus.textContent='Capturing screen '+(state.screen||0)+' · '+(state.segments||0)+' text segments. Switch back here when finished.';
@@ -235,20 +239,26 @@ def phone_prepare():
         return jsonify(error=str(exc)), 400
 
 
-def _phone_worker(job_id, url, fmt, language):
+def _phone_worker(job_id, url, language):
     job = _PHONE_JOBS[job_id]
     try:
-        doc = capture_viewer(
-            url, language=language, max_screens=250, scroll_wait=1.35,
-            confirm_ready=False,
-            progress=lambda screen, segments: job.update(screen=screen, segments=segments),
-        )
         OUTPUTS.mkdir(parents=True, exist_ok=True)
-        target = OUTPUTS / f"{job_id}.{fmt}"
-        EXPORTERS[fmt](doc, target)
+        docx_target = OUTPUTS / f"{job_id}.docx"
+        pdf_target = OUTPUTS / f"{job_id}.pdf"
+        with tempfile.TemporaryDirectory(prefix=f"{job_id}-screens-", dir=OUTPUTS) as capture_dir:
+            doc = capture_viewer(
+                url, language=language, max_screens=250, scroll_wait=1.35,
+                confirm_ready=False,
+                progress=lambda screen, segments: job.update(screen=screen, segments=segments),
+                original_pages_dir=capture_dir,
+            )
+            export_docx(doc, docx_target)
+            export_original_pdf(Path(capture_dir).glob("*.png"), pdf_target)
         job.update(
             status="complete", pages=len(doc.pages), characters=len(doc.text),
-            format=fmt, download=f"/download/{target.name}",
+            download_docx=f"/download/{docx_target.name}",
+            download_pdf=f"/download/{pdf_target.name}",
+            original_pages=doc.metadata.get("original_capture_pages", 0),
             page_check=doc.metadata.get("page_sequence_check", {}),
         )
     except Exception as exc:
@@ -264,10 +274,7 @@ def phone_start():
         url = _validate_viewer_url((data.get("url") or "").strip())
     except PhoneCaptureError as exc:
         return jsonify(error=str(exc)), 400
-    fmt = (data.get("format") or "docx").lower()
     language = (data.get("lang") or "eng").strip()
-    if fmt not in EXPORTERS:
-        return jsonify(error="Unsupported output format."), 400
     if language not in {"eng", "hin", "eng+hin"}:
         return jsonify(error="Unsupported OCR language."), 400
     if not _PHONE_LOCK.acquire(blocking=False):
@@ -276,7 +283,7 @@ def phone_start():
     _PHONE_JOBS[job_id] = {"status": "running", "screen": 0, "segments": 0}
     try:
         worker = threading.Thread(
-            target=_phone_worker, args=(job_id, url, fmt, language), daemon=True
+            target=_phone_worker, args=(job_id, url, language), daemon=True
         )
         worker.start()
     except Exception:
