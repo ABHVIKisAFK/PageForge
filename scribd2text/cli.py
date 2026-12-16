@@ -9,6 +9,7 @@ from .engine.batch import batch_convert
 from .engine.ai_corrector import correct_document
 from .engine.quality import assess_document
 from .engine.doctor import diagnose
+from .engine.page_import import read_page_export, PageImportError
 from .exporters.txt import export_txt
 from .exporters.json_export import export_json
 from .exporters.docx import export_docx
@@ -34,6 +35,11 @@ def main(argv=None):
     inspect.add_argument("--no-ocr", action="store_true")
     inspect.add_argument("--lang", default="eng")
 
+    imported = sub.add_parser("import-pages", help="Build a document from an authorised page-text JSON export.")
+    imported.add_argument("source", help="JSON export with ordered page text from an approved source.")
+    imported.add_argument("-f", "--format", choices=EXPORTERS, default="pdf")
+    imported.add_argument("-o", "--output")
+
     doctor = sub.add_parser("doctor", help="Check required packages and optional OCR/web support.")
 
     batch = sub.add_parser("batch", help="Convert all supported files in a directory.")
@@ -49,6 +55,19 @@ def main(argv=None):
 
     args = parser.parse_args(argv)
     try:
+        if args.command == "import-pages":
+            doc = read_page_export(args.source)
+            if args.output:
+                output = Path(args.output)
+            else:
+                downloads = Path.home() / "storage" / "downloads" / "Scribd2Text"
+                output_dir = downloads if downloads.parent.is_dir() else Path("output")
+                output = output_dir / f"{Path(args.source).stem}.{args.format}"
+            EXPORTERS[args.format](doc, output)
+            print(f"Done: {output.resolve()}")
+            print(f"Pages verified: {len(doc.pages)} | Characters: {len(doc.text)}")
+            return 0
+
         if args.command == "doctor":
             report = diagnose()
             for check in report["checks"]:
@@ -108,7 +127,7 @@ def main(argv=None):
         finally:
             if downloaded is not None:
                 downloaded.unlink(missing_ok=True)
-    except (IngestionError, OSError, ValueError, RuntimeError) as exc:
+    except (IngestionError, PageImportError, OSError, ValueError, RuntimeError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
