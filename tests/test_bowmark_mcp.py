@@ -48,3 +48,17 @@ def test_result_returns_structured_content_first():
         structuredContent = {"ok": True}
         content = []
     assert _decode_result(Result()) == {"ok": True}
+
+
+def test_document_text_tool_uses_exact_bowmark_tool_and_argument():
+    import asyncio
+
+    class FakeClient(BowmarkScribdClient):
+        async def _call(self, aliases, arguments):
+            assert aliases[0] == "getDocumentText"
+            assert arguments == {"document": "12345"}
+            return {"id": 12345, "title": "Owned notes", "text": "Page one\\n\\nPage two", "paragraphCount": 2}
+
+    result = asyncio.run(FakeClient().get_document_text(12345))
+    assert result["paragraphCount"] == 2
+    assert "Page two" in result["text"]
