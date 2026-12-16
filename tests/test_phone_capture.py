@@ -80,6 +80,7 @@ def test_capture_viewer_scrolls_ocr_and_stops_at_bottom(tmp_path, monkeypatch):
     assert len(doc.pages) == 3
     assert doc.pages[1].text == "Middle content"
     assert doc.metadata["viewer_page_labels"] == ["1/3", "3/3"]
+    assert doc.metadata["page_sequence_check"]["missing_labels"] == [2]
     assert len(swipe_commands) == 4
     assert doc.metadata["end_detection"] == "two consecutive unchanged screen captures"
 
