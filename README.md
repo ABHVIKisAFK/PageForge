@@ -57,7 +57,7 @@ For multi-image uploads, the selection order is used to create a deterministic p
 
 ## Android browser capture with Shizuku
 
-For a document you are authorised to reproduce, the Android capture command can open a Scribd URL, bring the browser back to the foreground, scroll the visible document, OCR each screen locally, remove repeated lines in overlapping scroll views, and export one file.
+For a document you are authorised to reproduce, the Android capture command can open a Scribd URL, bring the browser back to the foreground, scroll the visible document, OCR each screen locally, remove repeated lines in overlapping scroll views, and export an editable text document plus a visual PDF.
 
 One-time setup:
 
