@@ -9,7 +9,7 @@ from scribd2text.engine import phone_capture as phone
 
 def test_capture_png_reads_binary_output_from_stderr(tmp_path, monkeypatch):
     png_path = tmp_path / "screen.png"
-    png_data = b"\\x89PNG\\r\\n\\x1a\\n" + b"fake-png-data"
+    png_data = b"\x89PNG\r\n\x1a\n" + b"fake-png-data"
     monkeypatch.setattr(phone.shutil, "which", lambda name: "/usr/bin/rish")
     monkeypatch.setattr(
         phone.subprocess, "run",
