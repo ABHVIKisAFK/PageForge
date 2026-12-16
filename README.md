@@ -156,9 +156,9 @@ The installer:
 3. Installs Termux-native Python, PDF/image libraries, `rpds-py`, `cryptography` and Tesseract.
 4. Imports each native module to catch missing/broken packages before pip runs.
 5. Installs the Termux-compatible `pydantic-core` wheel from the Termux User Repository (TUR), then installs the Python dependencies and MCP client.
-6. Installs Scribd2Text, runs `pip check`, verifies the MCP/native imports, and runs `scribd2text doctor`.
+6. Installs Scribd2Text, verifies the MCP/native imports, and runs `scribd2text doctor`. It deliberately skips `pip check`, which can falsely flag Termux-native packages as unsupported even when their modules import correctly.
 
-The installer now reports which stage failed and gives the exact command to rerun after fixing a package or network problem. It is safe to rerun; it does not delete your project or documents.
+The installer now reports which stage failed and gives the exact command to rerun after fixing a package or network problem. It is safe to rerun; it does not delete your project or documents. It validates Termux-native modules by importing them rather than relying on `pip check`, whose package metadata checks can produce false incompatibility warnings on Termux.
 
 It uses Termux packages for libraries such as PyMuPDF and Pillow so pip does not have to compile those large packages from source on your phone. It also installs the Android-compatible `pydantic-core` wheel from the Termux User Repository (TUR), plus native `python-rpds-py` and `python-cryptography` packages from Termux before installing MCP. This avoids pip trying to build these Rust-backed dependencies from source on-device.
 
