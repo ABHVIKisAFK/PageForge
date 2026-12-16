@@ -25,6 +25,7 @@ _SKIP_TAGS = {
     "script", "style", "noscript", "template", "svg", "canvas", "iframe",
     "nav", "footer", "form", "button", "input", "select", "textarea",
 }
+_VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
 _HIDDEN_STYLE = re.compile(
     r"(?:display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0)",
     re.IGNORECASE,
@@ -52,7 +53,8 @@ class _VisibleTextParser(HTMLParser):
             or attrs.get("aria-hidden", "").lower() == "true"
             or bool(_HIDDEN_STYLE.search(attrs.get("style", "")))
         )
-        self.stack.append((tag, hidden))
+        if tag not in _VOID_TAGS:
+            self.stack.append((tag, hidden))
         if tag == "title" and not hidden:
             self.in_title = True
         if tag in _BLOCK_TAGS and not hidden:
