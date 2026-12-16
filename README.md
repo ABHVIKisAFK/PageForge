@@ -18,6 +18,47 @@ Scribd2Text converts documents you supply into editable Word files, PDFs, plain 
 
 The web interface binds to `127.0.0.1` only. Uploaded files are processed on-device and temporary source copies are removed after conversion. Generated files are stored in `~/storage/downloads/Scribd2Text/output` when Termux shared storage is available.
 
+## Download the repository
+
+There are two ways to get the source code. **Private downloads require access to this repository.** A public download only works if the repository owner has made the repository public.
+
+### Public repository download
+
+If the repository is public, you can download it without signing in:
+
+- **ZIP download:** open [the repository](https://github.com/ABHVIKisAFK/Scribd2text), select **Code → Download ZIP**.
+- **Termux / Git clone:**
+
+```bash
+git clone https://github.com/ABHVIKisAFK/Scribd2text.git
+cd Scribd2text
+```
+
+Direct ZIP: [Download the main branch](https://github.com/ABHVIKisAFK/Scribd2text/archive/refs/heads/main.zip).
+
+### Private repository download
+
+If the repository is private, GitHub will only let you download it when the owner has invited your GitHub account and you have accepted the invitation.
+
+- **ZIP download:** sign in to the GitHub account that has access, open the repository, then select **Code → Download ZIP**.
+- **Termux / Git clone with GitHub CLI:**
+
+```bash
+pkg install -y gh
+gh auth login
+gh repo clone ABHVIKisAFK/Scribd2text
+cd Scribd2text
+```
+
+- **Termux / Git clone with an already-configured SSH key:**
+
+```bash
+git clone git@github.com:ABHVIKisAFK/Scribd2text.git
+cd Scribd2text
+```
+
+Do not put a GitHub password or personal access token directly into a clone URL or share it in chat. GitHub CLI or SSH authentication is safer.
+
 ## Android installation (Termux)
 
 Install the current Termux app, then run:
