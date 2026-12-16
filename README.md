@@ -61,7 +61,9 @@ Do not put a GitHub password or personal access token directly into a clone URL 
 
 ## Android installation (Termux)
 
-Install the current Termux app, then run:
+Install the current Termux app. If this repository is public, use the public clone command below. If it is private, first authenticate with an account that has repository access using the [private download instructions](#private-repository-download).
+
+Then run:
 
 ```bash
 pkg update -y
@@ -98,15 +100,14 @@ For multi-image uploads, the selection order is used to create a deterministic p
 
 ## Android browser capture with Shizuku
 
+**New to Shizuku?** Follow the [step-by-step Shizuku and Termux setup guide](docs/SHIZUKU_SETUP.md). It includes the download links, Wireless debugging pairing, starting Shizuku, exporting the Termux helper files, and testing the connection. Shizuku is available through the [IzzyOnDroid F-Droid-compatible repository](https://apt.izzysoft.de/fdroid/index/apk/moe.shizuku.privileged.api). This is a third-party F-Droid-compatible repository, not the main F-Droid app listing. You can also use the [official Shizuku releases](https://github.com/RikkaApps/Shizuku/releases).
+
 For a document you are authorised to reproduce, the Android capture command can open a Scribd URL, bring the browser back to the foreground, scroll the visible document, OCR each screen locally, remove repeated lines in overlapping scroll views, and export an editable text document plus a visual PDF.
 
 One-time setup:
 
-1. Install and start Shizuku using Android Wireless debugging.
-2. In Shizuku, follow its **Use Shizuku in terminal apps** instructions to install the `rish` helper in Termux, normally at `$PREFIX/bin/rish`.
-3. Make it executable if needed: `chmod +x "$PREFIX/bin/rish"`.
-4. Test the connection: `rish -c id`. It should report the Android shell user.
-5. Make sure Tesseract and the requested language pack are installed. The Termux installer installs Tesseract.
+1. Complete the [Shizuku setup guide](docs/SHIZUKU_SETUP.md), including the `rish -c id` connection test.
+2. Make sure Tesseract and the requested language pack are installed. The Termux installer installs Tesseract.
 
 Run:
 
