@@ -61,7 +61,7 @@ def main(argv=None):
     bowmark_extract.add_argument("--output-dir", default=None, help="Output folder; defaults to Android Downloads when available.")
     bowmark_extract.add_argument("--rights-confirmed", action="store_true", required=True,
                                  help="Confirm you own the content or have permission to reproduce it.")
-    bowmark_extract.add_argument("--overwrite", action="store_true", help="Replace existing text files.")
+    bowmark_extract.add_argument("-f", "--format", choices=EXPORTERS, default="pdf", help="Reconstructed output format.")\n    bowmark_extract.add_argument("--overwrite", action="store_true", help="Replace existing output files.")
 
     doctor = sub.add_parser("doctor", help="Check required packages and optional OCR/web support.")
 
@@ -92,21 +92,25 @@ def main(argv=None):
                     try:
                         document_id = document_id_from_url(raw_document)
                         payload = run_sync(client.get_document_text(document_id))
-                        if not isinstance(payload, dict) or not isinstance(payload.get("text"), str):
-                            raise BowmarkError("Bowmark returned an unexpected document-text response.")
-                        title = str(payload.get("title") or f"scribd-{document_id}")
-                        safe_title = "".join(ch if ch.isalnum() or ch in " ._-" else "_" for ch in title).strip(" .")
+                        doc = document_from_bowmark_text(payload, document_id)
+                        safe_title = "".join(ch if ch.isalnum() or ch in " ._-" else "_" for ch in doc.title).strip(" .")
                         safe_title = safe_title[:100] or f"scribd-{document_id}"
-                        output = output_dir / f"{safe_title}-{document_id}.txt"
+                        output = output_dir / f"{safe_title}-{document_id}.{args.format}"
                         if output.exists() and not args.overwrite:
                             raise BowmarkError(f"Output already exists: {output} (use --overwrite to replace it).")
-                        text_content = payload["text"]
-                        if not text_content.strip():
-                            raise BowmarkError("Bowmark returned no extracted text for this document.")
-                        output.write_text(text_content, encoding="utf-8")
-                        print(f"[OK] {document_id} -> {output} ({len(text_content)} characters)")
+                        if args.format == "pdf":
+                            export_reconstructed_pdf(doc, output)
+                        elif args.format == "docx":
+                            export_reconstructed_docx(doc, output)
+                        else:
+                            EXPORTERS[args.format](doc, output)
+                        print(
+                            f"[OK] {document_id} -> {output} "
+                            f"({len(doc.pages)} source page(s), {len(doc.text)} characters; "
+                            f"layout: {doc.metadata['layout_source']})"
+                        )
                         completed += 1
-                    except (BowmarkError, OSError, ValueError) as exc:
+                    except (BowmarkError, ReconstructionError, OSError, ValueError) as exc:
                         print(f"[FAILED] {raw_document}: {exc}", file=sys.stderr)
                         failed += 1
                 print(f"Bulk text export: {completed} succeeded, {failed} failed.")
@@ -195,7 +199,7 @@ def main(argv=None):
         finally:
             if downloaded is not None:
                 downloaded.unlink(missing_ok=True)
-    except (IngestionError, PageImportError, BowmarkError, OSError, ValueError, RuntimeError) as exc:
+    except (IngestionError, PageImportError, BowmarkError, ReconstructionError, OSError, ValueError, RuntimeError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
