@@ -57,7 +57,9 @@ def test_capture_viewer_scrolls_ocr_and_stops_at_bottom(tmp_path, monkeypatch):
 
     def fake_capture(path):
         capture_index["value"] += 1
-        Image.new("RGB", (32, 32), (capture_index["value"], 0, 0)).save(path)
+        signature = signatures[capture_index["value"] - 1]
+        pixel = {b"A": 1, b"B": 2, b"C": 3}[signature]
+        Image.new("RGB", (32, 32), (pixel, 0, 0)).save(path)
 
     monkeypatch.setattr(phone, "_capture_png", fake_capture)
     texts = iter([
