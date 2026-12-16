@@ -148,7 +148,7 @@ def main(argv=None):
                         print(
                             f"[OK] {document_id} -> {output} "
                             f"({len(doc.pages)} source page(s), {len(doc.text)} characters; "
-                            f"layout: {doc.metadata['layout_source']})"
+                            f"layout: {doc.metadata.get('layout_source', 'pdf_text/ocr')})"
                         )
                         completed += 1
                     except (BowmarkError, ReconstructionError, OSError, ValueError) as exc:
