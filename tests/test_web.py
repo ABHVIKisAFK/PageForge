@@ -8,6 +8,14 @@ def test_home_page_is_available():
     assert response.status_code == 200
     assert b"Scribd2Text" in response.data
 
+def test_url_only_form_does_not_require_file_upload():
+    import re
+
+    response = web.app.test_client().get("/")
+    match = re.search(rb'<input type="file"[^>]*>', response.data)
+    assert match
+    assert b"required" not in match.group(0)
+
 def test_download_route_rejects_untrusted_filename():
     response = web.app.test_client().get("/download/../../README.md")
     assert response.status_code == 404
