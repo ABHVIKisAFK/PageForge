@@ -5,6 +5,7 @@ import re
 from flask import Flask, request, render_template_string, send_file, abort
 from werkzeug.utils import secure_filename
 from .engine.ingestion import read_pdf, read_image, IMAGE_SUFFIXES
+from .engine.page_import import read_page_export
 from .exporters.txt import export_txt
 from .exporters.docx import export_docx
 from .exporters.pdf import export_pdf
@@ -13,7 +14,7 @@ from .exporters.json_export import export_json
 ROOT = Path.home() / "Scribd2Text"
 UPLOADS = ROOT / "uploads"
 OUTPUTS = ROOT / "output"
-ALLOWED = IMAGE_SUFFIXES | {".pdf"}
+ALLOWED = IMAGE_SUFFIXES | {".pdf", ".json"}
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 50 * 1024 * 1024
 
@@ -24,9 +25,9 @@ main{background:#1b2230;padding:24px;border-radius:16px}input,select,button{font
 button{background:#8db7ff;border:0;border-radius:8px;color:#10131a;font-weight:700}
 small{color:#b5c0d2}.result{overflow-wrap:anywhere}
 </style></head><body><main><h1>Scribd2Text</h1>
-<p>Extract text from a PDF or image you are authorised to use.</p>
+<p>Extract text from an authorised PDF/image, or rebuild from an approved page-text JSON export.</p>
 <form method="post" enctype="multipart/form-data">
-<input type="file" name="document" accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff,.bmp,.webp" required><br>
+<input type="file" name="document" accept=".pdf,.json,.png,.jpg,.jpeg,.tif,.tiff,.bmp,.webp" required><br>
 <label>Export format <select name="format"><option>txt</option><option>docx</option><option>pdf</option><option>json</option></select></label><br>
 <label>OCR language <input name="lang" value="eng" maxlength="20"></label><br>
 <button type="submit">Extract document</button></form>
@@ -54,8 +55,7 @@ def extract():
     upload.save(source)
     try:
         lang = (request.form.get("lang") or "eng")[:20]
-        doc = read_pdf(source, language=lang) if suffix == ".pdf" else read_image(source, language=lang)
-        fmt = request.form.get("format", "txt").lower()
+        if suffix == ".json":\n            doc = read_page_export(source)\n        elif suffix == ".pdf":\n            doc = read_pdf(source, language=lang)\n        else:\n            doc = read_image(source, language=lang)\n        fmt = request.form.get("format", "txt").lower()
         exporters = {"txt": export_txt, "docx": export_docx, "pdf": export_pdf, "json": export_json}
         if fmt not in exporters: abort(400)
         target = OUTPUTS / f"{job}.{fmt}"
