@@ -35,11 +35,12 @@ scribd2text extract scan.pdf --format txt --lang eng
 scribd2text extract page.jpg --format pdf
 scribd2text extract sample.pdf --format json --output output/document.json
 scribd2text inspect sample.pdf
+scribd2text doctor
 scribd2text batch ./documents --format docx --recursive
 scribd2text batch ./documents --format docx --recursive --resume
 ```
 
-Without OCR extras, digital PDFs still work. Scanned pages need both the Python OCR extra and the Tesseract system executable.
+Run `scribd2text doctor` to check the Python dependencies, optional web support, Tesseract installation and available OCR languages. Without OCR extras, digital PDFs still work. Scanned pages need both the Python OCR extra and the Tesseract system executable.
 
 ### Resumable batch jobs
 
