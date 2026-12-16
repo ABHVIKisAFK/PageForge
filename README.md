@@ -24,7 +24,7 @@ Install the current Termux app, then run:
 
 ```bash
 pkg update -y
-pkg install -y git
+pkg install -y git termux-tools
 git clone https://github.com/ABHVIKisAFK/Scribd2text.git
 cd Scribd2text
 bash install_termux.sh
@@ -54,6 +54,43 @@ The page supports:
 - A direct HTTPS PDF file URL.
 
 For multi-image uploads, the selection order is used to create a deterministic page sequence. If filenames contain page numbers, keep them in the intended order when selecting. Duplicate image files are rejected rather than silently repeated.
+
+## Android browser capture with Shizuku
+
+For a document you are authorised to reproduce, the Android capture command can open a Scribd URL, bring the browser back to the foreground, scroll the visible document, OCR each screen locally, remove repeated lines in overlapping scroll views, and export one file.
+
+One-time setup:
+
+1. Install and start Shizuku using Android Wireless debugging.
+2. In Shizuku, follow its **Use Shizuku in terminal apps** instructions to install the `rish` helper in Termux, normally at `$PREFIX/bin/rish`.
+3. Make it executable if needed: `chmod +x "$PREFIX/bin/rish"`.
+4. Test the connection: `rish -c id`. It should report the Android shell user.
+5. Make sure Tesseract and the requested language pack are installed. The Termux installer installs Tesseract.
+
+Run:
+
+```bash
+scribd2text phone capture "https://www.scribd.com/document/123456/example" --format docx
+```
+
+The command opens the link in your browser. Sign in normally if required, confirm you can view the first page, then return to Termux and press Enter. Scribd2Text brings the same URL back to the foreground and starts capturing. It scrolls the screen, OCRs visible text, detects repeated end-of-document screens, and saves the result in:
+
+```
+~/storage/downloads/Scribd2Text/scribd-document.docx
+```
+
+Options:
+
+```bash
+scribd2text phone capture "https://www.scribd.com/document/123456/example" --format pdf
+scribd2text phone capture "https://www.scribd.com/document/123456/example" --lang eng+hin
+scribd2text phone capture "https://www.scribd.com/document/123456/example" --max-screens 400 --scroll-wait 2
+scribd2text phone capture "https://www.scribd.com/document/123456/example" --output ~/storage/downloads/Scribd2Text/my-document.docx
+```
+
+Press Ctrl+C in Termux to stop early. The default cap is 250 screen captures. The page counter is detected when it is legible in the OCR text. A screen capture is a viewport segment, not necessarily one original PDF page; the exporter labels captured segments in sequence. Text extraction cannot preserve the original diagrams or exact page layout.
+
+If Android returns a black or empty screenshot, the viewer may be using secure-screen protection. Scribd2Text stops rather than attempting to bypass it. It uses only ordinary Android screen capture and scroll input; it does not inspect app-private storage or call hidden viewer endpoints.
 
 ## Command line
 
