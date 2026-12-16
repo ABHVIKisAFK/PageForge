@@ -34,7 +34,7 @@ pkg update -y
 
 CURRENT_STEP="installing native PDF, image and OCR tools"
 echo "[2/4] ${CURRENT_STEP}..."
-pkg install -y python python-pymupdf python-pillow tesseract
+pkg install -y python python-pymupdf python-pillow python-lxml tesseract
 
 CURRENT_STEP="installing local Python dependencies"
 echo "[3/4] ${CURRENT_STEP}..."
