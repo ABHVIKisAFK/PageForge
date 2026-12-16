@@ -77,7 +77,7 @@ PAGE = r"""<!doctype html>
 <script>
 const input=document.getElementById('files'),list=document.getElementById('file-list'),zone=document.getElementById('drop-zone'),url=document.getElementById('url'),form=document.getElementById('convert-form'),submit=document.getElementById('submit'),status=document.getElementById('status');
 function showFiles(files){list.replaceChildren();[...files].forEach((file,i)=>{const li=document.createElement('li'),name=document.createElement('span'),size=document.createElement('em');name.textContent=(i+1)+'. '+file.name;size.textContent=(file.size/1024/1024).toFixed(2)+' MB';li.append(name,size);list.append(li)});status.textContent=files.length?files.length+' file(s) selected.':'Files are processed locally.'}
-input.addEventListener('change',()=>showFiles(input.files));
+input.addEventListener('change',()=>{url.value='';showFiles(input.files)});
 url.addEventListener('input',()=>{if(url.value.trim()){input.value='';showFiles([])}});
 zone.addEventListener('dragover',e=>{e.preventDefault();zone.classList.add('over')});
 zone.addEventListener('dragleave',()=>zone.classList.remove('over'));
