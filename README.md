@@ -153,6 +153,37 @@ The importer sorts pages, checks for missing or duplicate page numbers, verifies
 
 This is the integration boundary for an official Scribd test/export API: that authorised component must supply the page text in this format.
 
+## Connect Bowmark's Scribd MCP server
+
+Scribd2Text can connect to Bowmark's remote Scribd MCP server for public-document search, metadata lookup, and document Q&A. The server endpoint is `https://api.bowmark.ai/mcp/site/scribd`. Bowmark documents this endpoint as a remote Streamable HTTP MCP server; its Scribd page says no Scribd API key is required for the MCP connection. Depending on your Bowmark account setup, the service may ask you to sign in.
+
+The Termux installer installs the optional MCP client dependency. On desktop, install it with:
+
+```bash
+python -m pip install -e ".[bowmark]"
+```
+
+Commands:
+
+```bash
+scribd2text bowmark tools
+scribd2text bowmark search "biology practice questions"
+scribd2text bowmark inspect "https://www.scribd.com/document/809322199/Next-Topper-Dpp"
+scribd2text bowmark ask 809322199 "Give me a short overview of the topic."
+```
+
+If your Bowmark setup specifically uses a bearer API key, set it locally in Termux. Do not paste it into source files or commit it:
+
+```bash
+printf '\\nexport BOWMARK_API_KEY="YOUR_REPLACEMENT_KEY"\\n' >> ~/.bashrc
+source ~/.bashrc
+test -n "$BOWMARK_API_KEY" && echo "Bowmark key loaded"
+```
+
+The key is optional for the documented Scribd MCP sign-in flow. Scribd2Text reads it from the environment and sends it only as an HTTPS bearer header when present. Never commit a real key, and rotate any key that has been exposed in chat or source control.
+
+This integration intentionally supports search, metadata, and Q&A only. It does not bulk-extract document text or download document files. Use Scribd's normal authorised export/download route for files you are permitted to process, then use Scribd2Text's local PDF/OCR exporters.
+
 ## Convert a whole folder
 
 To convert every supported file in a folder:
