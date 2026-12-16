@@ -50,18 +50,38 @@ def test_result_returns_structured_content_first():
     assert _decode_result(Result()) == {"ok": True}
 
 
-def test_document_text_tool_uses_exact_bowmark_tool_and_argument():
-    import asyncio
+def test_document_text_arguments_follow_advertised_mcp_schema():
+    class Tool:
+        inputSchema = {
+            "type": "object",
+            "properties": {"document_id": {"type": "string"}},
+            "required": ["document_id"],
+        }
 
-    class FakeClient(BowmarkScribdClient):
-        async def _call(self, aliases, arguments):
-            assert aliases[0] == "getDocumentText"
-            assert arguments == {"document": "12345"}
-            return {"id": 12345, "title": "Owned notes", "text": "Page one\\n\\nPage two", "paragraphCount": 2}
+    assert _document_text_arguments(Tool(), 12345) == {"document_id": "12345"}
 
-    result = asyncio.run(FakeClient().get_document_text(12345))
-    assert result["paragraphCount"] == 2
-    assert "Page two" in result["text"]
+
+def test_document_text_arguments_convert_id_to_url_when_schema_requires_url():
+    class Tool:
+        inputSchema = {
+            "type": "object",
+            "properties": {"url": {"type": "string"}},
+            "required": ["url"],
+        }
+
+    assert _document_text_arguments(Tool(), 12345) == {
+        "url": "https://www.scribd.com/document/12345"
+    }
+
+
+def test_document_text_arguments_reject_unknown_schema():
+    from scribd2text.integrations.bowmark_mcp import BowmarkError
+
+    class Tool:
+        inputSchema = {"type": "object", "properties": {"query": {"type": "string"}}}
+
+    with pytest.raises(BowmarkError, match="no recognised document identifier"):
+        _document_text_arguments(Tool(), 12345)
 
 
 def test_bowmark_bulk_extract_writes_text_files(tmp_path, monkeypatch):
