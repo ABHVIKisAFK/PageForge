@@ -11,6 +11,7 @@ from .engine.quality import assess_document
 from .engine.doctor import diagnose
 from .engine.page_import import read_page_export, PageImportError
 from .engine.visual import read_image_sequence, VisualSequenceError
+from .engine.phone_capture import capture_viewer, PhoneCaptureError
 from .exporters.txt import export_txt
 from .exporters.json_export import export_json
 from .exporters.docx import export_docx
@@ -60,6 +61,16 @@ def build_parser():
     imported.add_argument("-f", "--format", choices=EXPORTERS, default="pdf")
     imported.add_argument("-o", "--output")
 
+    phone = sub.add_parser("phone", help="Capture visible authorised pages from an Android browser using Shizuku.")
+    phone_sub = phone.add_subparsers(dest="phone_command", required=True)
+    phone_capture = phone_sub.add_parser("capture", help="Open a Scribd URL, scroll visible pages and OCR them locally.")
+    phone_capture.add_argument("url")
+    phone_capture.add_argument("-f", "--format", choices=EXPORTERS, default="docx")
+    phone_capture.add_argument("-o", "--output")
+    phone_capture.add_argument("--lang", default="eng")
+    phone_capture.add_argument("--max-screens", type=int, default=250)
+    phone_capture.add_argument("--scroll-wait", type=float, default=1.35)
+
     doctor = sub.add_parser("doctor", help="Check installed packages and OCR support.")
 
     batch = sub.add_parser("batch", help="Convert supported files in a folder.")
@@ -77,6 +88,24 @@ def build_parser():
 def main(argv=None):
     args = build_parser().parse_args(argv)
     try:
+        if args.command == "phone":
+            def report_progress(screen, segments):
+                print(f"Captured screen {screen} · {segments} text segment(s)", flush=True)
+
+            doc = capture_viewer(
+                args.url, language=args.lang, max_screens=args.max_screens,
+                scroll_wait=args.scroll_wait, progress=report_progress,
+            )
+            output = Path(args.output) if args.output else (
+                Path.home() / "storage" / "downloads" / "Scribd2Text" / f"scribd-document.{args.format}"
+            )
+            EXPORTERS[args.format](doc, output)
+            print(f"Done: {output.resolve()}")
+            print(f"Screen segments: {len(doc.pages)} | Characters: {len(doc.text)}")
+            labels = doc.metadata.get("viewer_page_labels") or []
+            print(f"Detected viewer page labels: {', '.join(labels) if labels else 'not detected'}")
+            return 0
+
         if args.command == "doctor":
             report = diagnose()
             for check in report["checks"]:
@@ -167,7 +196,7 @@ def main(argv=None):
             if temporary_directory is not None:
                 temporary_directory.cleanup()
 
-    except (IngestionError, PageImportError, VisualSequenceError, OSError, ValueError, RuntimeError) as exc:
+    except (IngestionError, PageImportError, VisualSequenceError, PhoneCaptureError, OSError, ValueError, RuntimeError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
