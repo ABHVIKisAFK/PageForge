@@ -62,7 +62,7 @@ def _load_manifest(path: Path) -> dict:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise ValueError(f"Could not read resume manifest {path}: {exc}") from exc
-    if data.get("version") != 1 or not isinstance(data.get("entries"), dict):
+    if not isinstance(data, dict) or data.get("version") != 1 or not isinstance(data.get("entries"), dict):
         raise ValueError(f"Unsupported or invalid resume manifest: {path}")
     return data
 
