@@ -6,8 +6,23 @@ from scribd2text.integrations.bowmark_mcp import (
     _decode_result,
     _document_text_arguments,
     _document_download_arguments,
+    _unwrap_bowmark_envelope,
 )
 
+
+
+
+def test_unwraps_bowmark_api_response_envelope():
+    payload = {
+        "ok": True,
+        "status": "ok",
+        "result": {"id": 809322199, "isViewRestricted": True},
+        "logs": [],
+        "error": None,
+    }
+    assert _unwrap_bowmark_envelope(payload) == {
+        "id": 809322199, "isViewRestricted": True
+    }
 
 def test_document_id_from_scribd_url():
     assert document_id_from_url("https://www.scribd.com/document/809322199/Next-Topper-Dpp") == "809322199"
