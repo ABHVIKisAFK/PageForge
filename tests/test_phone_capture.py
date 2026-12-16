@@ -1,0 +1,87 @@
+from types import SimpleNamespace
+
+import pytest
+from PIL import Image
+
+from scribd2text.engine import phone_capture as phone
+
+
+def test_validate_only_https_scribd_urls():
+    assert phone._validate_viewer_url("https://www.scribd.com/document/123/example").startswith("https://")
+    for url in (
+        "http://www.scribd.com/document/123/example",
+        "https://example.com/document/123",
+        "file:///etc/passwd",
+        "https://user:pass@scribd.com/document/123",
+    ):
+        with pytest.raises(phone.PhoneCaptureError):
+            phone._validate_viewer_url(url)
+
+
+def test_page_label_detection():
+    assert phone._page_label("Page 12 of 40") == "12/40"
+    assert phone._page_label("12 / 40") == "12/40"
+    assert phone._page_label("No page counter here") is None
+
+
+def test_overlap_lines_removed_between_scroll_captures():
+    merged = phone._remove_overlap(
+        "Heading\nThis is the first line\nThis is the shared line",
+        "This is the shared line\nThis is the next line",
+    )
+    assert merged == "This is the next line"
+
+
+def test_capture_viewer_scrolls_ocr_and_stops_at_bottom(tmp_path, monkeypatch):
+    import builtins
+
+    monkeypatch.setattr(phone, "_screen_size", lambda: (1080, 2400))
+    monkeypatch.setattr(phone.shutil, "which", lambda name: "/usr/bin/termux-open-url")
+    monkeypatch.setattr(
+        phone.subprocess, "run",
+        lambda *args, **kwargs: SimpleNamespace(returncode=0, stderr="", stdout=""),
+    )
+    monkeypatch.setattr(builtins, "input", lambda prompt: "")
+    monkeypatch.setattr(phone.time, "sleep", lambda seconds: None)
+
+    signatures = [b"A", b"B", b"C", b"C", b"C"]
+    signature_index = {"value": 0}
+
+    def fake_signature(path):
+        value = signatures[signature_index["value"]]
+        signature_index["value"] += 1
+        return value
+
+    monkeypatch.setattr(phone, "_signature", fake_signature)
+    capture_index = {"value": 0}
+
+    def fake_capture(path):
+        capture_index["value"] += 1
+        Image.new("RGB", (32, 32), (capture_index["value"], 0, 0)).save(path)
+
+    monkeypatch.setattr(phone, "_capture_png", fake_capture)
+    texts = iter([
+        ("Page 1 of 3\nHeading\nShared line", 0.9),
+        ("Shared line\nMiddle content", 0.8),
+        ("Page 3 of 3\nFinal content", 0.85),
+    ])
+    monkeypatch.setattr(phone, "image_to_text", lambda image, language: next(texts))
+    swipe_commands = []
+    monkeypatch.setattr(phone, "_rish", lambda command, timeout=20: swipe_commands.append(command) or b"")
+
+    doc = phone.capture_viewer(
+        "https://www.scribd.com/document/123/example",
+        max_screens=20,
+        confirm_ready=True,
+    )
+
+    assert len(doc.pages) == 3
+    assert doc.pages[1].text == "Middle content"
+    assert doc.metadata["viewer_page_labels"] == ["1/3", "3/3"]
+    assert len(swipe_commands) == 4
+    assert doc.metadata["end_detection"] == "two consecutive unchanged screen captures"
+
+
+def test_rejects_invalid_capture_limits():
+    with pytest.raises(phone.PhoneCaptureError):
+        phone.capture_viewer("https://www.scribd.com/document/1/test", max_screens=0)
