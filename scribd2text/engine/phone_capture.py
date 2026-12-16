@@ -38,7 +38,7 @@ def _validate_viewer_url(url: str) -> str:
     return url.strip()
 
 
-def _rish(command: str, timeout: int = 20) -> bytes:
+def _rish(command: str, timeout: int = 20, expect_png: bool = False) -> bytes:
     if not shutil.which("rish"):
         raise PhoneCaptureError(
             "Shizuku shell command 'rish' was not found. In Shizuku, enable terminal-app support, "
@@ -57,6 +57,18 @@ def _rish(command: str, timeout: int = 20) -> bytes:
     if result.returncode:
         detail = result.stderr.decode("utf-8", "replace").strip()
         raise PhoneCaptureError(f"Shizuku command failed: {detail or command}")
+    if expect_png:
+        # Some Shizuku/rish builds forward screencap's binary output on stderr
+        # rather than stdout. Locate the PNG signature in either stream.
+        png_signature = b"\\x89PNG\\r\\n\\x1a\\n"
+        for stream in (result.stdout, result.stderr):
+            offset = stream.find(png_signature)
+            if offset >= 0:
+                return stream[offset:]
+        raise PhoneCaptureError(
+            "Shizuku did not return PNG screenshot data on stdout or stderr "
+            f"(stdout: {len(result.stdout)} bytes, stderr: {len(result.stderr)} bytes)."
+        )
     return result.stdout
 
 
@@ -70,7 +82,7 @@ def _screen_size() -> tuple[int, int]:
 
 
 def _capture_png(destination: Path) -> None:
-    data = _rish("screencap -p", timeout=30)
+    data = _rish("screencap -p", timeout=30, expect_png=True)
     if not data.startswith(b"\x89PNG\r\n\x1a\n"):
         raise PhoneCaptureError(
             "Android did not return a normal screenshot. If the viewer blanks screenshots, "
