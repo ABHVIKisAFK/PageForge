@@ -183,7 +183,7 @@ Start the local web interface:
 scribd2text-web
 ```
 
-Then open **http://127.0.0.1:8765** in a browser on the same device. You can upload a local PDF/image/approved JSON export, or enter a direct public HTTPS PDF URL. URL downloads use the same public-host and file validation as the CLI. The page is only available on your device, not to other people over the internet. Uploaded and downloaded source files are removed after conversion. Generated files are kept in `~/Scribd2Text/output`.
+Then open **http://127.0.0.1:8765** in a browser on the same device. You can upload a local PDF/image/approved JSON export, or enter a direct public HTTPS PDF URL. URL downloads use the same public-host and file validation as the CLI. The page is only available on your device, not to other people over the internet. Uploaded and downloaded source files are removed after conversion. On Termux, generated files are saved in `~/storage/downloads/Scribd2Text/output` so they are visible in Android's Downloads folder. On desktop systems, they are saved in `~/Scribd2Text/output`.
 
 ## Handy commands
 
