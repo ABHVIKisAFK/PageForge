@@ -182,7 +182,16 @@ test -n "$BOWMARK_API_KEY" && echo "Bowmark key loaded"
 
 The key is optional for the documented Scribd MCP sign-in flow. Scribd2Text reads it from the environment and sends it only as an HTTPS bearer header when present. Never commit a real key, and rotate any key that has been exposed in chat or source control.
 
-This integration intentionally supports search, metadata, and Q&A only. It does not bulk-extract document text or download document files. Use Scribd's normal authorised export/download route for files you are permitted to process, then use Scribd2Text's local PDF/OCR exporters.
+Bulk text export is available for documents you own or have explicit permission to reproduce. Bowmark's `getDocumentText` returns the full text exposed for a public document; the result may not include original page layout. Export one or more documents as plain UTF-8 text:
+
+```bash
+scribd2text bowmark extract 123456789 --rights-confirmed
+scribd2text bowmark extract 123456789 987654321 --rights-confirmed
+```
+
+Files are written to `~/storage/downloads/Scribd2Text` on Termux when Android storage is available, otherwise to `output/`. Use `--output-dir PATH` to choose another folder and `--overwrite` to replace existing outputs. This export preserves the text Bowmark returns; it does not promise page layout, images, or formatting. The command requires the explicit `--rights-confirmed` acknowledgement and will not overwrite existing files by default.
+
+
 
 ## Convert a whole folder
 
