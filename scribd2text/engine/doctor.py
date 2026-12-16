@@ -49,6 +49,20 @@ def diagnose() -> dict:
             add("Tesseract executable", "warning",
                 f"Found at {executable}, but could not query it: {exc}")
 
+    rish = shutil.which("rish")
+    add(
+        "Shizuku rish",
+        "ok" if rish else "optional-missing",
+        "Available for Android browser capture" if rish else
+        "For phone capture, install Shizuku's rish helper in $PREFIX/bin/rish",
+    )
+    opener = shutil.which("termux-open-url")
+    add(
+        "Android URL opener",
+        "ok" if opener else "optional-missing",
+        "Available" if opener else "Install Termux tools: pkg install termux-tools",
+    )
+
     try:
         import flask  # noqa: F401
         add("Local web interface", "ok", "Flask is installed")
