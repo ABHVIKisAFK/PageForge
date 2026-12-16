@@ -80,7 +80,7 @@ def test_bowmark_bulk_extract_writes_text_files(tmp_path, monkeypatch):
     monkeypatch.setattr(cli, "BowmarkScribdClient", FakeClient)
     result = cli.main([
         "bowmark", "extract", "12345", "67890", "--rights-confirmed",
-        "--output-dir", str(tmp_path),
+        "--output-dir", str(tmp_path), "--format", "txt",
     ])
     assert result == 0
     first = tmp_path / "My authorised notes-12345.txt"
@@ -106,7 +106,7 @@ def test_bowmark_bulk_extract_does_not_overwrite_by_default(tmp_path, monkeypatc
     target = tmp_path / "Existing-12345.txt"
     target.write_text("keep", encoding="utf-8")
     result = cli.main([
-        "bowmark", "extract", "12345", "--rights-confirmed", "--output-dir", str(tmp_path)
+        "bowmark", "extract", "12345", "--rights-confirmed", "--output-dir", str(tmp_path), "--format", "txt"
     ])
     assert result == 1
     assert target.read_text(encoding="utf-8") == "keep"
