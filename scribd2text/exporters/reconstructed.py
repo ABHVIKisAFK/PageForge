@@ -20,14 +20,14 @@ from reportlab.platypus import (
 from ..models import Document
 
 
-_HEADING_NUMBER = re.compile(r"^(?:chapter\\s+\\d+|\\d+(?:\\.\\d+)*[.)]?\\s+\\S.{0,90})$", re.I)
-_BULLET = re.compile(r"^\\s*[-*•▪◦]\\s+(.+)$")
-_NUMBERED = re.compile(r"^\\s*(\\d+)[.)]\\s+(.+)$")
+_HEADING_NUMBER = re.compile(r"^(?:chapter\s+\d+|\d+(?:\.\d+)*[.)]?\s+\S.{0,90})$", re.I)
+_BULLET = re.compile(r"^\s*[-*•▪◦]\s+(.+)$")
+_NUMBERED = re.compile(r"^\s*(\d+)[.)]\s+(.+)$")
 
 
 def _blocks(text: str):
     """Yield conservative paragraph, heading, bullet and numbered-list blocks."""
-    lines = text.replace("\\r\\n", "\\n").replace("\\r", "\\n").split("\\n")
+    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     paragraph: list[str] = []
 
     def flush():
