@@ -92,11 +92,11 @@ def _signature(path: Path) -> bytes:
 
 def _page_label(text: str) -> str | None:
     patterns = (
-        r"\bpage\s*(\d{1,4})\s*(?:of|/)\s*(\d{1,4})\b",
-        r"\b(\d{1,4})\s*/\s*(\d{1,4})\b",
+        r"^\s*page\s*(\d{1,4})\s*(?:of|/)\s*(\d{1,4})\s*$",
+        r"^\s*(\d{1,4})\s*/\s*(\d{1,4})\s*$",
     )
     for pattern in patterns:
-        match = re.search(pattern, text, re.IGNORECASE)
+        match = re.search(pattern, text, re.IGNORECASE | re.MULTILINE)
         if match:
             return f"{match.group(1)}/{match.group(2)}"
     return None
@@ -108,13 +108,15 @@ def _line_key(line: str) -> str:
 
 def _remove_overlap(previous: str, current: str) -> str:
     """Remove repeated OCR lines where consecutive scroll views overlap."""
+    if _line_key(previous.strip()) == _line_key(current.strip()):
+        return ""
     old_lines = [line.strip() for line in previous.splitlines() if line.strip()]
     new_lines = [line.strip() for line in current.splitlines() if line.strip()]
     old_keys = [_line_key(line) for line in old_lines]
     new_keys = [_line_key(line) for line in new_lines]
     limit = min(len(old_keys), len(new_keys), 40)
     overlap = 0
-    for size in range(limit, 1, -1):
+    for size in range(limit, 0, -1):
         if old_keys[-size:] == new_keys[:size]:
             overlap = size
             break
@@ -165,52 +167,70 @@ def capture_viewer(
     stable_count = 0
     seen_image_hashes: set[str] = set()
 
-    with tempfile.TemporaryDirectory(prefix="scribd2text-phone-") as temp:
-        root = Path(temp)
-        for index in range(1, max_screens + 1):
-            image_path = root / f"screen_{index:04d}.png"
-            _capture_png(image_path)
-            signature = _signature(image_path)
-            if previous_signature is not None and signature == previous_signature:
-                stable_count += 1
-            else:
-                stable_count = 0
-            if stable_count >= 2:
-                break
+    stopped_by_user = False
+    try:
+        with tempfile.TemporaryDirectory(prefix="scribd2text-phone-") as temp:
+            root = Path(temp)
+            for index in range(1, max_screens + 1):
+                image_path = root / f"screen_{index:04d}.png"
+                _capture_png(image_path)
+                signature = _signature(image_path)
+                if previous_signature is not None and signature == previous_signature:
+                    stable_count += 1
+                else:
+                    stable_count = 0
+                if stable_count >= 2:
+                    break
 
-            digest = hashlib.sha256(image_path.read_bytes()).hexdigest()
-            if digest not in seen_image_hashes:
-                seen_image_hashes.add(digest)
-                with Image.open(image_path) as image:
-                    text, confidence = image_to_text(image.convert("RGB"), language)
-                text = clean_text(text)
-                page_label = _page_label(text)
-                unique_text = _remove_overlap(previous_text, text) if previous_text else text
-                if unique_text:
-                    source = f"android_screen_ocr:{page_label}" if page_label else "android_screen_ocr"
-                    pages.append(Page(page_number, unique_text, source, confidence))
-                    records.append({
-                        "screen": index,
-                        "viewer_page": page_label,
-                        "characters": len(unique_text),
-                        "confidence": confidence,
-                    })
-                    previous_text = text
+                digest = hashlib.sha256(image_path.read_bytes()).hexdigest()
+                if digest not in seen_image_hashes:
+                    seen_image_hashes.add(digest)
+                    with Image.open(image_path) as image:
+                        text, confidence = image_to_text(image.convert("RGB"), language)
+                    text = clean_text(text)
+                    page_label = _page_label(text)
+                    unique_text = _remove_overlap(previous_text, text) if previous_text else text
+                    if unique_text:
+                        page_number = len(pages) + 1
+                        source = f"android_screen_ocr:{page_label}" if page_label else "android_screen_ocr"
+                        pages.append(Page(page_number, unique_text, source, confidence))
+                        records.append({
+                            "screen": index,
+                            "viewer_page": page_label,
+                            "characters": len(unique_text),
+                            "confidence": confidence,
+                        })
+                        previous_text = text
 
-            if progress:
-                progress(index, len(pages))
-            previous_signature = signature
-            _rish(
-                f"input swipe {width // 2} {int(height * 0.80)} "
-                f"{width // 2} {int(height * 0.32)} 420"
-            )
-            time.sleep(scroll_wait)
+                if progress:
+                    progress(index, len(pages))
+                previous_signature = signature
+                _rish(
+                    f"input swipe {width // 2} {int(height * 0.80)} "
+                    f"{width // 2} {int(height * 0.32)} 420"
+                )
+                time.sleep(scroll_wait)
+    except KeyboardInterrupt:
+        stopped_by_user = True
 
     if not pages:
         raise PhoneCaptureError(
             "No readable text was captured. Check that the first document page is visible, "
             "Tesseract is installed, and the selected OCR language is available."
         )
+
+    labels = []
+    for record in records:
+        label = record["viewer_page"]
+        if label and (not labels or labels[-1] != label):
+            labels.append(label)
+    page_numbers = [int(label.split("/")[0]) for label in labels]
+    missing_pages = []
+    if len(page_numbers) > 1:
+        missing_pages = [
+            number for number in range(page_numbers[0], page_numbers[-1] + 1)
+            if number not in page_numbers
+        ]
 
     return Document(
         title="Scribd document",
@@ -220,8 +240,14 @@ def capture_viewer(
             "extraction": "user_authorised_android_visible_screen_ocr",
             "screen_count": records[-1]["screen"] if records else 0,
             "captured_segments": len(pages),
-            "viewer_page_labels": [record["viewer_page"] for record in records if record["viewer_page"]],
+            "viewer_page_labels": labels,
+            "page_sequence_check": {
+                "status": "checked" if labels else "page numbers not detected",
+                "missing_labels": missing_pages,
+                "duplicates": sorted({number for number in page_numbers if page_numbers.count(number) > 1}),
+            },
             "capture_log": records,
+            "stopped_by_user": stopped_by_user,
             "end_detection": "two consecutive unchanged screen captures",
             "note": "Screen segments are OCR captures, not guaranteed one-to-one original PDF pages.",
         },
