@@ -3,7 +3,7 @@ import pytest
 from scribd2text.integrations.bowmark_mcp import (
     BowmarkScribdClient,
     document_id_from_url,
-    _decode_result,
+    _decode_result,\n    _document_text_arguments,
 )
 
 
