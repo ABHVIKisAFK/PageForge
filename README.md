@@ -77,20 +77,26 @@ A private repository cannot be cloned anonymously. For command-line access to a 
 
 ### 3. Install Scribd2Text
 
-You must be inside the project folder (the folder containing `pyproject.toml`). Run:
+You must be inside the project folder (the folder containing `pyproject.toml`). Run the installer:
 
 ```bash
-python -m pip install --upgrade pip
-python -m pip install -e ".[ocr,web]"
+bash install_termux.sh
 ```
 
-Check the installation:
+The installer detects Termux, installs Android-native dependencies with `pkg` (including PyMuPDF, Pillow, lxml, and Tesseract), installs the remaining Python packages, installs Scribd2Text in editable mode, and runs `scribd2text doctor`. It deliberately avoids asking pip to compile PyMuPDF, Pillow, or lxml from source on your phone.
 
-```bash
-scribd2text doctor
-```
+If the installer reports a missing Termux package, update your package sources with `termux-change-repo`, then run the installer again.
 
 If the `scribd2text` command is not found immediately after installation, close and reopen your Termux session, then try again.
+
+### Install on desktop Linux, macOS, or Windows
+
+Use a Python environment (preferably a virtual environment), then run:
+
+```bash
+python -m pip install -e ".[ocr,web]"
+scribd2text doctor
+```
 
 ## Your first document
 
