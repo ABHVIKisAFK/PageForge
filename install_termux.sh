@@ -5,14 +5,14 @@ CURRENT_STEP="starting"
 on_error() {
     status=$?
     echo
-    echo "Installation failed during: \${CURRENT_STEP} (exit code \${status})."
+    echo "Installation failed during: ${CURRENT_STEP} (exit code ${status})."
     echo "Fix the reported package/network error, then rerun: bash install_termux.sh"
     echo "If pkg cannot find a package, run: termux-change-repo"
-    exit "\${status}"
+    exit "${status}"
 }
 trap on_error ERR
 
-if [ -z "\${PREFIX:-}" ] || [ ! -d "\${PREFIX:-/nonexistent}/etc" ] || ! command -v pkg >/dev/null 2>&1; then
+if [ -z "${PREFIX:-}" ] || [ ! -d "${PREFIX:-/nonexistent}/etc" ] || ! command -v pkg >/dev/null 2>&1; then
     echo "Error: this installer is for Termux on Android."
     echo 'For desktop systems, use: python -m pip install -e ".[ocr,web]"'
     exit 1
@@ -29,20 +29,19 @@ echo "Architecture: $(uname -m)"
 echo
 
 CURRENT_STEP="updating Termux package lists"
-echo "[1/4] \${CURRENT_STEP}..."
+echo "[1/4] ${CURRENT_STEP}..."
 pkg update -y
 
 CURRENT_STEP="installing native PDF, image and OCR tools"
-echo "[2/4] \${CURRENT_STEP}..."
+echo "[2/4] ${CURRENT_STEP}..."
 pkg install -y python python-pymupdf python-pillow tesseract
 
 CURRENT_STEP="installing local Python dependencies"
-echo "[3/4] \${CURRENT_STEP}..."
-python -m pip install --upgrade pip
+echo "[3/4] ${CURRENT_STEP}..."
 python -m pip install requests python-docx reportlab pytesseract Flask
 
 CURRENT_STEP="installing Scribd2Text"
-echo "[4/4] \${CURRENT_STEP}..."
+echo "[4/4] ${CURRENT_STEP}..."
 # PyMuPDF and Pillow are supplied by Termux; preserve those native builds.
 python -m pip install --no-deps -e .
 
