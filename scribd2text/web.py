@@ -60,7 +60,8 @@ def extract():
         elif suffix == ".pdf":
             doc = read_pdf(source, language=lang)
         else:
-            doc = read_image(source, language=lang)\n        fmt = request.form.get("format", "txt").lower()
+            doc = read_image(source, language=lang)
+        fmt = request.form.get("format", "txt").lower()
         exporters = {"txt": export_txt, "docx": export_docx, "pdf": export_pdf, "json": export_json}
         if fmt not in exporters: abort(400)
         target = OUTPUTS / f"{job}.{fmt}"
