@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlparse
 
-from PIL import Image, ImageChops, ImageStat
+from PIL import Image
 
 from ..models import Document, Page
 from .layout import clean_text
@@ -157,7 +157,6 @@ def capture_viewer(
     previous_signature = None
     previous_text = ""
     stable_count = 0
-    repeated_text_count = 0
     seen_image_hashes: set[str] = set()
 
     with tempfile.TemporaryDirectory(prefix="scribd2text-phone-") as temp:
@@ -192,9 +191,7 @@ def capture_viewer(
                         "confidence": confidence,
                     })
                     previous_text = text
-                    repeated_text_count = 0
                 else:
-                    repeated_text_count += 1
 
             if progress:
                 progress(index, len(pages))
