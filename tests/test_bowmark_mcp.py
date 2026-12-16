@@ -5,6 +5,7 @@ from scribd2text.integrations.bowmark_mcp import (
     document_id_from_url,
     _decode_result,
     _document_text_arguments,
+    _document_download_arguments,
 )
 
 
@@ -85,11 +86,31 @@ def test_document_text_arguments_reject_unknown_schema():
         _document_text_arguments(Tool(), 12345)
 
 
+def test_document_download_arguments_follow_live_tool_schema():
+    class Tool:
+        inputSchema = {
+            "type": "object",
+            "properties": {
+                "document": {"type": ["string", "number"]},
+                "format": {"type": "string"},
+            },
+            "required": ["document"],
+        }
+
+    assert _document_download_arguments(Tool(), 12345, "pdf") == {
+        "document": "12345",
+        "format": "pdf",
+    }
+
+
 def test_bowmark_bulk_extract_writes_text_files(tmp_path, monkeypatch):
     import asyncio
     from scribd2text import cli
 
     class FakeClient:
+        async def get_document(self, document):
+            return {"id": int(document), "title": "My authorised notes", "isViewRestricted": False}
+
         async def get_document_text(self, document):
             return {
                 "id": int(document),
@@ -123,6 +144,9 @@ def test_bowmark_bulk_extract_does_not_overwrite_by_default(tmp_path, monkeypatc
     from scribd2text import cli
 
     class FakeClient:
+        async def get_document(self, document):
+            return {"id": int(document), "title": "Existing", "isViewRestricted": False}
+
         async def get_document_text(self, document):
             return {"id": int(document), "title": "Existing", "text": "new", "paragraphCount": 1}
 
