@@ -96,3 +96,77 @@ def test_web_requires_exactly_one_source(tmp_path, monkeypatch):
     response = web.app.test_client().post("/", data={"url": "https://files.example.test/a.pdf"})
     assert response.status_code == 400
 
+
+
+def test_multi_image_upload_runs_ordered_page_pipeline(tmp_path, monkeypatch):
+    from io import BytesIO
+    from scribd2text.models import Document, Page
+
+    monkeypatch.setattr(web, "UPLOADS", tmp_path / "uploads")
+    monkeypatch.setattr(web, "OUTPUTS", tmp_path / "output")
+    seen = {}
+
+    def fake_sequence(folder, language="eng"):
+        files = sorted(path.name for path in folder.iterdir())
+        seen["files"] = files
+        return Document("two pages", str(folder), [
+            Page(1, "first page", "ocr"),
+            Page(2, "second page", "ocr"),
+        ])
+
+    monkeypatch.setattr(web, "read_image_sequence", fake_sequence)
+    response = web.app.test_client().post(
+        "/",
+        data={
+            "documents": [
+                (BytesIO(b"image one"), "page_1.png"),
+                (BytesIO(b"image two"), "page_2.png"),
+            ],
+            "format": "txt",
+        },
+        content_type="multipart/form-data",
+    )
+    assert response.status_code == 200
+    assert "0001_page_1.png" in seen["files"][0]
+    assert "0002_page_2.png" in seen["files"][1]
+    assert list((tmp_path / "output").glob("*.txt"))
+    assert not list((tmp_path / "uploads").iterdir())
+
+
+def test_multi_upload_rejects_mixed_pdf_and_images(tmp_path, monkeypatch):
+    from io import BytesIO
+
+    monkeypatch.setattr(web, "UPLOADS", tmp_path / "uploads")
+    monkeypatch.setattr(web, "OUTPUTS", tmp_path / "output")
+    response = web.app.test_client().post(
+        "/",
+        data={
+            "documents": [
+                (BytesIO(b"not really a pdf"), "file.pdf"),
+                (BytesIO(b"image"), "page.png"),
+            ],
+            "format": "txt",
+        },
+        content_type="multipart/form-data",
+    )
+    assert response.status_code == 400
+    assert b"image pages only" in response.data
+
+
+def test_error_messages_escape_uploaded_filename_html(tmp_path, monkeypatch):
+    from io import BytesIO
+
+    monkeypatch.setattr(web, "UPLOADS", tmp_path / "uploads")
+    monkeypatch.setattr(web, "OUTPUTS", tmp_path / "output")
+    response = web.app.test_client().post(
+        "/",
+        data={
+            "documents": [
+                (BytesIO(b"payload"), "<script>.exe"),
+            ],
+            "format": "txt",
+        },
+        content_type="multipart/form-data",
+    )
+    assert response.status_code == 400
+    assert b"<script>" not in response.data
