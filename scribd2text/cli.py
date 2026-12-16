@@ -12,6 +12,7 @@ from .engine.doctor import diagnose
 from .engine.page_import import read_page_export, PageImportError
 from .engine.visual import read_image_sequence, VisualSequenceError
 from .engine.phone_capture import capture_viewer, PhoneCaptureError
+from .engine.html_import import read_saved_html, HTMLImportError
 from .exporters.txt import export_txt
 from .exporters.json_export import export_json
 from .exporters.docx import export_docx
@@ -56,6 +57,11 @@ def build_parser():
     inspect.add_argument("source")
     inspect.add_argument("--no-ocr", action="store_true")
     inspect.add_argument("--lang", default="eng")
+
+    html_import = sub.add_parser("import-html", help="Import visible text from a locally saved HTML file.")
+    html_import.add_argument("source")
+    html_import.add_argument("-f", "--format", choices=EXPORTERS, default="docx")
+    html_import.add_argument("-o", "--output")
 
     imported = sub.add_parser("import-pages", help="Rebuild a document from an approved page-text JSON export.")
     imported.add_argument("source")
@@ -138,6 +144,15 @@ def main(argv=None):
                 print(f"  Page {page.number}: {len(page.text)} characters{confidence}")
             return 0
 
+        if args.command == "import-html":
+            doc = read_saved_html(args.source)
+            output = Path(args.output) if args.output else _default_output(Path(args.source), args.format)
+            EXPORTERS[args.format](doc, output)
+            print(f"Done: {output.resolve()}")
+            print(f"Characters imported: {len(doc.text)}")
+            print("Source: locally saved HTML; no network requests were made.")
+            return 0
+
         if args.command == "import-pages":
             doc = read_page_export(args.source)
             output = Path(args.output) if args.output else _default_output(Path(args.source), args.format)
@@ -210,7 +225,7 @@ def main(argv=None):
             if temporary_directory is not None:
                 temporary_directory.cleanup()
 
-    except (IngestionError, PageImportError, VisualSequenceError, PhoneCaptureError, OSError, ValueError, RuntimeError) as exc:
+    except (IngestionError, PageImportError, VisualSequenceError, PhoneCaptureError, HTMLImportError, OSError, ValueError, RuntimeError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
