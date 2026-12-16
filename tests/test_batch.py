@@ -5,7 +5,7 @@ import pytest
 from scribd2text.engine import batch
 
 
-def _fake_converter(source, output_dir, fmt="txt", ocr=True, language="eng", ai_correct=False):
+def _fake_converter(source, output_dir, fmt="txt", ocr=True, language="eng"):
     target = Path(output_dir) / f"{Path(source).stem}.{fmt}"
     target.write_text(f"converted:{Path(source).read_text()}", encoding="utf-8")
     return target
@@ -61,11 +61,11 @@ def test_resume_retries_failed_files(tmp_path, monkeypatch):
     source.write_text("first")
     calls = {"count": 0}
 
-    def flaky(source, output_dir, fmt="txt", ocr=True, language="eng", ai_correct=False):
+    def flaky(source, output_dir, fmt="txt", ocr=True, language="eng"):
         calls["count"] += 1
         if calls["count"] == 1:
             raise RuntimeError("temporary failure")
-        return _fake_converter(source, output_dir, fmt, ocr, language, ai_correct)
+        return _fake_converter(source, output_dir, fmt, ocr, language)
 
     monkeypatch.setattr(batch, "convert_file", flaky)
     first = batch.batch_convert(source.parent, tmp_path / "out", resume=True)
