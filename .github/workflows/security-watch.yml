@@ -35,7 +35,179 @@ jobs:
 
             case "$file" in
               .github/setup.js|.claude/settings.json|.claude/settings.local.json|.gemini/settings.json|.gemini/settings.local.json|*cheopis*|*deploy-pipeline-action*)
-                ALERTS+=$'\n- Monitored path: ' "$file"
+                ALERTS+=
+                ;;
+            esac
+
+            # This workflow contains its own indicator strings, so exclude it
+            # from content scanning to avoid a permanent self-alert.
+            if [[ "$file" != ".github/workflows/security-watch.yml" && -f "$file" ]] &&
+               grep -IqiE 'cheopis|deploy-pipeline-action' -- "$file"; then
+              ALERTS+=
+            fi
+          }
+
+          if [[ "$BEFORE" =~ ^0+$ ]]; then
+            while IFS= read -r -d '' file; do
+              scan_file "$file"
+            done < <(git ls-tree -r --name-only -z "$AFTER")
+          else
+            # --no-renames makes both sides of a rename visible. NUL-delimited
+            # paths keep unusual filenames from being split or misinterpreted.
+            while IFS= read -r -d '' file; do
+              scan_file "$file"
+            done < <(git diff --no-renames --name-only -z "$BEFORE" "$AFTER")
+          fi
+
+          if [[ -n "$ALERTS" ]]; then
+            DELIMITER="$(python -c 'import uuid; print(uuid.uuid4().hex)')"
+            {
+              echo "found=true"
+              echo "details<<$DELIMITER"
+              printf '%s\n' "$ALERTS"
+              echo "$DELIMITER"
+            } >> "$GITHUB_OUTPUT"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Open GitHub security alert
+        if: steps.scan.outputs.found == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALERT_DETAILS: ${{ steps.scan.outputs.details }}
+          COMMIT_SHA: ${{ github.sha }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          gh issue create \
+            --title "Security alert: monitored file or indicator detected" \
+            --body "$(cat <<EOF
+          @ABHVIKisAFK
+
+          The repository security watcher detected a monitored path or indicator in a push.
+
+          **Commit:** $COMMIT_SHA
+          **Pushed by:** $ACTOR
+
+          **Findings:**
+          $ALERT_DETAILS
+
+          This is a detection signal, not proof of malware. Review the changed file and commit before running or merging anything suspicious.
+          EOF
+          )"
+\n- Monitored path: '"$file"
+                ;;
+            esac
+
+            # This workflow contains its own indicator strings, so exclude it
+            # from content scanning to avoid a permanent self-alert.
+            if [[ "$file" != ".github/workflows/security-watch.yml" && -f "$file" ]] &&
+               grep -IqiE 'cheopis|deploy-pipeline-action' -- "$file"; then
+              ALERTS+=$'\n- Monitored indicator found in file: ' "$file"
+            fi
+          }
+
+          if [[ "$BEFORE" =~ ^0+$ ]]; then
+            while IFS= read -r -d '' file; do
+              scan_file "$file"
+            done < <(git ls-tree -r --name-only -z "$AFTER")
+          else
+            # --no-renames makes both sides of a rename visible. NUL-delimited
+            # paths keep unusual filenames from being split or misinterpreted.
+            while IFS= read -r -d '' file; do
+              scan_file "$file"
+            done < <(git diff --no-renames --name-only -z "$BEFORE" "$AFTER")
+          fi
+
+          if [[ -n "$ALERTS" ]]; then
+            DELIMITER="$(python -c 'import uuid; print(uuid.uuid4().hex)')"
+            {
+              echo "found=true"
+              echo "details<<$DELIMITER"
+              printf '%s\n' "$ALERTS"
+              echo "$DELIMITER"
+            } >> "$GITHUB_OUTPUT"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Open GitHub security alert
+        if: steps.scan.outputs.found == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALERT_DETAILS: ${{ steps.scan.outputs.details }}
+          COMMIT_SHA: ${{ github.sha }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          gh issue create \
+            --title "Security alert: monitored file or indicator detected" \
+            --body "$(cat <<EOF
+          @ABHVIKisAFK
+
+          The repository security watcher detected a monitored path or indicator in a push.
+
+          **Commit:** $COMMIT_SHA
+          **Pushed by:** $ACTOR
+
+          **Findings:**
+          $ALERT_DETAILS
+
+          This is a detection signal, not proof of malware. Review the changed file and commit before running or merging anything suspicious.
+          EOF
+          )"
+\n- Monitored indicator found in file: '"$file"
+            fi
+          }
+
+          if [[ "$BEFORE" =~ ^0+$ ]]; then
+            while IFS= read -r -d '' file; do
+              scan_file "$file"
+            done < <(git ls-tree -r --name-only -z "$AFTER")
+          else
+            # --no-renames makes both sides of a rename visible. NUL-delimited
+            # paths keep unusual filenames from being split or misinterpreted.
+            while IFS= read -r -d '' file; do
+              scan_file "$file"
+            done < <(git diff --no-renames --name-only -z "$BEFORE" "$AFTER")
+          fi
+
+          if [[ -n "$ALERTS" ]]; then
+            DELIMITER="$(python -c 'import uuid; print(uuid.uuid4().hex)')"
+            {
+              echo "found=true"
+              echo "details<<$DELIMITER"
+              printf '%s\n' "$ALERTS"
+              echo "$DELIMITER"
+            } >> "$GITHUB_OUTPUT"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Open GitHub security alert
+        if: steps.scan.outputs.found == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALERT_DETAILS: ${{ steps.scan.outputs.details }}
+          COMMIT_SHA: ${{ github.sha }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          gh issue create \
+            --title "Security alert: monitored file or indicator detected" \
+            --body "$(cat <<EOF
+          @ABHVIKisAFK
+
+          The repository security watcher detected a monitored path or indicator in a push.
+
+          **Commit:** $COMMIT_SHA
+          **Pushed by:** $ACTOR
+
+          **Findings:**
+          $ALERT_DETAILS
+
+          This is a detection signal, not proof of malware. Review the changed file and commit before running or merging anything suspicious.
+          EOF
+          )"
+\n- Monitored path: '"$file"
                 ;;
             esac
 
