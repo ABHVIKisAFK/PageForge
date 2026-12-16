@@ -1,7 +1,7 @@
 """Bowmark's remote Scribd MCP integration.
 
-This client exposes search, metadata and document Q&A. It deliberately does not
-implement bulk document-text extraction or file downloads.
+This client exposes Bowmark search, metadata, Q&A and its documented full-text
+reader for documents the caller owns or is authorised to reproduce.
 """
 from __future__ import annotations
 
@@ -117,6 +117,12 @@ class BowmarkScribdClient:
 
     async def get_document(self, document: str | int) -> Any:
         return await self._call(("getDocument", "get_document", "scribd_get_document"), {"document": str(document)})
+
+    async def get_document_text(self, document: str | int) -> Any:
+        """Read the full text Bowmark exposes for a document."""
+        return await self._call(("getDocumentText", "get_document_text", "scribd_get_document_text"), {
+            "document": str(document)
+        })
 
     async def ask_document(self, document: str | int, question: str) -> Any:
         return await self._call(("askDocument", "ask_document", "scribd_ask_document"), {
