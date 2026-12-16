@@ -138,7 +138,7 @@ def test_wait_for_render_stable_accepts_only_repeated_matching_frames(tmp_path, 
         frame = next(frames)
         colour = 20 if frame == b"loading" else 80
         Image.new("RGB", (20, 20), (colour, colour, colour)).save(path)
-    signatures = iter([b"loading", b"rendered", b"rendered"])
+    signatures = iter([b"loading", b"rendered", b"rendered", b"rendered"])
     monkeypatch.setattr(phone, "_capture_png", fake_capture)
     monkeypatch.setattr(phone, "_signature", lambda path: next(signatures))
     monkeypatch.setattr(phone.time, "sleep", lambda seconds: None)
