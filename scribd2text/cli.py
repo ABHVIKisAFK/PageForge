@@ -10,6 +10,9 @@ from .engine.ai_corrector import correct_document
 from .engine.quality import assess_document
 from .engine.doctor import diagnose
 from .engine.page_import import read_page_export, PageImportError
+from .integrations.bowmark_mcp import (
+    BowmarkScribdClient, BowmarkError, document_id_from_url, run_sync,
+)
 from .exporters.txt import export_txt
 from .exporters.json_export import export_json
 from .exporters.docx import export_docx
@@ -39,6 +42,17 @@ def main(argv=None):
     imported.add_argument("source", help="JSON export with ordered page text from an approved source.")
     imported.add_argument("-f", "--format", choices=EXPORTERS, default="pdf")
     imported.add_argument("-o", "--output")
+
+    bowmark = sub.add_parser("bowmark", help="Use Bowmark's Scribd MCP service for search, metadata and Q&A.")
+    bowmark_sub = bowmark.add_subparsers(dest="bowmark_command", required=True)
+    bowmark_sub.add_parser("tools", help="List tools exposed by the connected Bowmark MCP server.")
+    bowmark_search = bowmark_sub.add_parser("search", help="Search public Scribd document listings.")
+    bowmark_search.add_argument("query")
+    bowmark_inspect = bowmark_sub.add_parser("inspect", help="Read metadata for a Scribd document.")
+    bowmark_inspect.add_argument("document", help="Scribd URL or numeric document ID.")
+    bowmark_ask = bowmark_sub.add_parser("ask", help="Ask a question about a Scribd document.")
+    bowmark_ask.add_argument("document", help="Scribd URL or numeric document ID.")
+    bowmark_ask.add_argument("question")
 
     doctor = sub.add_parser("doctor", help="Check required packages and optional OCR/web support.")
 
@@ -127,7 +141,7 @@ def main(argv=None):
         finally:
             if downloaded is not None:
                 downloaded.unlink(missing_ok=True)
-    except (IngestionError, PageImportError, OSError, ValueError, RuntimeError) as exc:
+    except (IngestionError, PageImportError, BowmarkError, OSError, ValueError, RuntimeError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
