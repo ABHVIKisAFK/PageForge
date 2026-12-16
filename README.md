@@ -151,11 +151,11 @@ The installer:
 
 1. Checks that it is running inside Termux and inside the project folder.
 2. Updates Termux package lists.
-3. Installs Termux-native Python, PDF/image libraries, `rpds-py` and Tesseract.
+3. Installs Termux-native Python, PDF/image libraries, `rpds-py`, `cryptography` and Tesseract.
 4. Installs the Termux-compatible `pydantic-core` wheel from the Termux User Repository (TUR), then installs the required Python packages, including the MCP client. It uses Termux's native `python-rpds-py` package for the other Rust-backed MCP dependency.
 5. Installs Scribd2Text and runs `scribd2text doctor`.
 
-It uses Termux packages for libraries such as PyMuPDF and Pillow so pip does not have to compile those large packages from source on your phone. It also installs the Android-compatible `pydantic-core` wheel from the Termux User Repository (TUR) and the native `python-rpds-py` package from Termux before installing MCP. This avoids pip trying to build either Rust extension from source on-device.
+It uses Termux packages for libraries such as PyMuPDF and Pillow so pip does not have to compile those large packages from source on your phone. It also installs the Android-compatible `pydantic-core` wheel from the Termux User Repository (TUR), plus native `python-rpds-py` and `python-cryptography` packages from Termux before installing MCP. This avoids pip trying to build these Rust-backed dependencies from source on-device.
 
 If the installer reports that a Termux package cannot be found, run `termux-change-repo`, select a working mirror, then run the installer again.
 
