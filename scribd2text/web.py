@@ -69,7 +69,7 @@ PAGE = r"""<!doctype html>
 <p class="hint">Search in Scribd's normal interface, choose the exact result yourself, then paste its shared document link below. No private storage or hidden viewer access.</p>
 <label class="field" for="phone-query">Document title to search</label>
 <input class="url" id="phone-query" type="search" placeholder="e.g. Next Topper DPP" autocomplete="off">
-<div class="actions"><button class="submit" id="phone-search" type="button">1 · Search in Scribd</button><span class="status">You'll choose the matching document in Scribd.</span></div>
+<div class="actions"><button class="submit" id="phone-search" type="button">1 · Search in Scribd</button><span class="status">Scribd search opens separately. Select a result, copy its shared link, and paste it below.</span></div>
 <label class="field" for="phone-url">Selected document's shared link</label>
 <input class="url" id="phone-url" type="url" placeholder="Paste the Scribd link for the result you selected" autocomplete="url">
 <div class="grid">

@@ -69,7 +69,9 @@ def _rish(command: str, timeout: int = 20, expect_png: bool = False) -> bytes:
             "Shizuku did not return PNG screenshot data on stdout or stderr "
             f"(stdout: {len(result.stdout)} bytes, stderr: {len(result.stderr)} bytes)."
         )
-    return result.stdout
+    # rish builds can route command text to stderr. Keep both streams so
+    # commands such as `wm size` remain detectable across Shizuku versions.
+    return result.stdout + (b"\n" if result.stdout and result.stderr else b"") + result.stderr
 
 
 def _screen_size() -> tuple[int, int]:
