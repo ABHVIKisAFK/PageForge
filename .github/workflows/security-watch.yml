@@ -1,0 +1,85 @@
+name: Security file watch
+
+on:
+  push:
+    branches:
+      - "**"
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+
+      - name: Detect suspicious files and indicators
+        id: scan
+        shell: bash
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          if [[ "$BEFORE" =~ ^0+$ ]]; then
+            CHANGED="$(git ls-tree -r --name-only "$AFTER")"
+          else
+            CHANGED="$(git diff --diff-filter=AM --name-only "$BEFORE" "$AFTER")"
+          fi
+
+          ALERTS=""
+          while IFS= read -r file; do
+            [[ -z "$file" ]] && continue
+
+            case "$file" in
+              .github/setup.js|.claude/settings.json|.gemini/settings.json|*cheopis*)
+                ALERTS+=$'\n- Suspicious path: '"$file"
+                ;;
+            esac
+
+            if [[ -f "$file" ]] && grep -IqiE 'cheopis|deploy-pipeline-action' "$file"; then
+              ALERTS+=$'\n- Suspicious indicator found in: '"$file"
+            fi
+          done <<< "$CHANGED"
+
+          if [[ -n "$ALERTS" ]]; then
+            {
+              echo "found=true"
+              echo "details<<EOF"
+              printf '%s\n' "$ALERTS"
+              echo "EOF"
+            } >> "$GITHUB_OUTPUT"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Open GitHub security alert
+        if: steps.scan.outputs.found == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALERT_DETAILS: ${{ steps.scan.outputs.details }}
+          COMMIT_SHA: ${{ github.sha }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          gh issue create \
+            --title "Security alert: suspicious file or indicator detected" \
+            --body "$(cat <<EOF
+          @ABHVIKisAFK
+
+          The repository security watcher detected a monitored path or indicator in a push.
+
+          **Commit:** $COMMIT_SHA
+          **Pushed by:** $ACTOR
+
+          **Findings:**
+          $ALERT_DETAILS
+
+          Do not run or open suspicious scripts until they have been reviewed. This alert is a signal for manual investigation, not proof of malware.
+          EOF
+          )"
