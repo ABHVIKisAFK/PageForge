@@ -39,6 +39,14 @@ def main(argv=None):
     ex.add_argument("--ai-correct", action="store_true",
                     help="Opt in to send extracted page text to your configured AI provider for proofreading.")
 
+    visual = sub.add_parser("visual", help="OCR an ordered folder of page images you are authorised to reproduce.")
+    visual_sub = visual.add_subparsers(dest="visual_command", required=True)
+    visual_extract = visual_sub.add_parser("extract", help="OCR every page image in a local folder and combine them.")
+    visual_extract.add_argument("source", help="Folder containing page images, named in page order (for example page_001.png).")
+    visual_extract.add_argument("-f", "--format", choices=EXPORTERS, default="docx")
+    visual_extract.add_argument("-o", "--output")
+    visual_extract.add_argument("--lang", default="eng")
+
     inspect = sub.add_parser("inspect", help="Extract and report document quality without exporting.")
     inspect.add_argument("source")
     inspect.add_argument("--no-ocr", action="store_true")
@@ -168,6 +176,17 @@ def main(argv=None):
                 result = run_sync(client.ask_document(document_id, args.question))
             print(json.dumps(result, ensure_ascii=False, indent=2, default=str))
             return 0
+        if args.command == "visual":
+            from .engine.visual import read_image_sequence, VisualSequenceError
+            doc = read_image_sequence(args.source, language=args.lang)
+            output = Path(args.output) if args.output else Path("output") / f"{doc.title}.{args.format}"
+            EXPORTERS[args.format](doc, output)
+            print(f"Done: {output.resolve()}")
+            print(f"Pages OCRed: {len(doc.pages)} | Characters: {len(doc.text)}")
+            for page in doc.pages:
+                print(f"  Page {page.number}: {len(page.text)} characters" + (f" | confidence {page.confidence:.0%}" if page.confidence is not None else ""))
+            return 0
+
         if args.command == "import-pages":
             doc = read_page_export(args.source)
             if args.output:
