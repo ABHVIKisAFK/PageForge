@@ -1,13 +1,25 @@
 import pytest
+from types import SimpleNamespace
 
 from scribd2text.engine import ingestion
+
+
+PUBLIC_IP = "93.184.216.34"
 
 
 def _public_dns(monkeypatch):
     monkeypatch.setattr(
         ingestion.socket,
         "getaddrinfo",
-        lambda *args, **kwargs: [(None, None, None, None, ("93.184.216.34", 443))],
+        lambda *args, **kwargs: [(None, None, None, None, (PUBLIC_IP, 443))],
+    )
+
+
+def _response_peer(ip=PUBLIC_IP):
+    return SimpleNamespace(
+        _connection=SimpleNamespace(
+            sock=SimpleNamespace(getpeername=lambda: (ip, 443))
+        )
     )
 
 
@@ -67,6 +79,7 @@ def test_downloads_valid_public_pdf(tmp_path, monkeypatch):
         status_code = 200
         url = "https://example.test/document.pdf"
         headers = {"Content-Type": "application/pdf"}
+        raw = _response_peer()
 
         def __enter__(self):
             return self
@@ -82,6 +95,7 @@ def test_downloads_valid_public_pdf(tmp_path, monkeypatch):
 
     def fake_get(url, **kwargs):
         assert kwargs["allow_redirects"] is False
+        assert kwargs["proxies"] == {"http": "", "https": ""}
         return Response()
 
     monkeypatch.setattr(ingestion.requests, "get", fake_get)
@@ -89,6 +103,60 @@ def test_downloads_valid_public_pdf(tmp_path, monkeypatch):
         "https://example.test/document.pdf", tmp_path / "out.pdf"
     )
     assert target.read_bytes() == pdf_bytes
+
+
+def test_rejects_connected_ip_different_from_validated_dns(tmp_path, monkeypatch):
+    _public_dns(monkeypatch)
+
+    class Response:
+        status_code = 200
+        url = "https://example.test/document.pdf"
+        headers = {"Content-Type": "application/pdf"}
+        raw = _response_peer("127.0.0.1")
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def raise_for_status(self):
+            return None
+
+        def iter_content(self, chunk_size):
+            raise AssertionError("response body must not be read")
+
+    monkeypatch.setattr(ingestion.requests, "get", lambda *a, **k: Response())
+    target = tmp_path / "out.pdf"
+    with pytest.raises(ingestion.IngestionError, match="Connected server IP"):
+        ingestion.download_public_pdf("https://example.test/document.pdf", target)
+    assert not target.exists()
+
+
+def test_fails_closed_when_transport_peer_is_unavailable(tmp_path, monkeypatch):
+    _public_dns(monkeypatch)
+
+    class Response:
+        status_code = 200
+        url = "https://example.test/document.pdf"
+        headers = {"Content-Type": "application/pdf"}
+        raw = SimpleNamespace()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def raise_for_status(self):
+            return None
+
+        def iter_content(self, chunk_size):
+            raise AssertionError("response body must not be read")
+
+    monkeypatch.setattr(ingestion.requests, "get", lambda *a, **k: Response())
+    with pytest.raises(ingestion.IngestionError, match="Could not verify"):
+        ingestion.download_public_pdf("https://example.test/document.pdf", tmp_path / "out.pdf")
 
 
 @pytest.mark.parametrize(
