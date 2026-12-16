@@ -62,3 +62,51 @@ def test_document_text_tool_uses_exact_bowmark_tool_and_argument():
     result = asyncio.run(FakeClient().get_document_text(12345))
     assert result["paragraphCount"] == 2
     assert "Page two" in result["text"]
+
+
+def test_bowmark_bulk_extract_writes_text_files(tmp_path, monkeypatch):
+    import asyncio
+    from scribd2text import cli
+
+    class FakeClient:
+        async def get_document_text(self, document):
+            return {
+                "id": int(document),
+                "title": "My authorised notes",
+                "text": "First page text\\n\\nSecond page text",
+                "paragraphCount": 2,
+            }
+
+    monkeypatch.setattr(cli, "BowmarkScribdClient", FakeClient)
+    result = cli.main([
+        "bowmark", "extract", "12345", "67890", "--rights-confirmed",
+        "--output-dir", str(tmp_path),
+    ])
+    assert result == 0
+    first = tmp_path / "My authorised notes-12345.txt"
+    second = tmp_path / "My authorised notes-67890.txt"
+    assert first.read_text(encoding="utf-8") == "First page text\\n\\nSecond page text"
+    assert second.is_file()
+
+
+def test_bowmark_bulk_extract_requires_rights_confirmation(tmp_path):
+    from scribd2text import cli
+    with pytest.raises(SystemExit):
+        cli.main(["bowmark", "extract", "12345", "--output-dir", str(tmp_path)])
+
+
+def test_bowmark_bulk_extract_does_not_overwrite_by_default(tmp_path, monkeypatch):
+    from scribd2text import cli
+
+    class FakeClient:
+        async def get_document_text(self, document):
+            return {"id": int(document), "title": "Existing", "text": "new", "paragraphCount": 1}
+
+    monkeypatch.setattr(cli, "BowmarkScribdClient", FakeClient)
+    target = tmp_path / "Existing-12345.txt"
+    target.write_text("keep", encoding="utf-8")
+    result = cli.main([
+        "bowmark", "extract", "12345", "--rights-confirmed", "--output-dir", str(tmp_path)
+    ])
+    assert result == 1
+    assert target.read_text(encoding="utf-8") == "keep"
