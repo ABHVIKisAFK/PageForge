@@ -15,7 +15,7 @@ MANIFEST_NAME = ".scribd2text-batch.json"
 
 
 def convert_file(source: str | Path, output_dir: str | Path, fmt: str = "txt",
-                 ocr: bool = True, language: str = "eng", ai_correct: bool = False) -> Path:
+                 ocr: bool = True, language: str = "eng") -> Path:
     source = Path(source)
     if fmt not in EXPORTERS:
         raise ValueError(f"Unsupported export format: {fmt}")
@@ -25,9 +25,6 @@ def convert_file(source: str | Path, output_dir: str | Path, fmt: str = "txt",
         doc = read_image(source, language=language)
     else:
         raise ValueError(f"Unsupported input type: {source.suffix}")
-    if ai_correct:
-        from .ai_corrector import correct_document
-        doc = correct_document(doc)
     destination = Path(output_dir) / f"{source.stem}.{fmt}"
     if destination.exists():
         suffix = hashlib.sha256(str(source.resolve()).encode()).hexdigest()[:8]
@@ -69,7 +66,7 @@ def _load_manifest(path: Path) -> dict:
 
 def batch_convert(input_dir: str | Path, output_dir: str | Path, fmt: str = "txt",
                   recursive: bool = False, ocr: bool = True, language: str = "eng",
-                  ai_correct: bool = False, resume: bool = False) -> dict:
+                  resume: bool = False) -> dict:
     root = Path(input_dir).resolve()
     if not root.is_dir():
         raise ValueError(f"Input directory does not exist: {root}")
@@ -97,7 +94,7 @@ def batch_convert(input_dir: str | Path, output_dir: str | Path, fmt: str = "txt
     for source in files:
         relative = source.resolve().relative_to(root).as_posix()
         signature = _file_signature(source)
-        key = f"{relative}|{fmt}|{language}|ocr={int(ocr)}|ai={int(ai_correct)}"
+        key = f"{relative}|{fmt}|{language}|ocr={int(ocr)}"
         previous = entries.get(key, {}) if resume else {}
         previous_output = output_root / previous["output"] if previous.get("output") else None
         if (
@@ -112,7 +109,7 @@ def batch_convert(input_dir: str | Path, output_dir: str | Path, fmt: str = "txt
             continue
 
         try:
-            output = convert_file(source, output_root, fmt, ocr, language, ai_correct)
+            output = convert_file(source, output_root, fmt, ocr, language)
             entries[key] = {"status": "ok", "signature": signature,
                             "output": output.resolve().relative_to(output_root).as_posix()}
             results.append({"source": str(source), "output": str(output), "status": "ok"})
