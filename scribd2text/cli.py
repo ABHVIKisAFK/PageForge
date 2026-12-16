@@ -1,5 +1,6 @@
 """Command-line interface."""
 import argparse
+import json
 from pathlib import Path
 import sys
 from urllib.parse import urlparse
@@ -69,6 +70,20 @@ def main(argv=None):
 
     args = parser.parse_args(argv)
     try:
+        if args.command == "bowmark":
+            client = BowmarkScribdClient()
+            if args.bowmark_command == "tools":
+                result = run_sync(client.list_tools())
+            elif args.bowmark_command == "search":
+                result = run_sync(client.search_documents(args.query))
+            elif args.bowmark_command == "inspect":
+                document_id = document_id_from_url(args.document)
+                result = run_sync(client.get_document(document_id))
+            else:
+                document_id = document_id_from_url(args.document)
+                result = run_sync(client.ask_document(document_id, args.question))
+            print(json.dumps(result, ensure_ascii=False, indent=2, default=str))
+            return 0
         if args.command == "import-pages":
             doc = read_page_export(args.source)
             if args.output:
