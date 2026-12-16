@@ -10,7 +10,7 @@ def test_imports_visible_text_and_title(tmp_path):
     source.write_text(
         """<!doctype html><html><head><title>Study Notes</title>
         <style>.hidden { display:none }</style></head><body>
-        <nav>Navigation</nav><main><h1>Chapter One</h1>
+        <meta name="description" content="metadata"><nav>Navigation</nav><main><input type="hidden" value="x"><h1>Chapter One</h1>
         <p>First paragraph &amp; second sentence.</p>
         <div hidden>Hidden text</div>
         <div style="display:none">CSS hidden text</div>
