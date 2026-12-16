@@ -162,6 +162,7 @@ def capture_viewer(
     confirm_ready: bool = True,
     progress=None,
     original_pages_dir: str | Path | None = None,
+    stop_event=None,
 ) -> Document:
     """Open a Scribd URL, wait for user readiness, then OCR while scrolling."""
     url = _validate_viewer_url(url)
@@ -212,6 +213,10 @@ def capture_viewer(
         with tempfile.TemporaryDirectory(prefix="scribd2text-phone-") as temp:
             root = Path(temp)
             for index in range(1, max_screens + 1):
+                if stop_event is not None and stop_event.is_set():
+                    stopped_by_user = True
+                    stop_reason = "stopped_by_user"
+                    break
                 image_path = root / f"screen_{index:04d}.png"
                 _capture_png(image_path)
                 _wait_for_render_stable(image_path)
@@ -256,7 +261,16 @@ def capture_viewer(
                 )
                 # Three seconds is the minimum settling interval; the next
                 # capture is compared with the previous screen before OCR.
-                time.sleep(scroll_wait)
+                # Short intervals keep the UI Stop control responsive.
+                deadline = time.monotonic() + scroll_wait
+                while time.monotonic() < deadline:
+                    if stop_event is not None and stop_event.is_set():
+                        stopped_by_user = True
+                        stop_reason = "stopped_by_user"
+                        break
+                    time.sleep(min(0.2, deadline - time.monotonic()))
+                if stopped_by_user:
+                    break
     except KeyboardInterrupt:
         stopped_by_user = True
         stop_reason = "stopped_by_user"
