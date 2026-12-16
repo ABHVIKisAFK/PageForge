@@ -62,6 +62,7 @@ def test_capture_viewer_scrolls_ocr_and_stops_at_bottom(tmp_path, monkeypatch):
         Image.new("RGB", (32, 32), (pixel, 0, 0)).save(path)
 
     monkeypatch.setattr(phone, "_capture_png", fake_capture)
+    monkeypatch.setattr(phone, "_wait_for_render_stable", lambda path: None)
     texts = iter([
         ("Page 1 of 3\nHeading\nShared line", 0.9),
         ("Shared line\nMiddle content", 0.8),
@@ -128,3 +129,20 @@ def test_capture_preserves_unique_screen_images_for_original_view(tmp_path, monk
     saved = sorted(original_dir.glob("*.png"))
     assert len(saved) == 2
     assert doc.metadata["original_capture_pages"] == 2
+
+
+def test_wait_for_render_stable_accepts_only_repeated_matching_frames(tmp_path, monkeypatch):
+    frames = iter([b"loading", b"rendered", b"rendered", b"rendered"])
+    def fake_capture(path):
+        from PIL import Image
+        frame = next(frames)
+        colour = 20 if frame == b"loading" else 80
+        Image.new("RGB", (20, 20), (colour, colour, colour)).save(path)
+    signatures = iter([b"loading", b"rendered", b"rendered"])
+    monkeypatch.setattr(phone, "_capture_png", fake_capture)
+    monkeypatch.setattr(phone, "_signature", lambda path: next(signatures))
+    monkeypatch.setattr(phone.time, "sleep", lambda seconds: None)
+    target = tmp_path / "screen.png"
+    phone._wait_for_render_stable(target, timeout=2, interval=0)
+    assert target.is_file()
+    assert not target.with_name("screen_render_probe.png").exists()
