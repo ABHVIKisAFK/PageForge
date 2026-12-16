@@ -187,7 +187,6 @@ def capture_viewer(
                 page_label = _page_label(text)
                 unique_text = _remove_overlap(previous_text, text) if previous_text else text
                 if unique_text:
-                    page_number = len(pages) + 1
                     source = f"android_screen_ocr:{page_label}" if page_label else "android_screen_ocr"
                     pages.append(Page(page_number, unique_text, source, confidence))
                     records.append({
@@ -197,7 +196,6 @@ def capture_viewer(
                         "confidence": confidence,
                     })
                     previous_text = text
-                else:
 
             if progress:
                 progress(index, len(pages))
