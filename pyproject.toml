@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "scribd2text"
 version = "0.1.0"
-description = "Extract, OCR and export documents you can legitimately access."
+description = "Turn PDFs and scanned pages into text, Word, PDF, or JSON files."
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = ["PyMuPDF>=1.24", "Pillow>=10", "python-docx>=1.1", "reportlab>=4", "requests>=2.31"]
