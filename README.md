@@ -8,7 +8,7 @@ A Termux-friendly document extraction and conversion toolkit for files and pages
 - Preserve page boundaries and report OCR warnings/confidence.
 - Export to TXT, DOCX, PDF, and structured JSON.
 - Conservative text cleanup that does not invent missing words.
-- CLI with single-file extraction, quality inspection and recursive batch conversion.
+- CLI with single-file extraction, quality inspection, recursive batch conversion and resumable batch jobs.
 - Local-only browser interface with upload and export.
 - Optional AI proofreading through an OpenAI-compatible provider, enabled only by an explicit flag.
 
@@ -36,9 +36,14 @@ scribd2text extract page.jpg --format pdf
 scribd2text extract sample.pdf --format json --output output/document.json
 scribd2text inspect sample.pdf
 scribd2text batch ./documents --format docx --recursive
+scribd2text batch ./documents --format docx --recursive --resume
 ```
 
 Without OCR extras, digital PDFs still work. Scanned pages need both the Python OCR extra and the Tesseract system executable.
+
+### Resumable batch jobs
+
+Add `--resume` to a batch command to save a progress manifest in the output directory. Completed files are skipped on reruns when their size and modification timestamp are unchanged and the output still exists. Failed files are retried, and changed inputs are processed again. Keep the output directory and its `.scribd2text-batch.json` manifest together if you want to resume later. Do not edit the manifest manually.
 
 ## Local browser interface
 
