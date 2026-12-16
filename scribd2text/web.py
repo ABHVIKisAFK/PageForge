@@ -68,7 +68,7 @@ PAGE = r"""<!doctype html>
 <label class="field" for="phone-url">Scribd document URL</label>
 <input class="url" id="phone-url" type="url" placeholder="https://www.scribd.com/document/…" autocomplete="url">
 <div class="grid">
-<div><label class="field" for="phone-output">Automatic outputs</label><div class="hint" id="phone-output">Editable Word (.docx) + original-view PDF (.pdf)</div></div>
+<div><label class="field" for="phone-output">Automatic outputs</label><div class="hint" id="phone-output">OCR text (.txt) + original-view PDF (.pdf)</div></div>
 <div><label class="field" for="phone-lang">OCR language</label><select class="select" id="phone-lang"><option value="eng">English</option><option value="hin">Hindi</option><option value="eng+hin">English + Hindi</option></select></div>
 </div>
 <div class="actions"><button class="submit" id="phone-prepare" type="button">1 · Open Scribd</button><button class="submit" id="phone-start" type="button" disabled>2 · Start auto-capture</button><span class="status" id="phone-status" aria-live="polite">Requires Shizuku rish and Tesseract on this phone.</span></div>
@@ -124,10 +124,10 @@ startPhone.addEventListener('click',async()=>{
       if(state.status==='complete'){
         phoneStatus.replaceChildren();
         const label=document.createElement('span');label.textContent='Complete · '+state.pages+' text segments · '+state.characters+' characters. ';
-        const docxLink=document.createElement('a');docxLink.href=state.download_docx;docxLink.textContent='Download editable DOCX';
+        const txtLink=document.createElement('a');txtLink.href=state.download_txt;txtLink.textContent='Download OCR text';
         const separator=document.createTextNode(' · ');
         const pdfLink=document.createElement('a');pdfLink.href=state.download_pdf;pdfLink.textContent='Download original-view PDF';
-        phoneStatus.append(label,docxLink,separator,pdfLink);startPhone.disabled=false;preparePhone.disabled=false;return;
+        phoneStatus.append(label,txtLink,separator,pdfLink);startPhone.disabled=false;preparePhone.disabled=false;return;
       }
       if(state.status==='error'){phoneStatus.textContent='Capture failed: '+state.error;startPhone.disabled=false;preparePhone.disabled=false;return}
       phoneStatus.textContent='Capturing screen '+(state.screen||0)+' · '+(state.segments||0)+' text segments. Switch back here when finished.';
@@ -243,20 +243,22 @@ def _phone_worker(job_id, url, language):
     job = _PHONE_JOBS[job_id]
     try:
         OUTPUTS.mkdir(parents=True, exist_ok=True)
-        docx_target = OUTPUTS / f"{job_id}.docx"
+        txt_target = OUTPUTS / f"{job_id}.txt"
         pdf_target = OUTPUTS / f"{job_id}.pdf"
         with tempfile.TemporaryDirectory(prefix=f"{job_id}-screens-", dir=OUTPUTS) as capture_dir:
             doc = capture_viewer(
-                url, language=language, max_screens=250, scroll_wait=1.35,
+                url, language=language, max_screens=250, scroll_wait=3.0,
                 confirm_ready=False,
                 progress=lambda screen, segments: job.update(screen=screen, segments=segments),
                 original_pages_dir=capture_dir,
             )
-            export_docx(doc, docx_target)
             export_original_pdf(Path(capture_dir).glob("*.png"), pdf_target)
+            # OCR the final PDF so TXT is generated from the retained visual file.
+            pdf_document = read_pdf(pdf_target, language=language, dpi=180)
+            export_txt(pdf_document, txt_target)
         job.update(
-            status="complete", pages=len(doc.pages), characters=len(doc.text),
-            download_docx=f"/download/{docx_target.name}",
+            status="complete", pages=len(pdf_document.pages), characters=len(pdf_document.text),
+            download_txt=f"/download/{txt_target.name}",
             download_pdf=f"/download/{pdf_target.name}",
             original_pages=doc.metadata.get("original_capture_pages", 0),
             page_check=doc.metadata.get("page_sequence_check", {}),
