@@ -13,7 +13,7 @@ A Termux-friendly document extraction and conversion toolkit for files and pages
 - Optional AI proofreading through an OpenAI-compatible provider, enabled only by an explicit flag.
 
 ## Access rule
-Scribd2Text processes local files and directly reachable public PDF files. Direct URL downloads accept public HTTPS hosts only, reject private/local DNS addresses, and do not follow redirects. If a host redirects, use its final public HTTPS PDF URL directly. It does not bypass paywalls, logins, DRM, download restrictions, or protected page viewers. If a page is not available through an authorised route, provide a file you are allowed to use or stop.
+Scribd2Text processes local files and directly reachable public PDF files. Direct URL downloads accept public HTTPS hosts only, reject private/local DNS addresses, and do not follow redirects. If a host redirects, use its final public HTTPS PDF URL directly. It does not bypass paywalls, logins, DRM, download restrictions, or protected page viewers. Scribd document-page URLs are not direct PDF files and are rejected; use an authorised export or a local copy you are allowed to access. If a page is not available through an authorised route, provide a file you are allowed to use or stop.
 
 ## Install (Termux)
 ```bash
