@@ -54,6 +54,14 @@ def main(argv=None):
     bowmark_ask = bowmark_sub.add_parser("ask", help="Ask a question about a Scribd document.")
     bowmark_ask.add_argument("document", help="Scribd URL or numeric document ID.")
     bowmark_ask.add_argument("question")
+    bowmark_extract = bowmark_sub.add_parser(
+        "extract", help="Export full text for documents you own or have permission to reproduce."
+    )
+    bowmark_extract.add_argument("documents", nargs="+", help="One or more Scribd URLs or numeric document IDs.")
+    bowmark_extract.add_argument("--output-dir", default=None, help="Output folder; defaults to Android Downloads when available.")
+    bowmark_extract.add_argument("--rights-confirmed", action="store_true", required=True,
+                                 help="Confirm you own the content or have permission to reproduce it.")
+    bowmark_extract.add_argument("--overwrite", action="store_true", help="Replace existing text files.")
 
     doctor = sub.add_parser("doctor", help="Check required packages and optional OCR/web support.")
 
@@ -72,6 +80,37 @@ def main(argv=None):
     try:
         if args.command == "bowmark":
             client = BowmarkScribdClient()
+            if args.bowmark_command == "extract":
+                output_dir = Path(args.output_dir) if args.output_dir else (
+                    Path.home() / "storage" / "downloads" / "Scribd2Text"
+                    if (Path.home() / "storage" / "downloads").is_dir() else Path("output")
+                )
+                output_dir.mkdir(parents=True, exist_ok=True)
+                completed = 0
+                failed = 0
+                for raw_document in args.documents:
+                    try:
+                        document_id = document_id_from_url(raw_document)
+                        payload = run_sync(client.get_document_text(document_id))
+                        if not isinstance(payload, dict) or not isinstance(payload.get("text"), str):
+                            raise BowmarkError("Bowmark returned an unexpected document-text response.")
+                        title = str(payload.get("title") or f"scribd-{document_id}")
+                        safe_title = "".join(ch if ch.isalnum() or ch in " ._-" else "_" for ch in title).strip(" .")
+                        safe_title = safe_title[:100] or f"scribd-{document_id}"
+                        output = output_dir / f"{safe_title}-{document_id}.txt"
+                        if output.exists() and not args.overwrite:
+                            raise BowmarkError(f"Output already exists: {output} (use --overwrite to replace it).")
+                        text_content = payload["text"]
+                        if not text_content.strip():
+                            raise BowmarkError("Bowmark returned no extracted text for this document.")
+                        output.write_text(text_content, encoding="utf-8")
+                        print(f"[OK] {document_id} -> {output} ({len(text_content)} characters)")
+                        completed += 1
+                    except (BowmarkError, OSError, ValueError) as exc:
+                        print(f"[FAILED] {raw_document}: {exc}", file=sys.stderr)
+                        failed += 1
+                print(f"Bulk text export: {completed} succeeded, {failed} failed.")
+                return 1 if failed else 0
             if args.bowmark_command == "tools":
                 result = run_sync(client.list_tools())
             elif args.bowmark_command == "search":
