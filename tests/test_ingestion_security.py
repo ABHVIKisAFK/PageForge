@@ -103,3 +103,8 @@ def test_downloads_valid_public_pdf(tmp_path, monkeypatch):
 def test_rejects_unsafe_url_forms(url):
     with pytest.raises(ingestion.IngestionError):
         ingestion._validate_public_pdf_url(url)
+
+
+def test_scribd_page_url_is_rejected_as_non_pdf():
+    with pytest.raises(ingestion.IngestionError, match="Scribd page URLs"):
+        ingestion._validate_public_pdf_url("https://www.scribd.com/document/12345/example")
