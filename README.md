@@ -27,19 +27,46 @@ Open Termux and run:
 
 ```bash
 pkg update && pkg upgrade
-pkg install python git tesseract
+pkg install python git tesseract unzip
 ```
 
-**2. Download Scribd2Text**
+**2. Download the project**
 
-Run:
+Choose the method that matches the repository's visibility.
+
+### If the GitHub repository is public
+
+You can clone it directly from Termux:
 
 ```bash
 git clone https://github.com/ABHVIKisAFK/Scribd2text.git
 cd Scribd2text
 ```
 
+### If the GitHub repository is private
+
+A private repository cannot be cloned anonymously. You must be signed in to a GitHub account that has permission to access it.
+
+1. Open the repository page in your browser and sign in to GitHub.
+2. Open the private Scribd2Text repository.
+3. Tap **Code**, then choose **Download ZIP**.
+4. Wait for the ZIP file to finish downloading.
+5. In Termux, allow storage access and extract it:
+
+```bash
+termux-setup-storage
+cd ~/storage/downloads
+unzip Scribd2text-main.zip
+cd Scribd2text-main
+```
+
+If the downloaded ZIP has a slightly different filename, use that filename in the `unzip` command. GitHub may also name the extracted folder after the repository's default branch.
+
+**Important:** Do not enter your normal GitHub account password into a `git clone` prompt. For private repositories, Git command-line access needs a properly configured SSH key or a personal access token. Downloading the ZIP through the browser is the simpler option if you do not want to set that up.
+
 **3. Install Scribd2Text**
+
+Make sure you are inside the extracted or cloned `Scribd2text` project folder, then run:
 
 ```bash
 python -m pip install --upgrade pip
@@ -53,10 +80,6 @@ scribd2text doctor
 ```
 
 If the `scribd2text` command is not found immediately after installation, close and reopen your Termux session, then try again.
-
-### Want to download the project without Git?
-
-Open the [Scribd2Text GitHub page](https://github.com/ABHVIKisAFK/Scribd2text), tap **Code**, then **Download ZIP**. Extract the ZIP in Termux, move into the extracted `Scribd2text` folder, and run the install commands from step 3.
 
 ## Your first document
 
