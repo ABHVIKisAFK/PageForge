@@ -5,6 +5,7 @@ import re
 import shutil
 
 from flask import Flask, request, render_template_string, send_file, abort
+from markupsafe import Markup, escape
 from werkzeug.utils import secure_filename
 
 from .engine.ingestion import (
@@ -86,7 +87,8 @@ form.addEventListener('submit',()=>{submit.disabled=true;submit.textContent='Pro
 
 
 def _render(message=None, error=False, status=200):
-    return render_template_string(PAGE, message=message, error=error), status
+    safe_message = escape(message) if error and message is not None else Markup(message) if message is not None else None
+    return render_template_string(PAGE, message=safe_message, error=error), status
 
 
 @app.get("/")
