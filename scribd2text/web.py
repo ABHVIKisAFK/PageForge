@@ -11,7 +11,8 @@ from .exporters.docx import export_docx
 from .exporters.pdf import export_pdf
 from .exporters.json_export import export_json
 
-ROOT = Path.home() / "Scribd2Text"
+DOWNLOADS = Path.home() / "storage" / "downloads"
+ROOT = (DOWNLOADS / "Scribd2Text") if DOWNLOADS.is_dir() else (Path.home() / "Scribd2Text")
 UPLOADS = ROOT / "uploads"
 OUTPUTS = ROOT / "output"
 ALLOWED = IMAGE_SUFFIXES | {".pdf", ".json"}
@@ -29,7 +30,7 @@ small{color:#b5c0d2}.result{overflow-wrap:anywhere}
 <form method="post" enctype="multipart/form-data">
 <label>Direct public PDF URL <input type="url" name="url" placeholder="https://example.com/document.pdf" style="width:100%"></label><br>
 <small>Or choose a local file below.</small><br>
-<input type="file" name="document" accept=".pdf,.json,.png,.jpg,.jpeg,.tif,.tiff,.bmp,.webp" required><br>
+<input type="file" name="document" accept=".pdf,.json,.png,.jpg,.jpeg,.tif,.tiff,.bmp,.webp"><br>
 <label>Export format <select name="format"><option>txt</option><option>docx</option><option>pdf</option><option>json</option></select></label><br>
 <label>OCR language <input name="lang" value="eng" maxlength="20"></label><br>
 <button type="submit">Extract document</button></form>
