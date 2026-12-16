@@ -175,7 +175,7 @@ scribd2text bowmark ask 809322199 "Give me a short overview of the topic."
 If your Bowmark setup specifically uses a bearer API key, set it locally in Termux. Do not paste it into source files or commit it:
 
 ```bash
-printf '\\nexport BOWMARK_API_KEY="YOUR_REPLACEMENT_KEY"\\n' >> ~/.bashrc
+echo 'export BOWMARK_API_KEY="YOUR_REPLACEMENT_KEY"' >> ~/.bashrc
 source ~/.bashrc
 test -n "$BOWMARK_API_KEY" && echo "Bowmark key loaded"
 ```
