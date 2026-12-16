@@ -74,7 +74,9 @@ CURRENT_STEP="installing Scribd2Text and validating dependencies"
 echo "[5/5] ${CURRENT_STEP}..."
 # Termux provides PyMuPDF and Pillow through pkg; do not replace them with pip.
 python -m pip install --no-deps -e .
-python -m pip check
+# Do not use `pip check` on Termux: native pkg-managed distributions can
+# report incompatible metadata despite importing and working correctly.
+# The import checks below plus `scribd2text doctor` validate runtime support.
 
 echo
 echo "Checking installed features..."
