@@ -22,7 +22,7 @@ echo "[2/4] Installing native packages..."
 pkg install -y python python-pymupdf python-pillow python-lxml tesseract
 
 echo "[3/4] Installing Python dependencies..."
-python -m pip install requests python-docx reportlab pytesseract Flask
+python -m pip install requests python-docx reportlab pytesseract Flask "mcp>=1.26,<2"
 
 echo "[4/4] Installing Scribd2Text..."
 # Termux provides PyMuPDF and Pillow through pkg. --no-deps prevents pip
