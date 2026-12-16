@@ -60,7 +60,7 @@ def _rish(command: str, timeout: int = 20, expect_png: bool = False) -> bytes:
     if expect_png:
         # Some Shizuku/rish builds forward screencap's binary output on stderr
         # rather than stdout. Locate the PNG signature in either stream.
-        png_signature = b"\\x89PNG\\r\\n\\x1a\\n"
+        png_signature = b"\x89PNG\r\n\x1a\n"
         for stream in (result.stdout, result.stderr):
             offset = stream.find(png_signature)
             if offset >= 0:
