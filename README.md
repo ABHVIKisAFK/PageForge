@@ -11,7 +11,8 @@ It works with files on your device and direct links to public PDF files. It does
 - Pull selectable text out of regular PDFs.
 - Read scanned PDFs and pictures using OCR.
 - Save results as TXT, DOCX, PDF, or JSON.
-- Rebuild a PDF from ordered page text supplied by an approved document-viewer test/export interface.\n- Convert a whole folder of documents in one go.
+- Rebuild a PDF from ordered page text supplied by an approved document-viewer test/export interface.
+- Convert a whole folder of documents in one go.
 - Pick up a batch job later without repeating files that have already finished.
 - Check whether the required tools are installed.
 - Offer an optional browser-based interface that stays on your device.
@@ -124,7 +125,36 @@ scribd2text extract ~/storage/downloads/myfile.pdf --format docx --output result
 
 For a picture or scanned PDF, OCR is enabled by default. Tesseract must be installed. To read Hindi text, install the Hindi Tesseract language data supported by your Termux setup and add `--lang hin`.
 
-## Rebuild a document from an approved page-text export\n\nFor authorised integration tests, Scribd2Text can turn page text returned by an approved source into a new PDF. The input is a JSON file with one text entry per page. It does not log in to Scribd, inspect protected viewer internals, capture restricted pages, or bypass download controls.\n\nExample `pages.json`:\n\n```json\n{\n  "title": "Example document",\n  "source": "approved-test-export",\n  "expected_page_count": 2,\n  "pages": [\n    {"number": 1, "text": "Text from page one."},\n    {"number": 2, "text": "Text from page two."}\n  ]\n}\n```\n\nRun:\n\n```bash\nscribd2text import-pages pages.json --format pdf\n```\n\nThe importer sorts pages, checks for missing or duplicate page numbers, verifies `expected_page_count` when supplied, and refuses incomplete sequences. On Android it saves by default to `~/storage/downloads/Scribd2Text/` when Termux storage is available. Use `--output` to choose another path.\n\nThis is the integration boundary for an official Scribd test/export API: that authorised component must supply the page text in this format.\n\n## Convert a whole folder\n
+## Rebuild a document from an approved page-text export
+
+For authorised integration tests, Scribd2Text can turn page text returned by an approved source into a new PDF. The input is a JSON file with one text entry per page. It does not log in to Scribd, inspect protected viewer internals, capture restricted pages, or bypass download controls.
+
+Example `pages.json`:
+
+```json
+{
+  "title": "Example document",
+  "source": "approved-test-export",
+  "expected_page_count": 2,
+  "pages": [
+    {"number": 1, "text": "Text from page one."},
+    {"number": 2, "text": "Text from page two."}
+  ]
+}
+```
+
+Run:
+
+```bash
+scribd2text import-pages pages.json --format pdf
+```
+
+The importer sorts pages, checks for missing or duplicate page numbers, verifies `expected_page_count` when supplied, and refuses incomplete sequences. On Android it saves by default to `~/storage/downloads/Scribd2Text/` when Termux storage is available. Use `--output` to choose another path.
+
+This is the integration boundary for an official Scribd test/export API: that authorised component must supply the page text in this format.
+
+## Convert a whole folder
+
 To convert every supported file in a folder:
 
 ```bash
@@ -153,7 +183,7 @@ Start the local web interface:
 scribd2text-web
 ```
 
-Then open **http://127.0.0.1:8765** in a browser on the same device. The page is only available on your device, not to other people over the internet. Uploaded files are processed locally and removed after conversion. Generated files are kept in `~/Scribd2Text/output`.
+Then open **http://127.0.0.1:8765** in a browser on the same device. You can upload a local PDF/image/approved JSON export, or enter a direct public HTTPS PDF URL. URL downloads use the same public-host and file validation as the CLI. The page is only available on your device, not to other people over the internet. Uploaded and downloaded source files are removed after conversion. Generated files are kept in `~/Scribd2Text/output`.
 
 ## Handy commands
 
@@ -163,7 +193,8 @@ Then open **http://127.0.0.1:8765** in a browser on the same device. The page is
 | `scribd2text inspect file.pdf` | Checks the text and OCR quality |
 | `scribd2text extract file.pdf` | Extracts text to TXT |
 | `scribd2text extract file.pdf --format docx` | Saves a Word document |
-| `scribd2text batch ./docs --format txt --recursive` | Converts a folder and its subfolders |\n| `scribd2text import-pages pages.json --format pdf` | Rebuilds a PDF from a complete authorised page-text export |
+| `scribd2text batch ./docs --format txt --recursive` | Converts a folder and its subfolders |
+| `scribd2text import-pages pages.json --format pdf` | Rebuilds a PDF from a complete authorised page-text export |
 
 ## Optional AI proofreading
 
