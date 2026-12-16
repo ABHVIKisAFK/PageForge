@@ -16,6 +16,7 @@ from .exporters.txt import export_txt
 from .exporters.json_export import export_json
 from .exporters.docx import export_docx
 from .exporters.pdf import export_pdf
+from .exporters.original_pdf import export_original_pdf
 
 EXPORTERS = {"txt": export_txt, "docx": export_docx, "pdf": export_pdf, "json": export_json}
 
@@ -65,8 +66,7 @@ def build_parser():
     phone_sub = phone.add_subparsers(dest="phone_command", required=True)
     phone_capture = phone_sub.add_parser("capture", help="Open a Scribd URL, scroll visible pages and OCR them locally.")
     phone_capture.add_argument("url")
-    phone_capture.add_argument("-f", "--format", choices=EXPORTERS, default="docx")
-    phone_capture.add_argument("-o", "--output")
+    phone_capture.add_argument("-o", "--output", help="DOCX output path; a matching original-view PDF is also created.")
     phone_capture.add_argument("--lang", default="eng")
     phone_capture.add_argument("--max-screens", type=int, default=250)
     phone_capture.add_argument("--scroll-wait", type=float, default=1.35)
@@ -92,15 +92,21 @@ def main(argv=None):
             def report_progress(screen, segments):
                 print(f"Captured screen {screen} · {segments} text segment(s)", flush=True)
 
-            doc = capture_viewer(
-                args.url, language=args.lang, max_screens=args.max_screens,
-                scroll_wait=args.scroll_wait, progress=report_progress,
-            )
             output = Path(args.output) if args.output else (
-                Path.home() / "storage" / "downloads" / "Scribd2Text" / f"scribd-document.{args.format}"
+                Path.home() / "storage" / "downloads" / "Scribd2Text" / "scribd-document.docx"
             )
-            EXPORTERS[args.format](doc, output)
-            print(f"Done: {output.resolve()}")
+            output.parent.mkdir(parents=True, exist_ok=True)
+            original_output = output.with_suffix(".pdf")
+            with tempfile.TemporaryDirectory(prefix="scribd2text-original-pages-") as capture_dir:
+                doc = capture_viewer(
+                    args.url, language=args.lang, max_screens=args.max_screens,
+                    scroll_wait=args.scroll_wait, progress=report_progress,
+                    original_pages_dir=capture_dir,
+                )
+                EXPORTERS["docx"](doc, output)
+                export_original_pdf(Path(capture_dir).glob("*.png"), original_output)
+            print(f"Editable text document: {output.resolve()}")
+            print(f"Original-view PDF: {original_output.resolve()}")
             print(f"Screen segments: {len(doc.pages)} | Characters: {len(doc.text)}")
             labels = doc.metadata.get("viewer_page_labels") or []
             print(f"Detected viewer page labels: {', '.join(labels) if labels else 'not detected'}")
