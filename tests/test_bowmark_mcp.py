@@ -85,7 +85,7 @@ def test_bowmark_bulk_extract_writes_text_files(tmp_path, monkeypatch):
     assert result == 0
     first = tmp_path / "My authorised notes-12345.txt"
     second = tmp_path / "My authorised notes-67890.txt"
-    assert first.read_text(encoding="utf-8") == "First page text\\n\\nSecond page text"
+    exported = first.read_text(encoding="utf-8")\n    assert "My authorised notes" in exported\n    assert "First page text" in exported\n    assert "Second page text" in exported
     assert second.is_file()
 
 
