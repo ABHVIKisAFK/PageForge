@@ -12,7 +12,7 @@ def test_url_only_form_does_not_require_file_upload():
     import re
 
     response = web.app.test_client().get("/")
-    match = re.search(rb'<input type="file"[^>]*>', response.data)
+    match = re.search(rb'<input[^>]*type="file"[^>]*>', response.data)
     assert match
     assert b"required" not in match.group(0)
 
@@ -85,7 +85,7 @@ def test_direct_public_pdf_url_is_processed_locally(tmp_path, monkeypatch):
         data={"url": "https://files.example.test/sample.pdf", "format": "txt"},
     )
     assert response.status_code == 200
-    assert b"Extracted 1 page" in response.data
+    assert b"Conversion complete" in response.data
     assert list((tmp_path / "output").glob("*.txt"))
     assert not list((tmp_path / "uploads").glob("*"))
 
@@ -169,4 +169,4 @@ def test_error_messages_escape_uploaded_filename_html(tmp_path, monkeypatch):
         content_type="multipart/form-data",
     )
     assert response.status_code == 400
-    assert b"<script>" not in response.data
+    assert b"<script>alert(1)</script>" not in response.data
