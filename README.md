@@ -10,7 +10,8 @@ It works with files on your device and direct links to public PDF files. It does
 
 - Pull selectable text out of regular PDFs.
 - Read scanned PDFs and pictures using OCR.
-- Save results as TXT, DOCX, PDF, or JSON.\n- Rebuild a PDF from ordered page text supplied by an approved document-viewer test/export interface.\n- Convert a whole folder of documents in one go.
+- Save results as TXT, DOCX, PDF, or JSON.
+- Rebuild a PDF from ordered page text supplied by an approved document-viewer test/export interface.\n- Convert a whole folder of documents in one go.
 - Pick up a batch job later without repeating files that have already finished.
 - Check whether the required tools are installed.
 - Offer an optional browser-based interface that stays on your device.
