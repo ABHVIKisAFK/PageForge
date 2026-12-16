@@ -66,7 +66,7 @@ def document_from_bowmark_text(payload: Any, document_id: str) -> Document:
         "document_id": str(document_id),
         "reconstruction": "conservative_flow_layout",
         "layout_source": layout_source,
-        "original_geometry_available": layout_source == "page_text",
+        "page_boundaries_available": layout_source in {"page_text", "explicit_page_separators"},\n        "original_geometry_available": False,
         "note": (
             "Page text supplied by source; original geometry is not available."
             if layout_source == "page_text"
