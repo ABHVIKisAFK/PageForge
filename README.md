@@ -71,9 +71,11 @@ There are two ways to get the project onto your phone:
 Open Termux and run:
 
 ```bash
-pkg update && pkg upgrade
-pkg install python git tesseract unzip
+pkg update -y
+pkg install -y unzip
 ```
+
+The project installer installs Python, Tesseract and the required native libraries itself. Install `git` separately only if you plan to clone the repository instead of downloading its ZIP.
 
 Give Termux permission to access your phone's shared storage:
 
@@ -152,14 +154,19 @@ The installer:
 1. Checks that it is running inside Termux and inside the project folder.
 2. Updates Termux package lists.
 3. Installs Termux-native Python, PDF/image libraries, `rpds-py`, `cryptography` and Tesseract.
-4. Installs the Termux-compatible `pydantic-core` wheel from the Termux User Repository (TUR), then installs the required Python packages, including the MCP client. It uses Termux's native `python-rpds-py` package for the other Rust-backed MCP dependency.
-5. Installs Scribd2Text and runs `scribd2text doctor`.
+4. Imports each native module to catch missing/broken packages before pip runs.
+5. Installs the Termux-compatible `pydantic-core` wheel from the Termux User Repository (TUR), then installs the Python dependencies and MCP client.
+6. Installs Scribd2Text, runs `pip check`, verifies the MCP/native imports, and runs `scribd2text doctor`.
+
+The installer now reports which stage failed and gives the exact command to rerun after fixing a package or network problem. It is safe to rerun; it does not delete your project or documents.
 
 It uses Termux packages for libraries such as PyMuPDF and Pillow so pip does not have to compile those large packages from source on your phone. It also installs the Android-compatible `pydantic-core` wheel from the Termux User Repository (TUR), plus native `python-rpds-py` and `python-cryptography` packages from Termux before installing MCP. This avoids pip trying to build these Rust-backed dependencies from source on-device.
 
 If the installer reports that a Termux package cannot be found, run `termux-change-repo`, select a working mirror, then run the installer again.
 
 If you previously saw a `pydantic-core` / `maturin` / `rustup` build error, download the latest project ZIP and run the updated installer. The updated installer installs a Termux-compatible `pydantic-core` wheel and Termux's native `rpds-py` package first; it does not ask pip to compile these Rust extensions from source.
+
+If installation stops, read the stage named in the error. Fix the package or network issue, then rerun `bash install_termux.sh` from the project folder. If Termux cannot locate native packages, run `termux-change-repo`, select a working mirror, and rerun the installer.
 
 If Termux says `scribd2text: command not found` immediately after installation, close and reopen the Termux session and try again.
 
