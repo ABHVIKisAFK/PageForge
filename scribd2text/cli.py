@@ -14,7 +14,7 @@ from .engine.page_import import read_page_export, PageImportError
 from .integrations.bowmark_mcp import (
     BowmarkScribdClient, BowmarkError, document_id_from_url, run_sync,
 )
-from .exporters.txt import export_txt
+from .engine.reconstruction import document_from_bowmark_text, ReconstructionError\nfrom .exporters.reconstructed import export_reconstructed_pdf, export_reconstructed_docx\nfrom .exporters.txt import export_txt
 from .exporters.json_export import export_json
 from .exporters.docx import export_docx
 from .exporters.pdf import export_pdf
