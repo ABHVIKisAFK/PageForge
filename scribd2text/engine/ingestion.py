@@ -32,7 +32,11 @@ def _validate_public_pdf_url(url: str):
         ):
             raise IngestionError("Only public HTTPS PDF URLs on the standard port are accepted.")
 
-        host = parsed.hostname.encode("idna").decode("ascii")
+        host = parsed.hostname.encode("idna").decode("ascii").lower()
+        if (host == "scribd.com" or host.endswith(".scribd.com")) and not parsed.path.lower().endswith(".pdf"):
+            raise IngestionError(
+                "Scribd page URLs are not direct PDF files. Use an authorised export or a local file you can access."
+            )
         try:
             literal_ip = ipaddress.ip_address(host)
             addresses = [literal_ip]
