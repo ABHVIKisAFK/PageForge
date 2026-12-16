@@ -1,6 +1,9 @@
 """Read local PDFs/images and directly reachable public PDF URLs."""
 from pathlib import Path
 from urllib.parse import urlparse
+import ipaddress
+import socket
+
 import requests
 import fitz
 from PIL import Image
@@ -11,37 +14,74 @@ from ..models import Document, Page
 MAX_DOWNLOAD_BYTES = 100 * 1024 * 1024
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp"}
 
+
 class IngestionError(RuntimeError):
     pass
 
+
+def _validate_public_pdf_url(url: str):
+    """Reject URL forms and DNS answers that could target local/private networks."""
+    try:
+        parsed = urlparse(url)
+        if (
+            parsed.scheme.lower() != "https"
+            or not parsed.hostname
+            or parsed.username is not None
+            or parsed.password is not None
+            or parsed.port not in (None, 443)
+        ):
+            raise IngestionError("Only public HTTPS PDF URLs on the standard port are accepted.")
+
+        host = parsed.hostname.encode("idna").decode("ascii")
+        try:
+            literal_ip = ipaddress.ip_address(host)
+            addresses = [literal_ip]
+        except ValueError:
+            answers = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
+            addresses = [ipaddress.ip_address(item[4][0]) for item in answers]
+
+        if not addresses or any(not address.is_global for address in addresses):
+            raise IngestionError("URL host resolves to a non-public network address.")
+        return parsed
+    except IngestionError:
+        raise
+    except (OSError, UnicodeError, ValueError) as exc:
+        raise IngestionError(f"Could not validate public PDF URL: {exc}") from exc
+
+
 def download_public_pdf(url: str, destination: str | Path) -> Path:
-    parsed = urlparse(url)
-    if parsed.scheme != "https" or not parsed.netloc:
-        raise IngestionError("Only valid HTTPS direct-file URLs are accepted.")
+    parsed = _validate_public_pdf_url(url)
     target = Path(destination)
     target.parent.mkdir(parents=True, exist_ok=True)
     total = 0
     try:
-        with requests.get(url, stream=True, timeout=(10, 30), allow_redirects=True) as r:
+        # Redirects are deliberately disabled: every destination must be supplied
+        # and validated explicitly rather than followed into a private network.
+        with requests.get(url, stream=True, timeout=(10, 30), allow_redirects=False) as r:
+            if 300 <= r.status_code < 400:
+                raise IngestionError("PDF URL returned a redirect. Use its final public HTTPS PDF URL.")
             r.raise_for_status()
-            if urlparse(r.url).scheme != "https":
-                raise IngestionError("Download redirected to a non-HTTPS address.")
+            response_url = urlparse(r.url)
+            if response_url.scheme != "https" or response_url.hostname != parsed.hostname:
+                raise IngestionError("PDF response changed host or used a non-HTTPS URL.")
             ctype = r.headers.get("Content-Type", "").lower()
-            if "pdf" not in ctype and not urlparse(r.url).path.lower().endswith(".pdf"):
+            if "pdf" not in ctype and not response_url.path.lower().endswith(".pdf"):
                 raise IngestionError("URL did not return a direct PDF file.")
             with target.open("wb") as out:
                 for chunk in r.iter_content(1024 * 128):
-                    if not chunk: continue
+                    if not chunk:
+                        continue
                     total += len(chunk)
                     if total > MAX_DOWNLOAD_BYTES:
                         raise IngestionError("File exceeds the 100 MB download limit.")
                     out.write(chunk)
+        with target.open("rb") as downloaded:
+            signature = downloaded.read(5)
+        if signature != b"%PDF-":
+            raise IngestionError("Downloaded file is not a valid PDF.")
     except Exception:
         target.unlink(missing_ok=True)
         raise
-    if target.read_bytes()[:5] != b"%PDF-":
-        target.unlink(missing_ok=True)
-        raise IngestionError("Downloaded file is not a valid PDF.")
     return target
 
 def read_pdf(path: str | Path, ocr: bool = True, language: str = "eng", dpi: int = 180) -> Document:
