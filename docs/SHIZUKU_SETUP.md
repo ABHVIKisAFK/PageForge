@@ -56,9 +56,9 @@ Scribd2Text uses Shizuku's terminal helper, called **rish**, to send normal Andr
 termux-setup-storage
 mkdir -p "$PREFIX/bin"
 cp ~/storage/downloads/Shizuku/rish "$PREFIX/bin/rish"
-cp ~/storage/downloads/Shizuku/rish_shizuku.dex "$HOME/rish_shizuku.dex"
+cp ~/storage/downloads/Shizuku/rish_shizuku.dex "$PREFIX/bin/rish_shizuku.dex"
 chmod 700 "$PREFIX/bin/rish"
-chmod 400 "$HOME/rish_shizuku.dex"
+chmod 400 "$PREFIX/bin/rish_shizuku.dex"
 grep -qxF 'export RISH_APPLICATION_ID=com.termux' ~/.bashrc || echo 'export RISH_APPLICATION_ID=com.termux' >> ~/.bashrc
 source ~/.bashrc
 ```
@@ -77,7 +77,7 @@ A working connection should return an Android shell identity, usually containing
 
 If Termux says **rish: command not found**, check that the file is at **$PREFIX/bin/rish** and that it is executable.
 
-If it cannot find **rish_shizuku.dex**, check that the file is at **$HOME/rish_shizuku.dex** and that it is readable.
+If it cannot find **rish_shizuku.dex**, check that the file is at **$PREFIX/bin/rish_shizuku.dex** and that it is readable.
 
 If Shizuku is not running, go back to the Shizuku app and start it. If the pairing has expired, pair again using Step 3.
 
