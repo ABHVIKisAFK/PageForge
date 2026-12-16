@@ -95,6 +95,8 @@ def main(argv=None):
             output = Path(args.output) if args.output else (
                 Path.home() / "storage" / "downloads" / "Scribd2Text" / "scribd-document.docx"
             )
+            if output.suffix.lower() != ".docx":
+                output = output.with_suffix(".docx")
             output.parent.mkdir(parents=True, exist_ok=True)
             original_output = output.with_suffix(".pdf")
             with tempfile.TemporaryDirectory(prefix="scribd2text-original-pages-") as capture_dir:
