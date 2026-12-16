@@ -88,3 +88,41 @@ def test_capture_viewer_scrolls_ocr_and_stops_at_bottom(tmp_path, monkeypatch):
 def test_rejects_invalid_capture_limits():
     with pytest.raises(phone.PhoneCaptureError):
         phone.capture_viewer("https://www.scribd.com/document/1/test", max_screens=0)
+
+
+def test_capture_preserves_unique_screen_images_for_original_view(tmp_path, monkeypatch):
+    import builtins
+
+    monkeypatch.setattr(phone, "_screen_size", lambda: (1080, 2400))
+    monkeypatch.setattr(phone.shutil, "which", lambda name: "/usr/bin/termux-open-url")
+    monkeypatch.setattr(
+        phone.subprocess, "run",
+        lambda *args, **kwargs: SimpleNamespace(returncode=0, stderr="", stdout=""),
+    )
+    monkeypatch.setattr(builtins, "input", lambda prompt: "")
+    monkeypatch.setattr(phone.time, "sleep", lambda seconds: None)
+    signatures = [b"A", b"B", b"B", b"B"]
+    counter = {"value": 0}
+
+    def fake_signature(path):
+        value = signatures[counter["value"]]
+        counter["value"] += 1
+        return value
+
+    def fake_capture(path):
+        value = signatures[counter["value"]]
+        Image.new("RGB", (32, 48), (ord(value), 0, 0)).save(path)
+
+    monkeypatch.setattr(phone, "_signature", fake_signature)
+    monkeypatch.setattr(phone, "_capture_png", fake_capture)
+    monkeypatch.setattr(phone, "image_to_text", lambda image, language: ("Recognised text", 0.9))
+    monkeypatch.setattr(phone, "_rish", lambda command, timeout=20: b"")
+
+    original_dir = tmp_path / "original-pages"
+    doc = phone.capture_viewer(
+        "https://www.scribd.com/document/123/example",
+        max_screens=10, confirm_ready=True, original_pages_dir=original_dir,
+    )
+    saved = sorted(original_dir.glob("*.png"))
+    assert len(saved) == 2
+    assert doc.metadata["original_capture_pages"] == 2
