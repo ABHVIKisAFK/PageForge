@@ -198,14 +198,19 @@ def test_phone_start_runs_local_capture_and_exports(tmp_path, monkeypatch):
     from scribd2text.models import Document, Page
 
     monkeypatch.setattr(web, "OUTPUTS", tmp_path / "output")
-    monkeypatch.setattr(
-        web, "capture_viewer",
-        lambda *args, **kwargs: Document(
+    def fake_capture(*args, **kwargs):
+        from PIL import Image
+        from pathlib import Path
+        capture_dir = Path(kwargs["original_pages_dir"])
+        capture_dir.mkdir(parents=True, exist_ok=True)
+        Image.new("RGB", (64, 96), "white").save(capture_dir / "screen_0001.png")
+        return Document(
             "captured", "https://www.scribd.com/document/123/example",
             [Page(1, "captured text", "android_screen_ocr")],
-            {"page_sequence_check": {"status": "page numbers not detected"}},
-        ),
-    )
+            {"page_sequence_check": {"status": "page numbers not detected"},
+             "original_capture_pages": 1},
+        )
+    monkeypatch.setattr(web, "capture_viewer", fake_capture)
 
     class ImmediateThread:
         def __init__(self, target, args, daemon):
@@ -220,7 +225,6 @@ def test_phone_start_runs_local_capture_and_exports(tmp_path, monkeypatch):
         "/phone/start",
         json={
             "url": "https://www.scribd.com/document/123/example",
-            "format": "txt",
             "lang": "eng",
         },
     )
@@ -230,4 +234,10 @@ def test_phone_start_runs_local_capture_and_exports(tmp_path, monkeypatch):
     assert state.status_code == 200
     assert state.json["status"] == "complete"
     assert state.json["characters"] == len("captured text")
-    assert (tmp_path / "output" / f"{job_id}.txt").is_file()
+    assert state.json["original_pages"] == 1
+    assert state.json["download_docx"].endswith(".docx")
+    assert state.json["download_pdf"].endswith(".pdf")
+    assert (tmp_path / "output" / f"{job_id}.docx").is_file()
+    original_pdf = tmp_path / "output" / f"{job_id}.pdf"
+    assert original_pdf.is_file()
+    assert original_pdf.read_bytes().startswith(b"%PDF-")
