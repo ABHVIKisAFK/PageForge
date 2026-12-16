@@ -6,6 +6,36 @@ from PIL import Image
 from scribd2text.engine import phone_capture as phone
 
 
+
+def test_capture_png_reads_binary_output_from_stderr(tmp_path, monkeypatch):
+    png_path = tmp_path / "screen.png"
+    png_data = b"\\x89PNG\\r\\n\\x1a\\n" + b"fake-png-data"
+    monkeypatch.setattr(phone.shutil, "which", lambda name: "/usr/bin/rish")
+    monkeypatch.setattr(
+        phone.subprocess, "run",
+        lambda *args, **kwargs: SimpleNamespace(
+            returncode=0, stdout=b"rish stdout noise", stderr=png_data
+        ),
+    )
+
+    phone._capture_png(png_path)
+
+    assert png_path.read_bytes() == png_data
+
+
+def test_capture_png_rejects_missing_png_streams(tmp_path, monkeypatch):
+    monkeypatch.setattr(phone.shutil, "which", lambda name: "/usr/bin/rish")
+    monkeypatch.setattr(
+        phone.subprocess, "run",
+        lambda *args, **kwargs: SimpleNamespace(
+            returncode=0, stdout=b"not a png", stderr=b"also not a png"
+        ),
+    )
+
+    with pytest.raises(phone.PhoneCaptureError, match="did not return PNG"):
+        phone._capture_png(tmp_path / "screen.png")
+
+
 def test_validate_only_https_scribd_urls():
     assert phone._validate_viewer_url("https://www.scribd.com/document/123/example").startswith("https://")
     for url in (
