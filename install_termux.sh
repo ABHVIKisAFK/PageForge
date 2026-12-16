@@ -19,7 +19,7 @@ echo "[1/4] Updating Termux package lists..."
 pkg update -y
 
 echo "[2/4] Installing native packages..."
-pkg install -y python python-pymupdf python-pillow python-lxml python-rpds-py tesseract
+pkg install -y python python-pymupdf python-pillow python-lxml python-rpds-py python-cryptography tesseract
 
 echo "[3/4] Installing Python dependencies..."
 python -m pip install --only-binary=:all: "pydantic-core==2.50.5" --extra-index-url https://termux-user-repository.github.io/pypi/
