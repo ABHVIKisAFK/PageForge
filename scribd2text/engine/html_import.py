@@ -75,7 +75,7 @@ class _VisibleTextParser(HTMLParser):
     def handle_data(self, data):
         if self.in_title and not self._ignored():
             self.title_parts.append(data)
-        if not self._ignored():
+        if not self._ignored() and not self.in_title:
             self.parts.append(data)
 
 
