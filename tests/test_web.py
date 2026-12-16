@@ -48,7 +48,7 @@ def test_upload_rebuilds_approved_page_json_as_pdf(tmp_path, monkeypatch):
         content_type="multipart/form-data",
     )
     assert response.status_code == 200
-    match = re.search(rb"/download/([0-9a-f]{32}\\.pdf)", response.data)
+    match = re.search(rb"/download/([0-9a-f]{32}[.]pdf)", response.data)
     assert match
     download = web.app.test_client().get("/download/" + match.group(1).decode())
     assert download.status_code == 200
