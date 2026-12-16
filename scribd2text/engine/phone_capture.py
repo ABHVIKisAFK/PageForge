@@ -84,13 +84,41 @@ def _screen_size() -> tuple[int, int]:
 
 
 def _capture_png(destination: Path) -> None:
-    data = _rish("screencap -p", timeout=30, expect_png=True)
-    if not data.startswith(b"\x89PNG\r\n\x1a\n"):
+    """Capture to shared storage, then read the PNG locally.
+
+    Some rish/Shizuku builds corrupt binary stdout even when screencap exits
+    successfully. A file target avoids transporting PNG bytes through rish.
+    """
+    pictures = Path.home() / "storage" / "pictures"
+    if not pictures.is_dir():
         raise PhoneCaptureError(
-            "Android did not return a normal screenshot. If the viewer blanks screenshots, "
-            "Scribd may be applying secure-screen protection; this tool will not bypass it."
+            "Termux shared Pictures storage is unavailable. Run 'termux-setup-storage' "
+            "and make sure ~/storage/pictures exists."
         )
-    destination.write_bytes(data)
+
+    name = f"scribd2text_capture_{time.time_ns()}.png"
+    shared_file = pictures / name
+    android_file = f"/sdcard/Pictures/{name}"
+    try:
+        _rish(f"screencap -p {android_file}", timeout=30)
+        if not shared_file.is_file():
+            raise PhoneCaptureError(
+                "Android saved no screenshot in shared Pictures storage. "
+                "Check Shizuku permission and shared-storage access."
+            )
+        data = shared_file.read_bytes()
+        try:
+            with Image.open(shared_file) as image:
+                image.verify()
+        except Exception as exc:
+            raise PhoneCaptureError(
+                "Android created an invalid screenshot file. If the browser blanks "
+                "screenshots, Scribd may be applying secure-screen protection; "
+                "this tool will not bypass it."
+            ) from exc
+        destination.write_bytes(data)
+    finally:
+        shared_file.unlink(missing_ok=True)
 
 
 def _signature(path: Path) -> bytes:

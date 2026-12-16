@@ -7,33 +7,42 @@ from scribd2text.engine import phone_capture as phone
 
 
 
-def test_capture_png_reads_binary_output_from_stderr(tmp_path, monkeypatch):
+def test_capture_png_uses_shared_storage_file_instead_of_rish_binary_stream(tmp_path, monkeypatch):
+    storage = tmp_path / "storage" / "pictures"
+    storage.mkdir(parents=True)
+    monkeypatch.setattr(phone.Path, "home", lambda: tmp_path)
     png_path = tmp_path / "screen.png"
-    png_data = b"\x89PNG\r\n\x1a\n" + b"fake-png-data"
-    monkeypatch.setattr(phone.shutil, "which", lambda name: "/usr/bin/rish")
-    monkeypatch.setattr(
-        phone.subprocess, "run",
-        lambda *args, **kwargs: SimpleNamespace(
-            returncode=0, stdout=b"rish stdout noise", stderr=png_data
-        ),
-    )
+    commands = []
 
+    def fake_rish(command, timeout=20, expect_png=False):
+        commands.append(command)
+        filename = command.rsplit("/", 1)[-1]
+        Image.new("RGB", (24, 32), (12, 34, 56)).save(storage / filename, format="PNG")
+        return b""
+
+    monkeypatch.setattr(phone, "_rish", fake_rish)
     phone._capture_png(png_path)
 
-    assert png_path.read_bytes() == png_data
+    with Image.open(png_path) as image:
+        assert image.size == (24, 32)
+    assert len(commands) == 1
+    assert commands[0].startswith("screencap -p /sdcard/Pictures/")
+    assert list(storage.iterdir()) == []
 
 
-def test_capture_png_rejects_missing_png_streams(tmp_path, monkeypatch):
-    monkeypatch.setattr(phone.shutil, "which", lambda name: "/usr/bin/rish")
-    monkeypatch.setattr(
-        phone.subprocess, "run",
-        lambda *args, **kwargs: SimpleNamespace(
-            returncode=0, stdout=b"not a png", stderr=b"also not a png"
-        ),
-    )
+def test_capture_png_rejects_invalid_shared_storage_image(tmp_path, monkeypatch):
+    storage = tmp_path / "storage" / "pictures"
+    storage.mkdir(parents=True)
+    monkeypatch.setattr(phone.Path, "home", lambda: tmp_path)
 
-    with pytest.raises(phone.PhoneCaptureError, match="did not return PNG"):
+    def fake_rish(command, timeout=20, expect_png=False):
+        filename = command.rsplit("/", 1)[-1]
+        (storage / filename).write_bytes(b"not a valid png")
+
+    monkeypatch.setattr(phone, "_rish", fake_rish)
+    with pytest.raises(phone.PhoneCaptureError, match="invalid screenshot file"):
         phone._capture_png(tmp_path / "screen.png")
+    assert list(storage.iterdir()) == []
 
 
 def test_validate_only_https_scribd_urls():
