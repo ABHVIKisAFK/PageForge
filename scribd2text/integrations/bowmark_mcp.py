@@ -57,6 +57,25 @@ def _document_text_arguments(tool: Any, document: str | int) -> dict[str, str]:
     return {key: value}
 
 
+def _document_download_arguments(tool: Any, document: str | int, file_format: str = "pdf") -> dict[str, str]:
+    """Build downloadDocument arguments from its advertised MCP schema."""
+    schema = getattr(tool, "inputSchema", None) or {}
+    properties = schema.get("properties", {}) if isinstance(schema, dict) else {}
+    required = schema.get("required", []) if isinstance(schema, dict) else []
+    document_key = next((name for name in ("document", "document_id", "id", "url") if name in properties), None)
+    if document_key is None and len(required) == 1 and required[0] in properties:
+        document_key = required[0]
+    if document_key is None:
+        raise BowmarkError("Bowmark's downloadDocument schema has no recognised document argument.")
+    value = str(document)
+    if document_key == "url" and value.isdigit():
+        value = f"https://www.scribd.com/document/{value}"
+    arguments = {document_key: value}
+    if "format" in properties:
+        arguments["format"] = file_format
+    return arguments
+
+
 def _decode_result(result: Any) -> Any:
     if getattr(result, "isError", False):
         details = []
@@ -150,6 +169,18 @@ class BowmarkScribdClient:
                     "Bowmark does not expose getDocumentText. Available tools: " + available
                 )
             arguments = _document_text_arguments(tool, document)
+            return _decode_result(await session.call_tool(tool.name, arguments))
+
+    async def download_document(self, document: str | int, file_format: str = "pdf") -> Any:
+        """Request the original file; callers must reject Bowmark's text-only fallback."""
+        aliases = {"downloaddocument", "download_document", "scribd_download_document"}
+        async with self._session() as session:
+            result = await session.list_tools()
+            tool = next((item for item in result.tools if item.name.lower() in aliases), None)
+            if tool is None:
+                available = ", ".join(sorted(item.name for item in result.tools))
+                raise BowmarkError("Bowmark does not expose downloadDocument. Available tools: " + available)
+            arguments = _document_download_arguments(tool, document, file_format)
             return _decode_result(await session.call_tool(tool.name, arguments))
 
     async def ask_document(self, document: str | int, question: str) -> Any:
