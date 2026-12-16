@@ -15,6 +15,7 @@ from .exporters.pdf import export_pdf
 
 EXPORTERS = {"txt": export_txt, "docx": export_docx, "pdf": export_pdf, "json": export_json}
 
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="scribd2text", description="Extract and convert documents you can access.")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -40,16 +41,22 @@ def main(argv=None):
     batch.add_argument("--no-ocr", action="store_true")
     batch.add_argument("--lang", default="eng")
     batch.add_argument("--ai-correct", action="store_true")
+    batch.add_argument("--resume", action="store_true",
+                       help="Save progress and skip completed, unchanged files on rerun.")
 
     args = parser.parse_args(argv)
     try:
         if args.command == "batch":
             result = batch_convert(args.input_dir, args.output_dir, args.format,
                                    args.recursive, not args.no_ocr, args.lang,
-                                   args.ai_correct)
-            print(f"Batch complete: {result['succeeded']}/{result['total']} succeeded; {result['failed']} failed.")
+                                   args.ai_correct, args.resume)
+            print(f"Batch complete: {result['succeeded']}/{result['total']} succeeded; "
+                  f"{result['failed']} failed; {result['skipped']} skipped.")
+            if result["manifest"]:
+                print(f"Resume manifest: {result['manifest']}")
             for item in result["results"]:
-                print(f"[{item['status'].upper()}] {item['source']} -> {item['output'] or item.get('error')}")
+                detail = item.get("output") or item.get("error") or item.get("reason", "")
+                print(f"[{item['status'].upper()}] {item['source']} -> {detail}")
             return 1 if result["failed"] else 0
 
         downloaded = None
@@ -94,6 +101,7 @@ def main(argv=None):
     except (IngestionError, OSError, ValueError, RuntimeError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
+
 
 if __name__ == "__main__":
     raise SystemExit(main())
