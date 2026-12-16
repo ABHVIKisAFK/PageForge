@@ -1,28 +1,72 @@
 # Scribd2Text
 
-Turn PDFs and scanned pages into text files you can actually use.
+**Turn PDFs, scans and supported Scribd text sources into clean, usable documents.**
 
-Scribd2Text is a small tool that reads PDFs and images, recognises text in scanned pages, and saves the result in the format you need. You can use it from the Termux command line or open its simple local web page in your browser.
+Scribd2Text is a Python tool designed to run on Android with Termux or on a desktop. It can extract text from local PDFs and images, run OCR on scanned pages, convert documents into common formats, process folders in batches, and use an optional Bowmark Scribd MCP connection for document search and text retrieval when the connected service exposes the required tools.
 
-It works with files on your device and direct links to public PDF files. It does **not** unlock paid Scribd documents or get around logins, download limits, DRM, or other access restrictions. If you have permission to download a document, download it through the service's normal download/export option first, then give that file to Scribd2Text.
+This README explains what the project currently does, how to install it, and how to download the source ZIP when the GitHub repository is private.
 
-## What it can do
+---
 
-- Pull selectable text out of regular PDFs.
-- Read scanned PDFs and pictures using OCR.
-- Save results as TXT, DOCX, PDF, or JSON.
-- Rebuild a PDF from ordered page text supplied by an approved document-viewer test/export interface.
-- Convert a whole folder of documents in one go.
-- Pick up a batch job later without repeating files that have already finished.
-- Check whether the required tools are installed.
-- Offer an optional browser-based interface that stays on your device.
-- Optionally proofread extracted text with an AI provider. This is off unless you turn it on.
+## What Scribd2Text can do
 
-## Install on Android with Termux
+### Local PDF and image processing
 
-Follow the section for the way you downloaded the project. You only need to install the Termux packages once.
+- Extract selectable text from ordinary PDF files.
+- OCR scanned PDFs and image files using Tesseract.
+- Process common image formats: PNG, JPG/JPEG, TIFF, BMP and WebP.
+- Clean extracted text and keep it organised by page.
+- Report pages with little or no text and pages where OCR may need checking.
+- Read Hindi when the matching Tesseract language data is installed.
 
-### 1. Prepare Termux
+### Export and document reconstruction
+
+Export processed content as:
+
+- **TXT** for plain text.
+- **DOCX** for an editable Word document.
+- **PDF** for a shareable document.
+- **JSON** for structured output.
+
+The Bowmark text-reconstruction path can recognise basic headings, paragraphs, numbered lists, bullet lists and simple pipe-style tables. It preserves page boundaries when the source explicitly supplies page-by-page text or form-feed separators. If the source only returns continuous text, Scribd2Text reflows it into a new document. It cannot recreate the exact original page design, fonts, images or columns unless the source provides that layout information.
+
+### Bowmark Scribd connection
+
+The optional Bowmark integration connects to a remote MCP service. Depending on the tools currently exposed by the service, it can:
+
+- List the MCP tools available from the server.
+- Search Scribd document listings.
+- Retrieve document metadata.
+- Ask a question about a document.
+- Request full document text and export it as a reconstructed PDF, DOCX, TXT or JSON, if the server exposes a compatible full-text tool.
+
+The integration uses the server's advertised argument schema for its full-text tool. The actual availability of full-text retrieval depends on the live Bowmark service and your account permissions. The project has local tests for its client and reconstruction logic, but a successful test suite does not by itself prove that a live Bowmark account can retrieve a particular document.
+
+### Batch conversion and resume
+
+- Convert all supported files in a folder.
+- Include subfolders with `--recursive`.
+- Use `--resume` to keep a progress manifest, skip files already converted without changes, and retry failed or changed files.
+
+### Local browser interface
+
+The optional web interface runs on your own device at `http://127.0.0.1:8765`. It accepts local PDFs, images and approved page-text JSON exports. It can also fetch a directly accessible public HTTPS PDF URL. It is not a public website and does not expose a server to the internet.
+
+### Installation checks and optional AI proofreading
+
+- `scribd2text doctor` checks whether required components are installed.
+- Optional AI proofreading can be enabled for a conversion with `--ai-correct`. It is off by default. When enabled, extracted text is sent to the AI provider configured by you.
+
+---
+
+## Install on Android (Termux)
+
+There are two ways to get the project onto your phone:
+
+1. **Download ZIP from GitHub.** This works for a private repository as long as you are signed in to an account that has access. It is the easiest method if you do not want to set up Git authentication.
+2. **Clone with Git.** This is convenient for updates, but a private repository needs SSH or a personal access token configured first.
+
+### Step 1: Prepare Termux
 
 Open Termux and run:
 
@@ -31,42 +75,61 @@ pkg update && pkg upgrade
 pkg install python git tesseract unzip
 ```
 
-Give Termux access to your phone's shared storage. Run this command:
+Give Termux permission to access your phone's shared storage:
 
 ```bash
 termux-setup-storage
 ```
 
-Android will show a permission prompt. Tap **Allow**. You only need to do this once. If Android does not show a prompt, storage access may already be enabled.
+Android will show a permission prompt. Tap **Allow**, then wait until Termux returns to its command prompt before entering the next command. You only need to grant this permission once.
 
-### 2. Download the project
+### Step 2A: Download the ZIP (works with a private repository)
 
-#### Option A: Download ZIP (recommended for private repositories)
+This is the recommended method if the repository is private.
 
-1. Open the Scribd2Text repository page in your browser and sign in to an account that has access.
-2. Tap **Code**, then **Download ZIP**.
-3. Wait for the ZIP to finish downloading.
-4. Return to Termux and run these commands one at a time:
+1. Open this repository in your phone's browser: [Scribd2Text on GitHub](https://github.com/ABHVIKisAFK/Scribd2text).
+2. Sign in to GitHub using the account that has permission to view this private repository. **Being given the repository link alone does not grant access.**
+3. Open the repository's **Code** menu and choose **Download ZIP**.
+4. Wait for the download to finish. GitHub downloads the source ZIP to your phone's Downloads folder.
+5. If the mobile page does not show the Code menu or Download ZIP option, open the browser menu and enable **Desktop site**, then try again. Make sure you are still signed in to the account with repository access.
+6. Return to Termux and run:
 
 ```bash
 cd ~/storage/downloads
+ls -lh
+```
+
+Find the ZIP filename in the list. For the main branch, GitHub will normally name it `Scribd2text-main.zip`. If yours has a different name, use the exact name shown by `ls`.
+
+Extract it:
+
+```bash
+unzip "Scribd2text-main.zip"
+```
+
+Enter the extracted project folder:
+
+```bash
+cd "Scribd2text-main"
+```
+
+Check that you are in the right place:
+
+```bash
 ls
 ```
 
-Check the filename shown by `ls`. For the standard GitHub download, continue with:
+You should see files such as `README.md`, `pyproject.toml` and `install_termux.sh`, plus the `scribd2text` folder.
 
-```bash
-unzip Scribd2text-main.zip
-cd Scribd2text-main
-```
+**If the ZIP or folder has a different name:** replace the example name in the commands with the exact filename or folder name shown on your phone. If you downloaded the ZIP more than once, Android or your browser may add a number to its filename.
 
-If your ZIP has a different name, replace `Scribd2text-main.zip` with the exact filename shown by `ls`. If the extracted folder has a different name, use that folder name in the `cd` command.
+**If `cd ~/storage/downloads` says the folder does not exist:** run `termux-setup-storage`, allow access in Android, wait for Termux to return to its prompt, and try again.
 
-**Important:** Do not type the next command while Android is waiting for a storage permission answer. Tap **Allow** first, wait for the Termux prompt to return, and then enter the commands above. Also, do not run `cd` by itself: that takes you back to Termux's home folder.
+**Important:** downloading a private repository ZIP through the browser does not require a GitHub password in Termux, a personal access token, or an SSH key. You just need to be signed in to GitHub in the browser with an account that already has repository access.
 
-#### Option B: Clone a public repository
+### Step 2B: Clone with Git (optional)
 
-If the repository is public, you can clone it directly:
+For a public repository:
 
 ```bash
 cd ~
@@ -74,42 +137,58 @@ git clone https://github.com/ABHVIKisAFK/Scribd2text.git
 cd Scribd2text
 ```
 
-A private repository cannot be cloned anonymously. For command-line access to a private repository, configure an SSH key or a personal access token first. Never enter your normal GitHub account password at a Git prompt.
+For a private repository, first configure GitHub SSH access or a personal access token. Do not use your normal GitHub account password at a Git prompt. If you do not already have Git authentication set up, use the ZIP method above.
 
-### 3. Install Scribd2Text
+### Step 3: Install Scribd2Text
 
-You must be inside the project folder (the folder containing `pyproject.toml`). Run the installer:
+Make sure your current directory is the project folder containing `pyproject.toml`. Then run:
 
 ```bash
 bash install_termux.sh
 ```
 
-The installer detects Termux, installs Android-native dependencies with `pkg` (including PyMuPDF, Pillow, lxml, and Tesseract), installs the remaining Python packages, installs Scribd2Text in editable mode, and runs `scribd2text doctor`. It deliberately avoids asking pip to compile PyMuPDF, Pillow, or lxml from source on your phone.
+The installer:
 
-If the installer reports a missing Termux package, update your package sources with `termux-change-repo`, then run the installer again.
+1. Checks that it is running inside Termux and inside the project folder.
+2. Updates Termux package lists.
+3. Installs Termux-native Python, PDF/image libraries and Tesseract.
+4. Installs the required Python packages, including the MCP client.
+5. Installs Scribd2Text and runs `scribd2text doctor`.
 
-If the `scribd2text` command is not found immediately after installation, close and reopen your Termux session, then try again.
+It uses Termux packages for libraries such as PyMuPDF and Pillow so pip does not have to compile those large packages from source on your phone.
 
-### Install on desktop Linux, macOS, or Windows
+If the installer reports that a Termux package cannot be found, run `termux-change-repo`, select a working mirror, then run the installer again.
 
-Use a Python environment (preferably a virtual environment), then run:
+If Termux says `scribd2text: command not found` immediately after installation, close and reopen the Termux session and try again.
 
-```bash
-python -m pip install -e ".[ocr,web]"
-scribd2text doctor
-```
+---
 
-## Your first document
+## Updating when you downloaded the ZIP
 
-If you have not already enabled Termux storage access, follow step 1 above. Put the PDF or image in your phone's Downloads folder, then run:
+A ZIP download is a snapshot. It is not connected to Git, so `git pull` will not update that folder.
+
+To install a newer version:
+
+1. Download the latest ZIP from the private repository while signed in to GitHub.
+2. Extract the new ZIP into Downloads.
+3. Enter the newly extracted folder.
+4. Run `bash install_termux.sh` again.
+
+Keep any documents and output files you want to save before replacing or deleting an older project folder. Your API key should remain in your Termux home shell configuration, not inside the project folder.
+
+---
+
+## First use: process a local PDF or image
+
+Put a PDF or image in your Android Downloads folder. Example:
 
 ```bash
 scribd2text extract ~/storage/downloads/myfile.pdf
 ```
 
-The result is saved in a folder named `output` inside the directory where you ran the command. By default, the output is a TXT file.
+By default, this extracts text to TXT. The output is placed in an `output` folder under the directory where you ran the command.
 
-Choose a different format with `--format`:
+Choose another format:
 
 ```bash
 scribd2text extract ~/storage/downloads/myfile.pdf --format docx
@@ -117,17 +196,142 @@ scribd2text extract ~/storage/downloads/myfile.pdf --format pdf
 scribd2text extract ~/storage/downloads/myfile.pdf --format json
 ```
 
-You can also choose the exact output filename:
+Choose an exact output filename:
 
 ```bash
 scribd2text extract ~/storage/downloads/myfile.pdf --format docx --output result.docx
 ```
 
-For a picture or scanned PDF, OCR is enabled by default. Tesseract must be installed. To read Hindi text, install the Hindi Tesseract language data supported by your Termux setup and add `--lang hin`.
+For a scanned PDF or image, OCR is enabled by default. Tesseract must be installed. To OCR Hindi, install the Hindi Tesseract language data supported by your Termux setup and use:
 
-## Rebuild a document from an approved page-text export
+```bash
+scribd2text extract ~/storage/downloads/myfile.pdf --lang hin
+```
 
-For authorised integration tests, Scribd2Text can turn page text returned by an approved source into a new PDF. The input is a JSON file with one text entry per page. It does not log in to Scribd, inspect protected viewer internals, capture restricted pages, or bypass download controls.
+To inspect extraction quality without exporting a file:
+
+```bash
+scribd2text inspect ~/storage/downloads/myfile.pdf
+```
+
+---
+
+## Use Bowmark with a Scribd link
+
+The Bowmark MCP server configured in this project is:
+
+```text
+https://api.bowmark.ai/mcp/site/scribd
+```
+
+The client connects over HTTPS. The API key is read from the `BOWMARK_API_KEY` environment variable if you have been issued one. The program does not need the key to be stored in the repository.
+
+### 1. Configure your key (only if Bowmark gave you one)
+
+In Termux, open your shell configuration:
+
+```bash
+nano ~/.bashrc
+```
+
+Add this line, replacing the placeholder with your own key:
+
+```bash
+export BOWMARK_API_KEY="YOUR_API_KEY"
+```
+
+Save in nano with **CTRL+O**, press **Enter**, then exit with **CTRL+X**.
+
+Load the setting:
+
+```bash
+source ~/.bashrc
+```
+
+Check that it loaded without displaying the secret:
+
+```bash
+python -c 'import os; print("Bowmark key:", "configured" if os.getenv("BOWMARK_API_KEY") else "missing")'
+```
+
+Keep the quotation marks around the value. Never paste your real key into a README, Python file, Git commit, screenshot or public chat. If a key has been exposed, revoke it and use a replacement.
+
+### 2. Check which tools Bowmark currently provides
+
+```bash
+scribd2text bowmark tools
+```
+
+This lists the tools and descriptions advertised by the live server. The exact set can change on the service side.
+
+### 3. Search, inspect or ask about a document
+
+Search:
+
+```bash
+scribd2text bowmark search "biology practice questions"
+```
+
+Inspect metadata using a Scribd link:
+
+```bash
+scribd2text bowmark inspect "https://www.scribd.com/document/809322199/Next-Topper-Dpp"
+```
+
+Ask a question:
+
+```bash
+scribd2text bowmark ask "https://www.scribd.com/document/809322199/Next-Topper-Dpp" "Give me a short overview of the topic."
+```
+
+You can use either a full Scribd document URL or a numeric document ID in these commands.
+
+### 4. Export document text to a new file
+
+For documents you own or are authorised to reproduce, the bulk export command accepts one or more Scribd URLs or IDs. It requests text from Bowmark's compatible full-text MCP tool, then creates a new document.
+
+PDF (default):
+
+```bash
+scribd2text bowmark extract "https://www.scribd.com/document/809322199/Next-Topper-Dpp" --rights-confirmed
+```
+
+Editable Word document:
+
+```bash
+scribd2text bowmark extract "https://www.scribd.com/document/809322199/Next-Topper-Dpp" --rights-confirmed --format docx
+```
+
+Export more than one document in one command:
+
+```bash
+scribd2text bowmark extract "https://www.scribd.com/document/809322199/Next-Topper-Dpp" "https://www.scribd.com/document/123456789/another-document" --rights-confirmed
+```
+
+Other supported output formats:
+
+```bash
+scribd2text bowmark extract "https://www.scribd.com/document/809322199/Next-Topper-Dpp" --rights-confirmed --format txt
+scribd2text bowmark extract "https://www.scribd.com/document/809322199/Next-Topper-Dpp" --rights-confirmed --format json
+```
+
+On Termux, generated Bowmark exports are saved in:
+
+```text
+~/storage/downloads/Scribd2Text/
+```
+
+On other systems, the default is the project's `output/` folder. Choose another output folder with `--output-dir`. Existing files are not overwritten unless you add `--overwrite`.
+
+**Important:** this feature depends on Bowmark exposing a compatible full-text tool (currently matched by the client as `getDocumentText` or its listed aliases). If the server does not provide it, the command will report the available tools or schema problem. Run `scribd2text bowmark tools` and check the error rather than assuming the document was downloaded.
+
+The output is a reconstructed document, not necessarily an exact copy of the Scribd page. When only text is returned, Scribd2Text can format the text but cannot recreate missing images, original fonts, exact page geometry or the original visual layout.
+
+---
+
+## Import page text from an approved export
+
+Scribd2Text can also build a document from a JSON file containing page text supplied by an approved source.
 
 Example `pages.json`:
 
@@ -149,81 +353,35 @@ Run:
 scribd2text import-pages pages.json --format pdf
 ```
 
-The importer sorts pages, checks for missing or duplicate page numbers, verifies `expected_page_count` when supplied, and refuses incomplete sequences. On Android it saves by default to `~/storage/downloads/Scribd2Text/` when Termux storage is available. Use `--output` to choose another path.
+The importer sorts the pages, checks for duplicate or missing page numbers, and checks `expected_page_count` if supplied. It refuses an incomplete page sequence. Use `--format docx`, `txt` or `json` for another output format, or `--output PATH` to choose the output filename.
 
-This is the integration boundary for an official Scribd test/export API: that authorised component must supply the page text in this format.
+This import command does not collect text from a Scribd viewer. The JSON must come from a source you are allowed to use.
 
-## Connect Bowmark's Scribd MCP server
-
-Scribd2Text can connect to Bowmark's remote Scribd MCP server for public-document search, metadata lookup, and document Q&A. The server endpoint is `https://api.bowmark.ai/mcp/site/scribd`. Bowmark documents this endpoint as a remote Streamable HTTP MCP server; its Scribd page says no Scribd API key is required for the MCP connection. Depending on your Bowmark account setup, the service may ask you to sign in.
-
-The Termux installer installs the optional MCP client dependency. On desktop, install it with:
-
-```bash
-python -m pip install -e ".[bowmark]"
-```
-
-Commands:
-
-```bash
-scribd2text bowmark tools
-scribd2text bowmark search "biology practice questions"
-scribd2text bowmark inspect "https://www.scribd.com/document/809322199/Next-Topper-Dpp"
-scribd2text bowmark ask 809322199 "Give me a short overview of the topic."
-```
-
-If your Bowmark setup specifically uses a bearer API key, set it locally in Termux. Do not paste it into source files or commit it:
-
-```bash
-echo 'export BOWMARK_API_KEY="YOUR_REPLACEMENT_KEY"' >> ~/.bashrc
-source ~/.bashrc
-test -n "$BOWMARK_API_KEY" && echo "Bowmark key loaded"
-```
-
-The key is optional for the documented Scribd MCP sign-in flow. Scribd2Text reads it from the environment and sends it only as an HTTPS bearer header when present. Never commit a real key, and rotate any key that has been exposed in chat or source control.
-
-Bulk reconstruction is available for documents you own or have explicit permission to reproduce. Bowmark's `getDocumentText` supplies the source text. Scribd2Text turns that text into a clean, flowing document with paragraph spacing, heading detection, numbered and bulleted lists, and simple pipe-delimited tables. If the response includes explicit page text or form-feed page separators, those page boundaries are retained. Otherwise the text is reflowed naturally across the new document's pages rather than inventing original page breaks.
-
-```bash
-# Reconstruct a PDF (default)
-scribd2text bowmark extract 123456789 --rights-confirmed
-
-# Create an editable Word document
-scribd2text bowmark extract 123456789 --rights-confirmed --format docx
-
-# Export multiple documents as PDFs
-scribd2text bowmark extract 123456789 987654321 --rights-confirmed --format pdf
-
-# JSON/text are also available
-scribd2text bowmark extract 123456789 --rights-confirmed --format json
-scribd2text bowmark extract 123456789 --rights-confirmed --format txt
-```
-
-Files are written to `~/storage/downloads/Scribd2Text` on Termux when Android storage is available, otherwise to `output/`. Use `--output-dir PATH` to choose another folder and `--overwrite` to replace existing outputs. The reconstructed PDF/DOCX is a clean reflow, not a pixel-perfect copy: the source API must provide page geometry, fonts, images, and layout coordinates for those to be reproduced. The command requires the explicit `--rights-confirmed` acknowledgement and will not overwrite existing files by default.
-
-
+---
 
 ## Convert a whole folder
 
-To convert every supported file in a folder:
+Convert supported PDFs and images in a folder:
 
 ```bash
 scribd2text batch ~/storage/downloads --format docx
 ```
 
-Include subfolders with `--recursive`:
+Include subfolders:
 
 ```bash
 scribd2text batch ~/storage/downloads --format docx --recursive
 ```
 
-If a large batch gets interrupted, run the same command again with `--resume`:
+Resume a large batch after an interruption:
 
 ```bash
 scribd2text batch ~/storage/downloads --format docx --recursive --resume
 ```
 
-Scribd2Text keeps a small progress file in the output folder. It skips files that have already been converted and have not changed, retries failed files, and processes files that have changed. Keep the output folder and its `.scribd2text-batch.json` file together to keep the resume history.
+With `--resume`, Scribd2Text keeps a `.scribd2text-batch.json` progress file in the output folder. It skips files that have already been converted and have not changed, and retries failed or changed files. Keep the manifest with the output folder if you want to resume the same batch later.
+
+---
 
 ## Use the browser interface
 
@@ -233,54 +391,89 @@ Start the local web interface:
 scribd2text-web
 ```
 
-Then open **http://127.0.0.1:8765** in a browser on the same device. You can upload a local PDF/image/approved JSON export, or enter a direct public HTTPS PDF URL. URL downloads use the same public-host and file validation as the CLI. The page is only available on your device, not to other people over the internet. Uploaded and downloaded source files are removed after conversion. On Termux, generated files are saved in `~/storage/downloads/Scribd2Text/output` so they are visible in Android's Downloads folder. On desktop systems, they are saved in `~/Scribd2Text/output`.
+Open this address in a browser on the same device:
 
-## Handy commands
+```text
+http://127.0.0.1:8765
+```
 
-| Command | What it does |
-| --- | --- |
-| `scribd2text doctor` | Checks your installation |
-| `scribd2text inspect file.pdf` | Checks the text and OCR quality |
-| `scribd2text extract file.pdf` | Extracts text to TXT |
-| `scribd2text extract file.pdf --format docx` | Saves a Word document |
-| `scribd2text batch ./docs --format txt --recursive` | Converts a folder and its subfolders |
-| `scribd2text import-pages pages.json --format pdf` | Rebuilds a PDF from a complete authorised page-text export |
+You can upload a local PDF, image or approved page-text JSON export. You can also enter a direct public HTTPS PDF URL. The URL must point to a directly accessible PDF file; a normal Scribd document page is not a direct PDF URL.
+
+The interface listens on the local device only. It is not intended to be exposed to the public internet. On Termux, generated files are saved under:
+
+```text
+~/storage/downloads/Scribd2Text/output/
+```
+
+---
+
+## Desktop installation
+
+On Linux, macOS or Windows, use a Python environment (a virtual environment is recommended). From the project folder, run:
+
+```bash
+python -m pip install -e ".[ocr,web,bowmark]"
+scribd2text doctor
+```
+
+Then use the same `scribd2text` commands shown above. Install Tesseract separately if you need OCR, and make sure its executable is available on your PATH.
+
+---
 
 ## Optional AI proofreading
 
-AI proofreading is optional and switched off by default. If you enable it, the text from each page is sent to the AI provider you configure. Only use it for documents you are allowed to share with that provider.
+AI proofreading is disabled unless you explicitly add `--ai-correct`. If enabled, page text is sent to the AI provider you configure. Only use this with documents you are permitted to share with that provider.
 
-Set these environment variables in Termux (do not put real keys in this repository):
+Set the provider details in your shell environment (do not commit real keys):
 
 ```bash
 export SCRIBD2TEXT_AI_BASE_URL="https://api.groq.com/openai/v1"
-export SCRIBD2TEXT_AI_API_KEY="your-provider-key"
-export SCRIBD2TEXT_AI_MODEL="your-provider-model"
+export SCRIBD2TEXT_AI_API_KEY="YOUR_PROVIDER_KEY"
+export SCRIBD2TEXT_AI_MODEL="YOUR_PROVIDER_MODEL"
 ```
 
-Then explicitly turn it on for a command:
+Then opt in for a conversion:
 
 ```bash
-scribd2text extract document.pdf --format docx --ai-correct
+scribd2text extract ~/storage/downloads/myfile.pdf --format docx --ai-correct
 ```
 
-Without `--ai-correct`, the document text is not sent to an AI provider.
+Without `--ai-correct`, the extracted document text is not sent to the configured AI provider.
 
-## A note about Scribd links
+---
 
-A Scribd document page is not the same thing as a direct PDF download link. Scribd2Text cannot fetch content from a protected document page. If Scribd gives you permission to download or export the document, save that file to your device and open the saved file with Scribd2Text. If you cannot access or download it through an authorised option, this tool will not bypass that restriction.
+## Command quick reference
 
-## Running the tests
+| Command | Purpose |
+| --- | --- |
+| `scribd2text doctor` | Check installation |
+| `scribd2text inspect FILE.pdf` | Check extraction and OCR quality |
+| `scribd2text extract FILE.pdf` | Extract a local PDF to TXT |
+| `scribd2text extract FILE.pdf --format docx` | Export as Word |
+| `scribd2text bowmark tools` | List live Bowmark MCP tools |
+| `scribd2text bowmark search "query"` | Search Scribd listings |
+| `scribd2text bowmark inspect SCRIBD_URL` | Retrieve document metadata |
+| `scribd2text bowmark ask SCRIBD_URL "question"` | Ask about a document |
+| `scribd2text bowmark extract SCRIBD_URL --rights-confirmed` | Reconstruct a PDF from returned text |
+| `scribd2text import-pages pages.json --format pdf` | Build a document from approved page-text JSON |
+| `scribd2text batch FOLDER --recursive --resume` | Batch-convert and resume |
 
-These commands are for development, not needed for normal use:
+---
+
+## Important notes and limitations
+
+- A Scribd document page URL is not a direct PDF download URL. The ordinary `extract` command accepts local files or directly accessible public PDF URLs, not protected Scribd viewer pages.
+- Bowmark search, metadata, Q&A and full-text export depend on the tools and access made available by the live Bowmark service.
+- Full-text reconstruction needs a compatible Bowmark full-text tool. If it is missing, the export command cannot retrieve document text.
+- Text-only reconstruction cannot restore original images, fonts, page dimensions or exact layout that the source does not provide.
+- Use the tool only with documents you own or are authorised to process and reproduce. It does not bypass logins, DRM, paywalls, download restrictions or other access controls.
+- Never store API keys in the repository. Keep them in environment variables and rotate any key that has been exposed.
+
+## Run the tests (development)
+
+From the project folder:
 
 ```bash
-pip install -e ".[dev]"
+python -m pip install -e ".[dev]"
 pytest
 ```
-
-## What's still being improved
-
-- More accurate table and page-layout reconstruction.
-- Clearer progress information for very large folders.
-- More testing on real Android and Termux devices.
