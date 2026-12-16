@@ -211,6 +211,12 @@ def test_phone_start_runs_local_capture_and_exports(tmp_path, monkeypatch):
              "original_capture_pages": 1},
         )
     monkeypatch.setattr(web, "capture_viewer", fake_capture)
+    monkeypatch.setattr(
+        web, "read_pdf",
+        lambda path, language="eng", dpi=180: Document(
+            "captured", str(path), [Page(1, "captured text", "ocr")]
+        ),
+    )
 
     class ImmediateThread:
         def __init__(self, target, args, daemon):
@@ -235,9 +241,9 @@ def test_phone_start_runs_local_capture_and_exports(tmp_path, monkeypatch):
     assert state.json["status"] == "complete"
     assert state.json["characters"] == len("captured text")
     assert state.json["original_pages"] == 1
-    assert state.json["download_docx"].endswith(".docx")
+    assert state.json["download_txt"].endswith(".txt")
     assert state.json["download_pdf"].endswith(".pdf")
-    assert (tmp_path / "output" / f"{job_id}.docx").is_file()
+    assert (tmp_path / "output" / f"{job_id}.txt").is_file()
     original_pdf = tmp_path / "output" / f"{job_id}.pdf"
     assert original_pdf.is_file()
     assert original_pdf.read_bytes().startswith(b"%PDF-")
