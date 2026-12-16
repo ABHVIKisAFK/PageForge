@@ -72,10 +72,10 @@ def build_parser():
     phone_sub = phone.add_subparsers(dest="phone_command", required=True)
     phone_capture = phone_sub.add_parser("capture", help="Open a Scribd URL, scroll visible pages and OCR them locally.")
     phone_capture.add_argument("url")
-    phone_capture.add_argument("-o", "--output", help="DOCX output path; a matching original-view PDF is also created.")
+    phone_capture.add_argument("-o", "--output", help="TXT output path; a matching original-view PDF is also created.")
     phone_capture.add_argument("--lang", default="eng")
     phone_capture.add_argument("--max-screens", type=int, default=250)
-    phone_capture.add_argument("--scroll-wait", type=float, default=1.35)
+    phone_capture.add_argument("--scroll-wait", type=float, default=3.0)
 
     doctor = sub.add_parser("doctor", help="Check installed packages and OCR support.")
 
@@ -99,10 +99,10 @@ def main(argv=None):
                 print(f"Captured screen {screen} · {segments} text segment(s)", flush=True)
 
             output = Path(args.output) if args.output else (
-                Path.home() / "storage" / "downloads" / "Scribd2Text" / "scribd-document.docx"
+                Path.home() / "storage" / "downloads" / "Scribd2Text" / "scribd-document.txt"
             )
-            if output.suffix.lower() != ".docx":
-                output = output.with_suffix(".docx")
+            if output.suffix.lower() != ".txt":
+                output = output.with_suffix(".txt")
             output.parent.mkdir(parents=True, exist_ok=True)
             original_output = output.with_suffix(".pdf")
             with tempfile.TemporaryDirectory(prefix="scribd2text-original-pages-") as capture_dir:
@@ -111,9 +111,11 @@ def main(argv=None):
                     scroll_wait=args.scroll_wait, progress=report_progress,
                     original_pages_dir=capture_dir,
                 )
-                EXPORTERS["docx"](doc, output)
                 export_original_pdf(Path(capture_dir).glob("*.png"), original_output)
-            print(f"Editable text document: {output.resolve()}")
+                # Derive TXT from the finished visual PDF, keeping that PDF intact.
+                pdf_document = read_pdf(original_output, language=args.lang, dpi=180)
+                export_txt(pdf_document, output)
+            print(f"Editable text file: {output.resolve()}")
             print(f"Original-view PDF: {original_output.resolve()}")
             print(f"Screen segments: {len(doc.pages)} | Characters: {len(doc.text)}")
             labels = doc.metadata.get("viewer_page_labels") or []
