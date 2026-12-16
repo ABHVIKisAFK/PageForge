@@ -130,6 +130,7 @@ def capture_viewer(
     scroll_wait: float = 1.35,
     confirm_ready: bool = True,
     progress=None,
+    original_pages_dir: str | Path | None = None,
 ) -> Document:
     """Open a Scribd URL, wait for user readiness, then OCR while scrolling."""
     url = _validate_viewer_url(url)
@@ -165,6 +166,9 @@ def capture_viewer(
 
     pages: list[Page] = []
     records = []
+    original_pages = Path(original_pages_dir) if original_pages_dir is not None else None
+    if original_pages is not None:
+        original_pages.mkdir(parents=True, exist_ok=True)
     previous_signature = None
     previous_text = ""
     stable_count = 0
@@ -192,6 +196,8 @@ def capture_viewer(
                 digest = hashlib.sha256(image_path.read_bytes()).hexdigest()
                 if digest not in seen_image_hashes:
                     seen_image_hashes.add(digest)
+                    if original_pages is not None:
+                        shutil.copy2(image_path, original_pages / f"screen_{index:04d}.png")
                     with Image.open(image_path) as image:
                         text, confidence = image_to_text(image.convert("RGB"), language)
                     text = clean_text(text)
@@ -248,6 +254,7 @@ def capture_viewer(
             "extraction": "user_authorised_android_visible_screen_ocr",
             "screen_count": screens_seen,
             "captured_segments": len(pages),
+            "original_capture_pages": len(list(original_pages.glob("*.png"))) if original_pages else 0,
             "viewer_page_labels": labels,
             "page_sequence_check": {
                 "status": "checked" if labels else "page numbers not detected",
