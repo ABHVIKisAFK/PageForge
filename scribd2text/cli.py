@@ -14,7 +14,9 @@ from .engine.page_import import read_page_export, PageImportError
 from .integrations.bowmark_mcp import (
     BowmarkScribdClient, BowmarkError, document_id_from_url, run_sync,
 )
-from .engine.reconstruction import document_from_bowmark_text, ReconstructionError\nfrom .exporters.reconstructed import export_reconstructed_pdf, export_reconstructed_docx\nfrom .exporters.txt import export_txt
+from .engine.reconstruction import document_from_bowmark_text, ReconstructionError
+from .exporters.reconstructed import export_reconstructed_pdf, export_reconstructed_docx
+from .exporters.txt import export_txt
 from .exporters.json_export import export_json
 from .exporters.docx import export_docx
 from .exporters.pdf import export_pdf
@@ -61,7 +63,8 @@ def main(argv=None):
     bowmark_extract.add_argument("--output-dir", default=None, help="Output folder; defaults to Android Downloads when available.")
     bowmark_extract.add_argument("--rights-confirmed", action="store_true", required=True,
                                  help="Confirm you own the content or have permission to reproduce it.")
-    bowmark_extract.add_argument("-f", "--format", choices=EXPORTERS, default="pdf", help="Reconstructed output format.")\n    bowmark_extract.add_argument("--overwrite", action="store_true", help="Replace existing output files.")
+    bowmark_extract.add_argument("-f", "--format", choices=EXPORTERS, default="pdf", help="Reconstructed output format.")
+    bowmark_extract.add_argument("--overwrite", action="store_true", help="Replace existing output files.")
 
     doctor = sub.add_parser("doctor", help="Check required packages and optional OCR/web support.")
 
