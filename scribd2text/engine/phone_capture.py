@@ -1,0 +1,227 @@
+"""Capture visible, user-authorised document pages from an Android browser.
+
+Uses Shizuku's rish shell only for ordinary Android screen capture and touch
+input. It does not inspect app storage, call viewer APIs, or defeat secure
+screen-capture restrictions.
+"""
+from __future__ import annotations
+
+import hashlib
+import re
+import shutil
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+from urllib.parse import urlparse
+
+from PIL import Image, ImageChops, ImageStat
+
+from ..models import Document, Page
+from .layout import clean_text
+from .ocr import image_to_text
+
+DEFAULT_OUTPUT = Path.home() / "storage" / "downloads" / "Scribd2Text"
+
+
+class PhoneCaptureError(RuntimeError):
+    """Raised when Android capture prerequisites or viewer flow fail."""
+
+
+def _validate_viewer_url(url: str) -> str:
+    parsed = urlparse(url.strip())
+    host = (parsed.hostname or "").lower().rstrip(".")
+    if parsed.scheme != "https" or not (host == "scribd.com" or host.endswith(".scribd.com")):
+        raise PhoneCaptureError("Enter a normal HTTPS Scribd document URL.")
+    if parsed.username or parsed.password:
+        raise PhoneCaptureError("URLs containing embedded credentials are not accepted.")
+    return url.strip()
+
+
+def _rish(command: str, timeout: int = 20) -> bytes:
+    if not shutil.which("rish"):
+        raise PhoneCaptureError(
+            "Shizuku shell command 'rish' was not found. In Shizuku, enable terminal-app support, "
+            "copy its rish script to $PREFIX/bin/rish, make it executable, then run 'rish -c id'."
+        )
+    try:
+        result = subprocess.run(
+            ["rish", "-c", command],
+            check=False,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            timeout=timeout,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise PhoneCaptureError(f"Could not run the Shizuku command: {exc}") from exc
+    if result.returncode:
+        detail = result.stderr.decode("utf-8", "replace").strip()
+        raise PhoneCaptureError(f"Shizuku command failed: {detail or command}")
+    return result.stdout
+
+
+def _screen_size() -> tuple[int, int]:
+    raw = _rish("wm size").decode("utf-8", "replace")
+    matches = re.findall(r"(\d{3,5})x(\d{3,5})", raw)
+    if not matches:
+        raise PhoneCaptureError(f"Could not determine Android screen size: {raw.strip()}")
+    width, height = map(int, matches[-1])
+    return width, height
+
+
+def _capture_png(destination: Path) -> None:
+    data = _rish("screencap -p", timeout=30)
+    if not data.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise PhoneCaptureError(
+            "Android did not return a normal screenshot. If the viewer blanks screenshots, "
+            "Scribd may be applying secure-screen protection; this tool will not bypass it."
+        )
+    destination.write_bytes(data)
+
+
+def _signature(path: Path) -> bytes:
+    with Image.open(path) as source:
+        image = source.convert("L")
+        width, height = image.size
+        # Ignore the status and navigation bars, where the clock/icons change.
+        image = image.crop((0, int(height * 0.05), width, int(height * 0.94)))
+        image.thumbnail((48, 80), Image.Resampling.LANCZOS)
+        image = image.resize((48, 80), Image.Resampling.BILINEAR)
+        return image.tobytes()
+
+
+def _page_label(text: str) -> str | None:
+    patterns = (
+        r"\bpage\s*(\d{1,4})\s*(?:of|/)\s*(\d{1,4})\b",
+        r"\b(\d{1,4})\s*/\s*(\d{1,4})\b",
+    )
+    for pattern in patterns:
+        match = re.search(pattern, text, re.IGNORECASE)
+        if match:
+            return f"{match.group(1)}/{match.group(2)}"
+    return None
+
+
+def _line_key(line: str) -> str:
+    return re.sub(r"\W+", "", line.casefold())
+
+
+def _remove_overlap(previous: str, current: str) -> str:
+    """Remove repeated OCR lines where consecutive scroll views overlap."""
+    old_lines = [line.strip() for line in previous.splitlines() if line.strip()]
+    new_lines = [line.strip() for line in current.splitlines() if line.strip()]
+    old_keys = [_line_key(line) for line in old_lines]
+    new_keys = [_line_key(line) for line in new_lines]
+    limit = min(len(old_keys), len(new_keys), 40)
+    overlap = 0
+    for size in range(limit, 1, -1):
+        if old_keys[-size:] == new_keys[:size]:
+            overlap = size
+            break
+    return "\n".join(new_lines[overlap:]).strip() if overlap else current.strip()
+
+
+def capture_viewer(
+    url: str,
+    language: str = "eng",
+    max_screens: int = 250,
+    scroll_wait: float = 1.35,
+    confirm_ready: bool = True,
+    progress=None,
+) -> Document:
+    """Open a Scribd URL, wait for user readiness, then OCR while scrolling."""
+    url = _validate_viewer_url(url)
+    if not 1 <= max_screens <= 1000:
+        raise PhoneCaptureError("max_screens must be between 1 and 1000.")
+    if not 0.5 <= scroll_wait <= 8:
+        raise PhoneCaptureError("scroll_wait must be between 0.5 and 8 seconds.")
+    width, height = _screen_size()
+
+    opener = shutil.which("termux-open-url")
+    if not opener:
+        raise PhoneCaptureError("termux-open-url is missing. Install Termux:API/termux-tools and retry.")
+    opened = subprocess.run([opener, url], check=False, capture_output=True, text=True)
+    if opened.returncode:
+        raise PhoneCaptureError(opened.stderr.strip() or "Android could not open the browser URL.")
+
+    if confirm_ready:
+        input(
+            "\nThe Scribd link is open. In your browser, sign in if needed and navigate to "
+            "the first page you are permitted to reproduce.\n"
+            "Return to Termux with the document visible, then press ENTER to begin capture. "
+            "Press Ctrl+C to stop early.\n"
+        )
+
+    pages: list[Page] = []
+    records = []
+    previous_signature = None
+    previous_text = ""
+    stable_count = 0
+    repeated_text_count = 0
+    seen_image_hashes: set[str] = set()
+
+    with tempfile.TemporaryDirectory(prefix="scribd2text-phone-") as temp:
+        root = Path(temp)
+        for index in range(1, max_screens + 1):
+            image_path = root / f"screen_{index:04d}.png"
+            _capture_png(image_path)
+            signature = _signature(image_path)
+            if previous_signature is not None and signature == previous_signature:
+                stable_count += 1
+            else:
+                stable_count = 0
+            if stable_count >= 2:
+                break
+
+            digest = hashlib.sha256(image_path.read_bytes()).hexdigest()
+            if digest not in seen_image_hashes:
+                seen_image_hashes.add(digest)
+                with Image.open(image_path) as image:
+                    text, confidence = image_to_text(image.convert("RGB"), language)
+                text = clean_text(text)
+                page_label = _page_label(text)
+                unique_text = _remove_overlap(previous_text, text) if previous_text else text
+                if unique_text:
+                    page_number = len(pages) + 1
+                    source = f"android_screen_ocr:{page_label}" if page_label else "android_screen_ocr"
+                    pages.append(Page(page_number, unique_text, source, confidence))
+                    records.append({
+                        "screen": index,
+                        "viewer_page": page_label,
+                        "characters": len(unique_text),
+                        "confidence": confidence,
+                    })
+                    previous_text = text
+                    repeated_text_count = 0
+                else:
+                    repeated_text_count += 1
+
+            if progress:
+                progress(index, len(pages))
+            previous_signature = signature
+            _rish(
+                f"input swipe {width // 2} {int(height * 0.80)} "
+                f"{width // 2} {int(height * 0.32)} 420"
+            )
+            time.sleep(scroll_wait)
+
+    if not pages:
+        raise PhoneCaptureError(
+            "No readable text was captured. Check that the first document page is visible, "
+            "Tesseract is installed, and the selected OCR language is available."
+        )
+
+    return Document(
+        title="Scribd document",
+        source=url,
+        pages=pages,
+        metadata={
+            "extraction": "user_authorised_android_visible_screen_ocr",
+            "screen_count": records[-1]["screen"] if records else 0,
+            "captured_segments": len(pages),
+            "viewer_page_labels": [record["viewer_page"] for record in records if record["viewer_page"]],
+            "capture_log": records,
+            "end_detection": "two consecutive unchanged screen captures",
+            "note": "Screen segments are OCR captures, not guaranteed one-to-one original PDF pages.",
+        },
+    )
