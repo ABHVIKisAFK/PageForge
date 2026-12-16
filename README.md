@@ -46,7 +46,7 @@ termux-setup-storage
 scribd2text-web
 ```
 
-Open `http://127.0.0.1:8765` in your browser. The page includes both the redesigned local-file converter and an **Android browser capture** panel for the Shizuku workflow. Use **Open Scribd**, sign in and verify the first page, return to the local page, then press **Start auto-capture**. The browser is brought forward and the capture runs in the background; return to the local page to download the result.
+Open `http://127.0.0.1:8765` in your browser. The page includes both the redesigned local-file converter and an **Android browser capture** panel for the Shizuku workflow. Use **Open Scribd**, sign in and verify the first page, return to the local page, then press **Start auto-capture**. The browser is brought forward and the capture runs in the background. Every run creates two outputs: an editable OCR-based DOCX and an original-view PDF made from the captured screen images. Return to the local page to download both. The PDF preserves the visible layout and diagrams in each captured screen; because scrolling screenshots can overlap, it is a visual capture record rather than a reconstructed source PDF.
 
 The page supports:
 - One local PDF, image or approved page-text JSON file.
@@ -70,25 +70,25 @@ One-time setup:
 Run:
 
 ```bash
-scribd2text phone capture "https://www.scribd.com/document/123456/example" --format docx
+scribd2text phone capture "https://www.scribd.com/document/123456/example"
 ```
 
-The command opens the link in your browser. Sign in normally if required, confirm you can view the first page, then return to Termux and press Enter. Scribd2Text brings the same URL back to the foreground and starts capturing. It scrolls the screen, OCRs visible text, detects repeated end-of-document screens, and saves the result in:
+The command opens the link in your browser. Sign in normally if required, confirm you can view the first page, then return to Termux and press Enter. Scribd2Text brings the same URL back to the foreground and starts capturing. It scrolls the screen, OCRs visible text, detects repeated end-of-document screens, and saves both an editable DOCX and an original-view PDF. The PDF is assembled from the unique visible screen captures (so overlapping scroll areas may appear more than once):
 
 ```
 ~/storage/downloads/Scribd2Text/scribd-document.docx
+~/storage/downloads/Scribd2Text/scribd-document.pdf
 ```
 
 Options:
 
 ```bash
-scribd2text phone capture "https://www.scribd.com/document/123456/example" --format pdf
 scribd2text phone capture "https://www.scribd.com/document/123456/example" --lang eng+hin
 scribd2text phone capture "https://www.scribd.com/document/123456/example" --max-screens 400 --scroll-wait 2
 scribd2text phone capture "https://www.scribd.com/document/123456/example" --output ~/storage/downloads/Scribd2Text/my-document.docx
 ```
 
-Press Ctrl+C in Termux to stop early. The default cap is 250 screen captures. The page counter is detected when it is legible in the OCR text. A screen capture is a viewport segment, not necessarily one original PDF page; the exporter labels captured segments in sequence. Text extraction cannot preserve the original diagrams or exact page layout.
+Press Ctrl+C in Termux to stop early. The default cap is 250 screen captures. The page counter is detected when it is legible in the OCR text. A screen capture is a viewport segment, not necessarily one original PDF page; the exporter labels captured segments in sequence. The editable DOCX contains OCR text. The original-view PDF retains the captured screen appearance, including visible diagrams and layout, but is not guaranteed to be one PDF page per original viewer page.
 
 If Android returns a black or empty screenshot, the viewer may be using secure-screen protection. Scribd2Text stops rather than attempting to bypass it. It uses only ordinary Android screen capture and scroll input; it does not inspect app-private storage or call hidden viewer endpoints.
 
