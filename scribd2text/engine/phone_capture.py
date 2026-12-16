@@ -146,11 +146,17 @@ def capture_viewer(
 
     if confirm_ready:
         input(
-            "\nThe Scribd link is open. In your browser, sign in if needed and navigate to "
-            "the first page you are permitted to reproduce.\n"
-            "Return to Termux with the document visible, then press ENTER to begin capture. "
-            "Press Ctrl+C to stop early.\n"
+            "\nThe Scribd link is open. In your browser, sign in if needed and make sure you can "
+            "view the first page you are permitted to reproduce.\n"
+            "Return to Termux and press ENTER. Scribd2Text will bring the same link back to the "
+            "foreground and start capture. Press Ctrl+C to stop early.\n"
         )
+        # Bring the viewer back to the foreground after the user returns to
+        # Termux. The second normal VIEW intent reuses the browser session/cookies.
+        opened = subprocess.run([opener, url], check=False, capture_output=True, text=True)
+        if opened.returncode:
+            raise PhoneCaptureError(opened.stderr.strip() or "Could not return the browser to the foreground.")
+        time.sleep(2.0)
 
     pages: list[Page] = []
     records = []
