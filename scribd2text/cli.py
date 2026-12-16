@@ -1,8 +1,11 @@
 """Command-line interface."""
 import argparse
+import base64
+import binascii
 import json
 from pathlib import Path
 import sys
+import tempfile
 from urllib.parse import urlparse
 
 from .engine.ingestion import read_pdf, read_image, download_public_pdf, IngestionError
@@ -94,8 +97,43 @@ def main(argv=None):
                 for raw_document in args.documents:
                     try:
                         document_id = document_id_from_url(raw_document)
-                        payload = run_sync(client.get_document_text(document_id))
-                        doc = document_from_bowmark_text(payload, document_id)
+                        metadata = run_sync(client.get_document(document_id))
+                        if isinstance(metadata, dict) and metadata.get("isViewRestricted"):
+                            # For view-restricted documents, accept only the original
+                            # file Bowmark returns when the signed-in Scribd account
+                            # has download permission. Never treat its text-only
+                            # fallback as an original PDF or use it to evade access.
+                            downloaded = run_sync(client.download_document(document_id, "pdf"))
+                            if not isinstance(downloaded, dict) or downloaded.get("source") != "scribd":
+                                raise BowmarkError(
+                                    "Scribd did not provide the original PDF with this account's download access. "
+                                    "No text-only fallback was exported."
+                                )
+                            encoded = downloaded.get("base64")
+                            if not isinstance(encoded, str) or not encoded:
+                                raise BowmarkError("Bowmark's original-file response contained no base64 file data.")
+                            try:
+                                file_bytes = base64.b64decode(encoded, validate=True)
+                            except (binascii.Error, ValueError) as exc:
+                                raise BowmarkError("Bowmark returned invalid base64 file data.") from exc
+                            if len(file_bytes) > 100 * 1024 * 1024:
+                                raise BowmarkError("The downloaded PDF exceeds Scribd2Text's 100 MB limit.")
+                            if not file_bytes.startswith(b"%PDF-"):
+                                raise BowmarkError("Bowmark did not return a valid PDF file.")
+                            temp_path = None
+                            try:
+                                with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as temp_file:
+                                    temp_file.write(file_bytes)
+                                    temp_path = Path(temp_file.name)
+                                doc = read_pdf(temp_path, ocr=True)
+                                if isinstance(metadata.get("title"), str) and metadata["title"].strip():
+                                    doc.title = metadata["title"].strip()
+                            finally:
+                                if temp_path is not None:
+                                    temp_path.unlink(missing_ok=True)
+                        else:
+                            payload = run_sync(client.get_document_text(document_id))
+                            doc = document_from_bowmark_text(payload, document_id)
                         safe_title = "".join(ch if ch.isalnum() or ch in " ._-" else "_" for ch in doc.title).strip(" .")
                         safe_title = safe_title[:100] or f"scribd-{document_id}"
                         output = output_dir / f"{safe_title}-{document_id}.{args.format}"
