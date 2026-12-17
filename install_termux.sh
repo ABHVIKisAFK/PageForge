@@ -5,60 +5,49 @@ CURRENT_STEP="starting"
 on_error() {
     status=$?
     echo
-    echo "Installation failed during: ${CURRENT_STEP} (exit code ${status})."
-    echo "Fix the reported package/network error, then rerun: bash install_termux.sh"
-    echo "If pkg cannot find a package, run: termux-change-repo"
+    echo "PageForge installation failed during: ${CURRENT_STEP} (exit code ${status})."
+    echo "Correct the reported error, then run: bash install_termux.sh"
+    echo "If a package cannot be found, run: termux-change-repo"
     exit "${status}"
 }
 trap on_error ERR
 
 if [ -z "${PREFIX:-}" ] || [ ! -d "${PREFIX:-/nonexistent}/etc" ] || ! command -v pkg >/dev/null 2>&1; then
-    echo "Error: this installer is for Termux on Android."
-    echo 'For desktop systems, use: python -m pip install -e ".[ocr,web]"'
+    echo "This installer is for Termux on Android."
+    echo 'For desktop installation, see README.md.'
     exit 1
 fi
 
 if [ ! -f "pyproject.toml" ] || [ ! -d "scribd2text" ]; then
-    echo "Error: run this script from the PageForge project folder."
+    echo "Run this installer from the PageForge project directory."
     exit 1
 fi
 
-echo "PageForge installer"
-echo "Python: $(python --version 2>&1)"
-echo "Architecture: $(uname -m)"
+echo "PageForge for Termux"
 echo
-
-CURRENT_STEP="updating Termux package lists"
-echo "[1/4] ${CURRENT_STEP}..."
+CURRENT_STEP="updating Termux packages"
 pkg update -y
 
-CURRENT_STEP="installing native PDF, image and OCR tools"
-echo "[2/4] ${CURRENT_STEP}..."
-pkg install -y python python-pymupdf python-pillow python-lxml tesseract termux-tools
+CURRENT_STEP="installing Python, Git, storage tools and OCR"
+pkg install -y git python python-pymupdf python-pillow python-lxml tesseract termux-tools
 
-CURRENT_STEP="installing local Python dependencies"
-echo "[3/4] ${CURRENT_STEP}..."
-python -m pip install requests python-docx reportlab pytesseract Flask
+CURRENT_STEP="installing PageForge dependencies"
+python -m pip install requests python-docx reportlab pytesseract
 
 CURRENT_STEP="installing PageForge"
-echo "[4/4] ${CURRENT_STEP}..."
 python -m pip install --no-deps -e .
 
-echo
-echo "Checking local features..."
+CURRENT_STEP="checking the installation"
 python - <<'PY'
-import fitz, PIL, pytesseract, docx, reportlab, flask
-print("  PyMuPDF: OK")
-print("  Pillow: OK")
-print("  Tesseract wrapper: OK")
-print("  DOCX/PDF exporters: OK")
-print("  Local web interface: OK")
+import fitz, PIL, pytesseract, docx, reportlab
+print("Core PDF, image, Word and OCR libraries: OK")
 PY
 
+echo
 pageforge doctor
 
 echo
-echo "Installation complete."
-echo "Run: termux-setup-storage"
-echo "Then: pageforge-web"
-echo "Or: pageforge extract ~/storage/downloads/your-file.pdf"
+echo "PageForge is installed."
+echo "If you have not already granted storage access, run: termux-setup-storage"
+echo "Start the built-in terminal search screen with: pageforge"
+echo "No browser or companion app is required for the terminal interface."
