@@ -105,6 +105,22 @@ public class MainActivity extends Activity {
         permissionParams.bottomMargin = dp(18);
         content.addView(permissionCard, permissionParams);
 
+        Button filesButton = new Button(this);
+        filesButton.setText("Saved files  →");
+        filesButton.setAllCaps(false);
+        filesButton.setTextSize(15);
+        filesButton.setTextColor(TEXT);
+        filesButton.setTypeface(font(true));
+        filesButton.setPadding(dp(18), dp(7), dp(18), dp(7));
+        filesButton.setBackground(roundRect(SURFACE_ALT, dp(18)));
+        filesButton.setElevation(0);
+        filesButton.setOnClickListener(view ->
+                startActivity(new Intent(this, SavedFilesActivity.class)));
+        LinearLayout.LayoutParams filesParams = matchWrap();
+        filesParams.topMargin = dp(12);
+        filesParams.height = dp(54);
+        content.addView(filesButton, filesParams);
+
         Button enableButton = new Button(this);
         enableButton.setText("Enable floating pill");
         enableButton.setAllCaps(false);
