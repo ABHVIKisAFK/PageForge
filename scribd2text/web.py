@@ -285,6 +285,7 @@ def _phone_worker(job_id, url, language):
             doc = capture_viewer(
                 url, language=language, max_screens=250, scroll_wait=1.0,
                 confirm_ready=False,
+                open_viewer=bool(url),
                 progress=lambda screen, segments, phase="capturing": job.update(screen=screen, segments=segments, phase=phase),
                 original_pages_dir=capture_dir,
                 stop_event=_PHONE_STOP_EVENTS[job_id],
@@ -307,14 +308,26 @@ def _phone_worker(job_id, url, language):
         _PHONE_LOCK.release()
 
 
-@app.post("/phone/start")
-def phone_start():
+@app.post("/phone/calibrate")
+def phone_calibrate():
     data = request.get_json(silent=True) or request.form
     try:
-        url = _validate_viewer_url((data.get("url") or "").strip())
-    except PhoneCaptureError as exc:
+        width, height = _screen_size()
+        x, y = int(data.get("x")), int(data.get("y"))
+        save_button_calibration(x, y, width, height)
+        return jsonify(status="calibrated", x=x, y=y, width=width, height=height,
+                       orientation="landscape" if width > height else "portrait")
+    except (TypeError, ValueError, PhoneCaptureError) as exc:
         return jsonify(error=str(exc)), 400
-    language = (data.get("lang") or "eng").strip()
+
+
+@app.post("/phone/start-current")
+def phone_start_current():
+    data = request.get_json(silent=True) or request.form
+    return _start_phone_job(None, (data.get("lang") or "eng").strip())
+
+
+def _start_phone_job(url, language):
     if language not in {"eng", "hin", "eng+hin"}:
         return jsonify(error="Unsupported OCR language."), 400
     if not _PHONE_LOCK.acquire(blocking=False):
@@ -323,15 +336,23 @@ def phone_start():
     _PHONE_JOBS[job_id] = {"status": "running", "screen": 0, "segments": 0}
     _PHONE_STOP_EVENTS[job_id] = threading.Event()
     try:
-        worker = threading.Thread(
-            target=_phone_worker, args=(job_id, url, language), daemon=True
-        )
+        worker = threading.Thread(target=_phone_worker, args=(job_id, url, language), daemon=True)
         worker.start()
     except Exception:
         _PHONE_LOCK.release()
         _PHONE_JOBS.pop(job_id, None)
         raise
     return jsonify(job_id=job_id, status="running")
+
+
+@app.post("/phone/start")
+def phone_start():
+    data = request.get_json(silent=True) or request.form
+    try:
+        url = _validate_viewer_url((data.get("url") or "").strip())
+    except PhoneCaptureError as exc:
+        return jsonify(error=str(exc)), 400
+    return _start_phone_job(url, (data.get("lang") or "eng").strip())
 
 
 @app.post("/phone/stop/<job_id>")

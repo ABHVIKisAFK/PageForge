@@ -84,7 +84,7 @@ def test_capture_viewer_scrolls_ocr_and_stops_at_bottom(tmp_path, monkeypatch):
     monkeypatch.setattr(builtins, "input", lambda prompt: "")
     monkeypatch.setattr(phone.time, "sleep", lambda seconds: None)
 
-    signatures = [b"A", b"B", b"C", b"C", b"C"]
+    signatures = [b"A", b"B", b"C", b"C", b"C", b"C"]
     signature_index = {"value": 0}
 
     def fake_signature(path):
@@ -116,15 +116,17 @@ def test_capture_viewer_scrolls_ocr_and_stops_at_bottom(tmp_path, monkeypatch):
         "https://www.scribd.com/document/123/example",
         max_screens=20,
         confirm_ready=True,
+        button_position=(900, 2200),
     )
 
     assert len(doc.pages) == 3
     assert doc.pages[1].text == "Middle content"
     assert doc.metadata["viewer_page_labels"] == ["1/3", "3/3"]
     assert doc.metadata["page_sequence_check"]["missing_labels"] == [2]
-    assert len(swipe_commands) == 4
-    assert all("input swipe 885 1200 194 1200 320" in command for command in swipe_commands)
-    assert doc.metadata["end_detection"] == "two consecutive unchanged screen captures"
+    assert len(swipe_commands) == 6
+    assert all(command == "input tap 900 2200" for command in swipe_commands)
+    assert doc.metadata["end_detection"] == "three consecutive unchanged full-screen captures"
+    assert doc.metadata["capture_mode"] == "fullscreen_only"
 
 
 def test_rejects_invalid_capture_limits():
@@ -168,6 +170,7 @@ def test_capture_preserves_unique_screen_images_for_original_view(tmp_path, monk
     doc = phone.capture_viewer(
         "https://www.scribd.com/document/123/example",
         max_screens=10, confirm_ready=True, original_pages_dir=original_dir,
+        button_position=(900, 2200),
     )
     saved = sorted(original_dir.glob("*.png"))
     assert len(saved) == 2
@@ -189,3 +192,17 @@ def test_wait_for_render_stable_accepts_only_repeated_matching_frames(tmp_path, 
     phone._wait_for_render_stable(target, timeout=2, interval=0)
     assert target.is_file()
     assert not target.with_name("screen_render_probe.png").exists()
+
+
+def test_button_calibration_is_scoped_to_exact_resolution_and_orientation(tmp_path, monkeypatch):
+    monkeypatch.setattr(phone, "_calibration_path", lambda: tmp_path / "button_calibration.json")
+    phone.save_button_calibration(900, 2100, 1080, 2400)
+    assert phone.load_button_calibration(1080, 2400) == (900, 2100)
+    assert phone.load_button_calibration(2400, 1080) is None
+    assert phone.load_button_calibration(720, 1600) is None
+
+
+def test_button_calibration_rejects_out_of_bounds_coordinates(tmp_path, monkeypatch):
+    monkeypatch.setattr(phone, "_calibration_path", lambda: tmp_path / "button_calibration.json")
+    with pytest.raises(phone.PhoneCaptureError, match="outside the current screen"):
+        phone.save_button_calibration(1080, 2400, 1080, 2400)

@@ -198,6 +198,8 @@ def _page_signature_changed(previous: bytes, current: bytes, threshold: float = 
     """Ignore tiny UI/render noise while detecting a meaningful page transition."""
     if len(previous) != len(current):
         return True
+    if len(previous) < 32:
+        return previous != current
     if not previous:
         return False
     changed = sum(abs(a - b) > 12 for a, b in zip(previous, current))
@@ -427,12 +429,3 @@ def capture_viewer(
         },
     )
 
-
-def _page_signature_changed(previous: bytes, current: bytes, threshold: float = 0.035) -> bool:
-    """Ignore tiny UI/render noise while detecting a meaningful page transition."""
-    if len(previous) != len(current):
-        return True
-    if not previous:
-        return False
-    changed = sum(abs(a - b) > 12 for a, b in zip(previous, current))
-    return changed / len(previous) >= threshold
