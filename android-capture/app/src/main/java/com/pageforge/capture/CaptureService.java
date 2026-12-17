@@ -67,6 +67,8 @@ public class CaptureService extends Service {
     private long intervalMs = 1500;
     private long lastSavedAt;
     private long lastImageHash = Long.MIN_VALUE;
+    private long acceptFramesAfter;
+    private final AtomicInteger callbackCount = new AtomicInteger(0);
     private String sessionFolder;
     private boolean stopping;
 
@@ -141,6 +143,12 @@ public class CaptureService extends Service {
         int densityDpi = metrics.densityDpi;
 
         imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3);
+        // Attach the listener before creating the virtual display so its buffer queue
+        // cannot fill up before ImageReader starts draining frames.
+        acceptFramesAfter = SystemClock.elapsedRealtime() + 1800;
+        imageReader.setOnImageAvailableListener(this::captureLatestImage, captureHandler);
+        Log.i(TAG, "ImageReader ready: " + width + "x" + height
+                + ", maxImages=3, accepting frames after 1800ms");
         virtualDisplay = projection.createVirtualDisplay(
                 "PageForgeCapture",
                 width,
@@ -151,12 +159,10 @@ public class CaptureService extends Service {
                 null,
                 captureHandler
         );
-        // Let Android return to the document app before the first frame is accepted.
-        captureHandler.postDelayed(() -> {
-            if (!stopping && imageReader != null) {
-                imageReader.setOnImageAvailableListener(this::captureLatestImage, captureHandler);
-            }
-        }, 1800);
+        if (virtualDisplay == null) {
+            throw new IllegalStateException("Android did not create the virtual display.");
+        }
+        Log.i(TAG, "Virtual display created; surface=" + imageReader.getSurface());
         updateNotification();
     }
 
@@ -164,8 +170,24 @@ public class CaptureService extends Service {
         Image image = null;
         Bitmap bitmap = null;
         try {
+            int callbackNumber = callbackCount.incrementAndGet();
+            if (callbackNumber <= 5 || callbackNumber % 30 == 0) {
+                Log.i(TAG, "Image callback #" + callbackNumber);
+            }
             image = reader.acquireLatestImage();
             if (image == null) {
+                if (callbackNumber <= 5) Log.w(TAG, "Callback had no available image.");
+                return;
+            }
+            if (callbackNumber <= 5) {
+                Image.Plane[] planes = image.getPlanes();
+                if (planes.length > 0) {
+                    Log.i(TAG, "Acquired frame " + image.getWidth() + "x" + image.getHeight()
+                            + ", pixelStride=" + planes[0].getPixelStride()
+                            + ", rowStride=" + planes[0].getRowStride());
+                }
+            }
+            if (SystemClock.elapsedRealtime() < acceptFramesAfter) {
                 return;
             }
             synchronized (captureLock) {
@@ -178,10 +200,16 @@ public class CaptureService extends Service {
                 }
                 bitmap = imageToBitmap(image);
                 if (bitmap == null) {
+                    Log.w(TAG, "Frame conversion returned null.");
                     return;
+                }
+                if (callbackNumber <= 5) {
+                    Log.i(TAG, "Frame converted to bitmap " + bitmap.getWidth()
+                            + "x" + bitmap.getHeight());
                 }
                 long imageHash = sampleHash(bitmap);
                 if (imageHash == lastImageHash) {
+                    if (callbackNumber <= 5) Log.i(TAG, "Skipping duplicate frame.");
                     return;
                 }
                 int nextNumber = savedCount.get() + 1;
@@ -191,7 +219,10 @@ public class CaptureService extends Service {
                     savedCount.set(nextNumber);
                     lastSavedAt = now;
                     lastImageHash = imageHash;
+                    Log.i(TAG, "Saved PNG #" + nextNumber + " at " + savedUri);
                     updateNotification();
+                } else {
+                    Log.e(TAG, "saveBitmap returned null for frame #" + nextNumber);
                 }
             }
         } catch (Exception error) {
