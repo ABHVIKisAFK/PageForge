@@ -4,11 +4,16 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
-import android.graphics.Typeface;
+import android.view.Gravity;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.CheckBox;
@@ -20,60 +25,178 @@ import android.widget.Toast;
 public class MainActivity extends Activity {
     private static final int REQUEST_OVERLAY = 4201;
     private static final int REQUEST_NOTIFICATIONS = 4202;
+
+    private static final int BG = Color.rgb(12, 14, 18);
+    private static final int SURFACE = Color.rgb(22, 25, 32);
+    private static final int SURFACE_ALT = Color.rgb(29, 33, 42);
+    private static final int TEXT = Color.rgb(244, 246, 250);
+    private static final int MUTED = Color.rgb(157, 165, 179);
+    private static final int ACCENT = Color.rgb(119, 145, 255);
+
     private CheckBox authorizationCheck;
     private TextView statusText;
+    private TextView statusDot;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        int pad = dp(20);
+        getWindow().setStatusBarColor(BG);
+        getWindow().setNavigationBarColor(BG);
+        getWindow().getDecorView().setSystemUiVisibility(0);
+
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setBackgroundColor(BG);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(pad, pad, pad, pad);
+        int side = dp(22);
+        content.setPadding(side, dp(28), side, dp(30));
 
-        TextView title = new TextView(this);
-        title.setText("PageForge Capture");
-        title.setTextSize(26);
-        title.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        content.addView(title, matchWrap());
+        TextView eyebrow = text("PAGEFORGE  /  DOCUMENT TOOLS", 11, ACCENT, true);
+        eyebrow.setLetterSpacing(0.12f);
+        content.addView(eyebrow, matchWrap());
 
-        TextView explanation = new TextView(this);
-        explanation.setText(
-                "Enable the floating PageForge pill, then switch to a document you own or are "
-                + "authorised to reproduce. Tap Extract on the pill to request Android screen "
-                + "capture permission and begin sampling at 1.5-second intervals. Tap Stop on "
-                + "the pill whenever you are finished. Scroll manually between pages."
-        );
-        explanation.setTextSize(16);
-        explanation.setPadding(0, dp(14), 0, dp(18));
-        content.addView(explanation, matchWrap());
+        TextView title = text("Capture,\ncleanly.", 34, TEXT, true);
+        title.setLineSpacing(dp(1), 1f);
+        LinearLayout.LayoutParams titleParams = matchWrap();
+        titleParams.topMargin = dp(14);
+        content.addView(title, titleParams);
+
+        TextView intro = text(
+                "A simple workspace for turning pages you’re authorised to reproduce into a tidy PDF.",
+                15, MUTED, false);
+        intro.setLineSpacing(dp(4), 1f);
+        LinearLayout.LayoutParams introParams = matchWrap();
+        introParams.topMargin = dp(12);
+        introParams.bottomMargin = dp(25);
+        content.addView(intro, introParams);
+
+        LinearLayout stepsCard = card();
+        TextView howTitle = text("HOW IT WORKS", 11, MUTED, true);
+        howTitle.setLetterSpacing(0.1f);
+        stepsCard.addView(howTitle, matchWrap());
+        addStep(stepsCard, "01", "Enable the floating pill", "Keep the small control available over your document.");
+        addStep(stepsCard, "02", "Open your document", "Switch to a document you own or have permission to reproduce.");
+        addStep(stepsCard, "03", "Extract, then stop", "Tap Extract, scroll manually, then tap Stop to build your PDF.");
+        LinearLayout.LayoutParams stepsParams = matchWrap();
+        stepsParams.bottomMargin = dp(18);
+        content.addView(stepsCard, stepsParams);
+
+        LinearLayout permissionCard = card();
+        TextView permissionTitle = text("PERMISSION CHECK", 11, MUTED, true);
+        permissionTitle.setLetterSpacing(0.1f);
+        permissionCard.addView(permissionTitle, matchWrap());
 
         authorizationCheck = new CheckBox(this);
-        authorizationCheck.setText(
-                "I own this document or have permission to capture and reproduce it."
-        );
-        authorizationCheck.setTextSize(15);
-        content.addView(authorizationCheck, matchWrap());
+        authorizationCheck.setText("I own this document or have permission to capture and reproduce it.");
+        authorizationCheck.setTextColor(TEXT);
+        authorizationCheck.setTextSize(14);
+        authorizationCheck.setTypeface(font(false));
+        authorizationCheck.setButtonTintList(new ColorStateList(
+                new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}},
+                new int[]{ACCENT, MUTED}));
+        authorizationCheck.setPadding(0, dp(12), 0, dp(4));
+        permissionCard.addView(authorizationCheck, matchWrap());
+
+        LinearLayout.LayoutParams permissionParams = matchWrap();
+        permissionParams.bottomMargin = dp(18);
+        content.addView(permissionCard, permissionParams);
 
         Button enableButton = new Button(this);
         enableButton.setText("Enable floating pill");
+        enableButton.setAllCaps(false);
+        enableButton.setTextSize(15);
+        enableButton.setTextColor(Color.rgb(12, 15, 24));
+        enableButton.setTypeface(font(true));
+        enableButton.setLetterSpacing(0.01f);
+        enableButton.setPadding(dp(18), dp(7), dp(18), dp(7));
+        enableButton.setBackground(roundRect(ACCENT, dp(18)));
+        enableButton.setElevation(0);
         enableButton.setOnClickListener(view -> enablePill());
         LinearLayout.LayoutParams buttonParams = matchWrap();
-        buttonParams.topMargin = dp(22);
+        buttonParams.height = dp(56);
         content.addView(enableButton, buttonParams);
 
-        statusText = new TextView(this);
-        statusText.setText(
-                "The pill does not start capture automatically. You must tap Extract each time. "
-                + "Images are saved to Pictures/PageForge/Captures."
-        );
-        statusText.setTextSize(14);
-        statusText.setPadding(0, dp(18), 0, 0);
-        content.addView(statusText, matchWrap());
+        LinearLayout statusCard = new LinearLayout(this);
+        statusCard.setGravity(Gravity.CENTER_VERTICAL);
+        statusCard.setOrientation(LinearLayout.HORIZONTAL);
+        statusCard.setPadding(dp(15), dp(14), dp(15), dp(14));
+        statusCard.setBackground(roundRect(SURFACE_ALT, dp(16)));
+        LinearLayout.LayoutParams statusParams = matchWrap();
+        statusParams.topMargin = dp(18);
+        content.addView(statusCard, statusParams);
 
-        ScrollView scroll = new ScrollView(this);
+        statusDot = text("●", 12, ACCENT, true);
+        statusCard.addView(statusDot, new LinearLayout.LayoutParams(dp(20), -2));
+        statusText = text("Ready when you are. Capture starts only after you tap Extract.", 13, MUTED, false);
+        statusText.setLineSpacing(dp(3), 1f);
+        statusCard.addView(statusText, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        TextView footer = text(
+                "Pages are saved in Pictures/PageForge/Captures. The finished PDF is saved in Documents/PageForge.",
+                12, MUTED, false);
+        footer.setLineSpacing(dp(3), 1f);
+        LinearLayout.LayoutParams footerParams = matchWrap();
+        footerParams.topMargin = dp(18);
+        content.addView(footer, footerParams);
+
         scroll.addView(content);
-        setContentView(scroll);
+        page.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+        setContentView(page);
+    }
+
+    private void addStep(LinearLayout parent, String number, String heading, String detail) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.TOP);
+        row.setPadding(0, dp(17), 0, 0);
+
+        TextView index = text(number, 12, ACCENT, true);
+        index.setGravity(Gravity.TOP);
+        row.addView(index, new LinearLayout.LayoutParams(dp(34), -2));
+
+        LinearLayout copy = new LinearLayout(this);
+        copy.setOrientation(LinearLayout.VERTICAL);
+        copy.addView(text(heading, 15, TEXT, true), matchWrap());
+        TextView description = text(detail, 13, MUTED, false);
+        description.setLineSpacing(dp(3), 1f);
+        LinearLayout.LayoutParams detailParams = matchWrap();
+        detailParams.topMargin = dp(4);
+        copy.addView(description, detailParams);
+        row.addView(copy, new LinearLayout.LayoutParams(0, -2, 1f));
+        parent.addView(row, matchWrap());
+    }
+
+    private LinearLayout card() {
+        LinearLayout view = new LinearLayout(this);
+        view.setOrientation(LinearLayout.VERTICAL);
+        view.setPadding(dp(18), dp(18), dp(18), dp(18));
+        view.setBackground(roundRect(SURFACE, dp(20)));
+        return view;
+    }
+
+    private TextView text(String value, int size, int color, boolean bold) {
+        TextView view = new TextView(this);
+        view.setText(value);
+        view.setTextSize(size);
+        view.setTextColor(color);
+        view.setTypeface(font(bold));
+        return view;
+    }
+
+    private Typeface font(boolean bold) {
+        // Android does not ship Helvetica by default; sans-serif is the closest built-in match.
+        return Typeface.create("sans-serif", bold ? Typeface.BOLD : Typeface.NORMAL);
+    }
+
+    private GradientDrawable roundRect(int color, int radius) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(color);
+        shape.setCornerRadius(radius);
+        return shape;
     }
 
     private void enablePill() {
@@ -93,7 +216,7 @@ public class MainActivity extends Activity {
                     new String[]{Manifest.permission.POST_NOTIFICATIONS},
                     REQUEST_NOTIFICATIONS
             );
-            statusText.setText("Grant notification permission, then tap Enable floating pill again.");
+            setStatus("Allow notifications, then tap Enable floating pill again.");
             return;
         }
         if (!Settings.canDrawOverlays(this)) {
@@ -102,7 +225,7 @@ public class MainActivity extends Activity {
                     Uri.parse("package:" + getPackageName())
             );
             startActivityForResult(overlayIntent, REQUEST_OVERLAY);
-            statusText.setText("Allow PageForge to display over other apps, then return here.");
+            setStatus("Allow display over other apps, then return to PageForge.");
             return;
         }
         startPillService();
@@ -115,18 +238,12 @@ public class MainActivity extends Activity {
         } else {
             startService(service);
         }
-        statusText.setText("Floating pill enabled. Tap Extract on it when your authorised document is open.");
+        setStatus("Floating pill enabled. Open your document and tap Extract.");
         Toast.makeText(this, "PageForge pill enabled", Toast.LENGTH_SHORT).show();
     }
 
-    @Override
-    protected void onResume() {
-        super.onResume();
-        if (Settings.canDrawOverlays(this)
-                && getSharedPreferences("pageforge", MODE_PRIVATE)
-                .getBoolean("authorized_use_confirmed", false)) {
-            // Do not auto-start capture. The user can explicitly enable the pill again.
-        }
+    private void setStatus(String message) {
+        if (statusText != null) statusText.setText(message);
     }
 
     @Override
@@ -136,7 +253,7 @@ public class MainActivity extends Activity {
             if (Settings.canDrawOverlays(this)) {
                 startPillService();
             } else {
-                statusText.setText("Overlay permission was not granted.");
+                setStatus("Overlay permission was not granted.");
             }
         }
     }
@@ -150,7 +267,7 @@ public class MainActivity extends Activity {
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 enablePill();
             } else {
-                statusText.setText("Notification permission is needed for the capture status and Stop notification.");
+                setStatus("Notification permission is needed for capture status and Stop controls.");
             }
         }
     }
