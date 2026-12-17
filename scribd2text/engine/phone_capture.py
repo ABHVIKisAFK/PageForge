@@ -7,6 +7,7 @@ screen-capture restrictions.
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import shutil
 import subprocess
@@ -83,6 +84,50 @@ def _screen_size() -> tuple[int, int]:
     return width, height
 
 
+def _calibration_path() -> Path:
+    return Path.home() / ".config" / "scribd2text" / "button_calibration.json"
+
+
+def _orientation(width: int, height: int) -> str:
+    return "landscape" if width > height else "portrait"
+
+
+def save_button_calibration(x: int, y: int, width: int, height: int) -> Path:
+    """Save a calibrated next-page button position for one exact display profile."""
+    if width < 1 or height < 1 or not (0 <= x < width and 0 <= y < height):
+        raise PhoneCaptureError("Calibration coordinates are outside the current screen.")
+    path = _calibration_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    except (OSError, json.JSONDecodeError):
+        data = {}
+    key = f"{width}x{height}:{_orientation(width, height)}"
+    data[key] = {"x": int(x), "y": int(y), "width": width, "height": height,
+                 "orientation": _orientation(width, height)}
+    path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    return path
+
+
+def load_button_calibration(width: int, height: int) -> tuple[int, int] | None:
+    """Return coordinates only for the exact resolution and orientation calibrated."""
+    path = _calibration_path()
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    key = f"{width}x{height}:{_orientation(width, height)}"
+    item = data.get(key)
+    if not isinstance(item, dict):
+        return None
+    x, y = item.get("x"), item.get("y")
+    if not isinstance(x, int) or not isinstance(y, int) or not (0 <= x < width and 0 <= y < height):
+        return None
+    return x, y
+
+
 def _capture_png(destination: Path) -> None:
     """Capture to shared storage, then read the PNG locally.
 
@@ -147,6 +192,16 @@ def _signature(path: Path) -> bytes:
         image.thumbnail((48, 80), Image.Resampling.LANCZOS)
         image = image.resize((48, 80), Image.Resampling.BILINEAR)
         return image.tobytes()
+
+
+def _page_signature_changed(previous: bytes, current: bytes, threshold: float = 0.035) -> bool:
+    """Ignore tiny UI/render noise while detecting a meaningful page transition."""
+    if len(previous) != len(current):
+        return True
+    if not previous:
+        return False
+    changed = sum(abs(a - b) > 12 for a, b in zip(previous, current))
+    return changed / len(previous) >= threshold
 
 
 def _wait_for_render_stable(path: Path, timeout: float = 12.0, interval: float = 0.35) -> None:
@@ -214,172 +269,170 @@ def _remove_overlap(previous: str, current: str) -> str:
 
 
 def capture_viewer(
-    url: str,
+    url: str | None = None,
     language: str = "eng",
     max_screens: int = 250,
-    scroll_wait: float = 1.0,
+    scroll_wait: float = 1.5,
     confirm_ready: bool = True,
     progress=None,
     original_pages_dir: str | Path | None = None,
     stop_event=None,
+    button_position: tuple[int, int] | None = None,
+    open_viewer: bool = True,
 ) -> Document:
-    """Open a Scribd URL, wait for user readiness, then OCR while scrolling."""
-    url = _validate_viewer_url(url)
+    """Capture full-screen visible pages on a fixed 1.5-second tap/capture cycle.
+
+    Page labels are deliberately ignored. A page is retained only when its
+    downsampled full-screen signature differs materially from the previous one.
+    The next-page button must be calibrated for the exact current display profile.
+    """
+    if open_viewer:
+        url = _validate_viewer_url(url or "")
     if not 1 <= max_screens <= 1000:
         raise PhoneCaptureError("max_screens must be between 1 and 1000.")
     if not 0.5 <= scroll_wait <= 8:
-        raise PhoneCaptureError("scroll_wait must be between 0.5 and 8 seconds.")
+        raise PhoneCaptureError("The capture cycle must be between 0.5 and 8 seconds.")
     width, height = _screen_size()
-
-    opener = shutil.which("termux-open-url")
-    if not opener:
-        raise PhoneCaptureError("termux-open-url is missing. Install Termux:API/termux-tools and retry.")
-    opened = subprocess.run([opener, url], check=False, capture_output=True, text=True)
-    if opened.returncode:
-        raise PhoneCaptureError(opened.stderr.strip() or "Android could not open the browser URL.")
-
-    if confirm_ready:
-        input(
-            "\nThe Scribd link is open. In your browser, sign in if needed and make sure you can "
-            "view the first page you are permitted to reproduce.\n"
-            "Return to Termux and press ENTER. Scribd2Text will bring the same link back to the "
-            "foreground and start capture. Press Ctrl+C to stop early.\n"
+    if button_position is None:
+        button_position = load_button_calibration(width, height)
+    if button_position is None:
+        raise PhoneCaptureError(
+            f"The next-page button needs calibration for this {_orientation(width, height)} "
+            f"display ({width}x{height}). Open the document full-screen and calibrate it first."
         )
-        # The normal URL opener reuses the browser session and brings the viewer
-        # to the foreground after the user returns to Termux.
+    button_x, button_y = button_position
+    if not (0 <= button_x < width and 0 <= button_y < height):
+        raise PhoneCaptureError("The calibrated next-page button is outside the current screen. Recalibrate.")
+
+    if open_viewer:
+        opener = shutil.which("termux-open-url")
+        if not opener:
+            raise PhoneCaptureError("termux-open-url is missing. Install Termux:API/termux-tools and retry.")
         opened = subprocess.run([opener, url], check=False, capture_output=True, text=True)
         if opened.returncode:
-            raise PhoneCaptureError(opened.stderr.strip() or "Could not return the browser to the foreground.")
+            raise PhoneCaptureError(opened.stderr.strip() or "Android could not open the browser URL.")
+        if confirm_ready:
+            input(
+                "\\nThe Scribd document is open. Put it in full-screen mode and show the first page "
+                "you are authorised to reproduce.\\nReturn to Termux and press ENTER to start.\\n"
+            )
+            opened = subprocess.run([opener, url], check=False, capture_output=True, text=True)
+            if opened.returncode:
+                raise PhoneCaptureError(opened.stderr.strip() or "Could not return the viewer to the foreground.")
 
-    # Give Android a brief moment to hand the URL to the Scribd app. The loop
-    # below waits for Scribd to become foreground before taking any screenshot.
-    time.sleep(0.5)
-
+    time.sleep(0.3)
     pages: list[Page] = []
-    records = []
+    records: list[dict] = []
     original_pages = Path(original_pages_dir) if original_pages_dir is not None else None
     if original_pages is not None:
         original_pages.mkdir(parents=True, exist_ok=True)
     previous_signature = None
     previous_text = ""
-    stable_count = 0
+    unchanged_cycles = 0
     seen_image_hashes: set[str] = set()
-
     stopped_by_user = False
     stop_reason = "max_screens"
     screens_seen = 0
+
     try:
         with tempfile.TemporaryDirectory(prefix="scribd2text-phone-") as temp:
             root = Path(temp)
             for index in range(1, max_screens + 1):
                 if stop_event is not None and stop_event.is_set():
-                    stopped_by_user = True
-                    stop_reason = "stopped_by_user"
+                    stopped_by_user, stop_reason = True, "stopped_by_user"
                     break
                 if not _is_scribd_foreground():
                     if progress:
                         progress(screens_seen, len(pages), "waiting_for_scribd")
-                    time.sleep(0.5)
+                    time.sleep(0.2)
                     continue
+
+                cycle_started = time.monotonic()
                 image_path = root / f"screen_{index:04d}.png"
                 _capture_png(image_path)
-                # If the user switched apps during the screenshot, discard it.
                 if not _is_scribd_foreground():
                     image_path.unlink(missing_ok=True)
                     continue
                 screens_seen = index
                 signature = _signature(image_path)
-                if previous_signature is not None and signature == previous_signature:
-                    stable_count += 1
+                changed = previous_signature is None or _page_signature_changed(previous_signature, signature)
+                if changed:
+                    unchanged_cycles = 0
+                    digest = hashlib.sha256(image_path.read_bytes()).hexdigest()
+                    if digest not in seen_image_hashes:
+                        seen_image_hashes.add(digest)
+                        if original_pages is not None:
+                            shutil.copy2(image_path, original_pages / f"page_{len(pages) + 1:04d}.png")
+                        with Image.open(image_path) as image:
+                            text, confidence = image_to_text(image.convert("RGB"), language)
+                        text = clean_text(text)
+                        unique_text = _remove_overlap(previous_text, text) if previous_text else text
+                        if unique_text:
+                            page_number = len(pages) + 1
+                            pages.append(Page(page_number, unique_text, "android_fullscreen_screen_ocr", confidence))
+                            records.append({"screen": index, "characters": len(unique_text), "confidence": confidence})
+                            previous_text = text
                 else:
-                    stable_count = 0
-                if stable_count >= 2:
-                    stop_reason = "end_of_document"
-                    break
-
-                digest = hashlib.sha256(image_path.read_bytes()).hexdigest()
-                if digest not in seen_image_hashes:
-                    seen_image_hashes.add(digest)
-                    if original_pages is not None:
-                        shutil.copy2(image_path, original_pages / f"screen_{index:04d}.png")
-                    with Image.open(image_path) as image:
-                        text, confidence = image_to_text(image.convert("RGB"), language)
-                    text = clean_text(text)
-                    page_label = _page_label(text)
-                    unique_text = _remove_overlap(previous_text, text) if previous_text else text
-                    if unique_text:
-                        page_number = len(pages) + 1
-                        source = f"android_screen_ocr:{page_label}" if page_label else "android_screen_ocr"
-                        pages.append(Page(page_number, unique_text, source, confidence))
-                        records.append({
-                            "screen": index,
-                            "viewer_page": page_label,
-                            "characters": len(unique_text),
-                            "confidence": confidence,
-                        })
-                        previous_text = text
+                    unchanged_cycles += 1
 
                 if progress:
                     progress(index, len(pages), "capturing")
                 previous_signature = signature
-                # Scribd's app turns document pages with a horizontal
-                # right-to-left gesture, not a vertical scroll.
-                _rish(
-                    f"input swipe {int(width * 0.82)} {height // 2} "
-                    f"{int(width * 0.18)} {height // 2} 320"
-                )
-                # Let the page-turn animation settle before the next capture.
-                deadline = time.monotonic() + scroll_wait
+
+                # The calibrated tap advances the viewer. It is ordinary visible
+                # UI interaction and never attempts to bypass secure-screen protection.
+                _rish(f"input tap {button_x} {button_y}", timeout=8)
+                elapsed = time.monotonic() - cycle_started
+                remaining = scroll_wait - elapsed
+                deadline = time.monotonic() + max(0.0, remaining)
                 while time.monotonic() < deadline:
                     if stop_event is not None and stop_event.is_set():
-                        stopped_by_user = True
-                        stop_reason = "stopped_by_user"
+                        stopped_by_user, stop_reason = True, "stopped_by_user"
                         break
-                    time.sleep(min(0.2, deadline - time.monotonic()))
+                    time.sleep(min(0.05, max(0.0, deadline - time.monotonic())))
                 if stopped_by_user:
                     break
+                if unchanged_cycles >= 3:
+                    stop_reason = "end_of_document_or_no_page_change"
+                    break
     except KeyboardInterrupt:
-        stopped_by_user = True
-        stop_reason = "stopped_by_user"
+        stopped_by_user, stop_reason = True, "stopped_by_user"
 
     if not pages:
         raise PhoneCaptureError(
-            "No readable text was captured. Check that the first document page is visible, "
-            "Tesseract is installed, and the selected OCR language is available."
+            "No readable full-screen page was captured. Check that the document is visible, "
+            "the display is not protected from screenshots, and Tesseract is installed."
         )
-
-    labels = []
-    for record in records:
-        label = record["viewer_page"]
-        if label and (not labels or labels[-1] != label):
-            labels.append(label)
-    page_numbers = [int(label.split("/")[0]) for label in labels]
-    missing_pages = []
-    if len(page_numbers) > 1:
-        missing_pages = [
-            number for number in range(page_numbers[0], page_numbers[-1] + 1)
-            if number not in page_numbers
-        ]
 
     return Document(
         title="Scribd document",
-        source=url,
+        source=url or "visible_scribd_viewer",
         pages=pages,
         metadata={
             "extraction": "user_authorised_android_visible_screen_ocr",
+            "capture_mode": "fullscreen_only",
+            "cycle_seconds": scroll_wait,
             "screen_count": screens_seen,
             "captured_segments": len(pages),
             "original_capture_pages": len(list(original_pages.glob("*.png"))) if original_pages else 0,
-            "viewer_page_labels": labels,
-            "page_sequence_check": {
-                "status": "checked" if labels else "page numbers not detected",
-                "missing_labels": missing_pages,
-                "duplicates": sorted({number for number in page_numbers if page_numbers.count(number) > 1}),
-            },
+            "viewer_page_labels": [],
+            "page_sequence_check": {"status": "not_used_fullscreen_mode", "missing_labels": [], "duplicates": []},
             "capture_log": records,
+            "button_position": {"x": button_x, "y": button_y, "width": width, "height": height,
+                             "orientation": _orientation(width, height)},
             "stopped_by_user": stopped_by_user,
             "stop_reason": stop_reason,
-            "end_detection": "two consecutive unchanged screen captures",
-            "note": "Screen segments are OCR captures, not guaranteed one-to-one original PDF pages.",
+            "end_detection": "three consecutive unchanged full-screen captures",
+            "note": "Full-screen visible screen captures; viewer page numbers are not used.",
         },
     )
+
+
+def _page_signature_changed(previous: bytes, current: bytes, threshold: float = 0.035) -> bool:
+    """Ignore tiny UI/render noise while detecting a meaningful page transition."""
+    if len(previous) != len(current):
+        return True
+    if not previous:
+        return False
+    changed = sum(abs(a - b) > 12 for a, b in zip(previous, current))
+    return changed / len(previous) >= threshold
