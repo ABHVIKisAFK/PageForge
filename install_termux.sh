@@ -23,7 +23,7 @@ if [ ! -f "pyproject.toml" ] || [ ! -d "scribd2text" ]; then
     exit 1
 fi
 
-echo "PageForge local installer"
+echo "PageForge installer"
 echo "Python: $(python --version 2>&1)"
 echo "Architecture: $(uname -m)"
 echo
@@ -42,18 +42,12 @@ python -m pip install requests python-docx reportlab pytesseract Flask
 
 CURRENT_STEP="installing PageForge"
 echo "[4/4] ${CURRENT_STEP}..."
-# PyMuPDF and Pillow are supplied by Termux; preserve those native builds.
 python -m pip install --no-deps -e .
 
 echo
 echo "Checking local features..."
 python - <<'PY'
-import fitz
-import PIL
-import pytesseract
-import docx
-import reportlab
-import flask
+import fitz, PIL, pytesseract, docx, reportlab, flask
 print("  PyMuPDF: OK")
 print("  Pillow: OK")
 print("  Tesseract wrapper: OK")
@@ -61,10 +55,10 @@ print("  DOCX/PDF exporters: OK")
 print("  Local web interface: OK")
 PY
 
-scribd2text doctor
+pageforge doctor
 
 echo
 echo "Installation complete."
 echo "Run: termux-setup-storage"
-echo "Then: scribd2text-web"
-echo "Or: scribd2text extract ~/storage/downloads/your-file.pdf"
+echo "Then: pageforge-web"
+echo "Or: pageforge extract ~/storage/downloads/your-file.pdf"
