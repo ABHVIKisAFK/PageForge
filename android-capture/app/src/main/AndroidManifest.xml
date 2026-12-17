@@ -19,6 +19,9 @@
             </intent-filter>
         </activity>
         <activity
+            android:name=".SavedFilesActivity"
+            android:exported="false" />
+        <activity
             android:name=".ProjectionPermissionActivity"
             android:excludeFromRecents="true"
             android:exported="false"
