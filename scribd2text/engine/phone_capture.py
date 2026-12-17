@@ -356,6 +356,12 @@ def capture_viewer(
                     continue
 
                 cycle_started = time.monotonic()
+                current_width, current_height = _screen_size()
+                if (current_width, current_height) != (width, height):
+                    raise PhoneCaptureError(
+                        "Display resolution or orientation changed during capture. "
+                        "Stop and recalibrate the next-page button before continuing."
+                    )
                 image_path = root / f"screen_{index:04d}.png"
                 _capture_png(image_path)
                 if not _is_scribd_foreground():
