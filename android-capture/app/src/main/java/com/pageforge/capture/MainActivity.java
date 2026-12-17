@@ -68,7 +68,7 @@ public class MainActivity extends Activity {
         stepsCard.addView(howTitle, matchWrap());
         addStep(stepsCard, "01", "Enable the extraction tool", "Keep the extraction controls available over your document.");
         addStep(stepsCard, "02", "Open your document", "Switch to a document you own or have permission to reproduce.");
-        addStep(stepsCard, "03", "Extract, then stop", "Tap Extract, scroll manually, then tap Stop to build your PDF.");
+        addStep(stepsCard, "03", "Extract automatically", "PageForge scrolls down and captures each settled view. Tap Stop to build your PDF.");
         LinearLayout.LayoutParams stepsParams = matchWrap();
         stepsParams.bottomMargin = dp(18);
         content.addView(stepsCard, stepsParams);
@@ -108,6 +108,23 @@ public class MainActivity extends Activity {
         filesParams.topMargin = dp(12);
         filesParams.height = dp(54);
         content.addView(filesButton, filesParams);
+
+        Button scrollPermissionButton = new Button(this);
+        scrollPermissionButton.setText("Enable automatic scrolling  →");
+        scrollPermissionButton.setAllCaps(false);
+        scrollPermissionButton.setTextSize(14);
+        scrollPermissionButton.setTextColor(TEXT);
+        scrollPermissionButton.setTypeface(font(true));
+        scrollPermissionButton.setBackground(roundRect(SURFACE_ALT, dp(18)));
+        scrollPermissionButton.setElevation(0);
+        scrollPermissionButton.setOnClickListener(view -> {
+            setStatus("In Accessibility settings, enable PageForge Auto Scroll. It only sends scroll gestures.");
+            startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+        });
+        LinearLayout.LayoutParams scrollPermissionParams = matchWrap();
+        scrollPermissionParams.height = dp(52);
+        scrollPermissionParams.bottomMargin = dp(10);
+        content.addView(scrollPermissionButton, scrollPermissionParams);
 
         Button enableButton = new Button(this);
         enableButton.setText("Enable extraction tool");
