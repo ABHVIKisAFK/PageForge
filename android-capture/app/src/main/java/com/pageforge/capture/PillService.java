@@ -63,7 +63,8 @@ public class PillService extends Service {
         container.setGravity(Gravity.CENTER_VERTICAL);
         container.setPadding(dp(15), dp(9), dp(9), dp(9));
         GradientDrawable background = new GradientDrawable();
-        background.setColors(new int[]{Color.rgb(32, 43, 76), Color.rgb(20, 54, 65)});\n        background.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
+        background.setColors(new int[]{Color.rgb(32, 43, 76), Color.rgb(20, 54, 65)});
+        background.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
         background.setCornerRadius(dp(30));
         background.setStroke(dp(1), Color.rgb(62, 70, 91));
         container.setBackground(background);
@@ -83,7 +84,8 @@ public class PillService extends Service {
         actionButton.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
         actionButton.setPadding(dp(16), dp(9), dp(16), dp(9));
         GradientDrawable actionBg = new GradientDrawable();
-        actionBg.setColors(new int[]{Color.rgb(157, 174, 255), Color.rgb(91, 211, 198)});\n        actionBg.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
+        actionBg.setColors(new int[]{Color.rgb(157, 174, 255), Color.rgb(91, 211, 198)});
+        actionBg.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
         actionBg.setCornerRadius(dp(24));
         actionButton.setBackground(actionBg);
         LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(-2, -2);
@@ -157,7 +159,10 @@ public class PillService extends Service {
             actionButton.setContentDescription(capturing
                     ? "Stop PageForge capture" : "Start PageForge capture");
             GradientDrawable bg = new GradientDrawable();
-            bg.setColors(capturing\n                    ? new int[]{Color.rgb(255, 151, 164), Color.rgb(255, 190, 145)}\n                    : new int[]{Color.rgb(157, 174, 255), Color.rgb(91, 211, 198)});\n            bg.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
+            bg.setColors(capturing
+                    ? new int[]{Color.rgb(255, 151, 164), Color.rgb(255, 190, 145)}
+                    : new int[]{Color.rgb(157, 174, 255), Color.rgb(91, 211, 198)});
+            bg.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
             bg.setCornerRadius(dp(24));
             actionButton.setBackground(bg);
             actionButton.setTextColor(Color.rgb(12, 15, 24));
