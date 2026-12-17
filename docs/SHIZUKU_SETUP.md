@@ -1,9 +1,7 @@
-# Legacy Shizuku integration
+# Shizuku integration (archived)
 
-Shizuku was used by the original experimental Android overlay. It is **not required** for PageForge's supported local-file workflows.
+PageForge no longer depends on Shizuku, Rish, Android screen capture or browser automation. The supported workflows process local PDFs and images through the CLI or loopback-only web interface.
 
-For current use, process local images and PDFs through the web interface or CLI. The image-to-PDF and OCR features do not require Shizuku, a floating overlay, or Android screen automation.
+Install and use PageForge from the root [README](../README.md). The legacy Android overlay is retained only as an archived prototype and is not tested as part of PageForge.
 
-The old overlay and Shizuku bridge remain in the repository for compatibility while the project is being refactored. They are experimental and are not covered by the supported PageForge workflow. Do not use them to bypass secure-screen protections, DRM, subscriptions, or other access controls, or to automate copying from third-party document viewers.
-
-See the root [README](../README.md), [Architecture](ARCHITECTURE.md) and [Troubleshooting](TROUBLESHOOTING.md) for supported workflows.
+PageForge does not bypass secure-screen restrictions, DRM, subscriptions or other access controls.
