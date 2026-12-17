@@ -285,7 +285,7 @@ def _phone_worker(job_id, url, language):
         pdf_target = OUTPUTS / f"{job_id}.pdf"
         with tempfile.TemporaryDirectory(prefix=f"{job_id}-screens-", dir=OUTPUTS) as capture_dir:
             doc = capture_viewer(
-                url, language=language, max_screens=250, scroll_wait=1.0,
+                url, language=language, max_screens=250, scroll_wait=1.5,
                 confirm_ready=False,
                 open_viewer=bool(url),
                 progress=lambda screen, segments, phase="capturing": job.update(screen=screen, segments=segments, phase=phase),

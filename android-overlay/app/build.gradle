@@ -1,0 +1,13 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.abhvik.scribd2text'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.abhvik.scribd2text'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '0.1.0'
+    }
+}
