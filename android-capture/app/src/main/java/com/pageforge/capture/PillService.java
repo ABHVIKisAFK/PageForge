@@ -165,7 +165,7 @@ public class PillService extends Service {
             bg.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
             bg.setCornerRadius(dp(24));
             actionButton.setBackground(bg);
-            actionButton.setTextColor(Color.rgb(12, 15, 24));
+            actionButton.setTextColor(Color.rgb(166, 65, 23));
         }
         NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (manager != null) manager.notify(NOTIFICATION_ID, buildNotification());
