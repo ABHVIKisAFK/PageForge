@@ -63,28 +63,28 @@ public class PillService extends Service {
         container.setGravity(Gravity.CENTER_VERTICAL);
         container.setPadding(dp(15), dp(9), dp(9), dp(9));
         GradientDrawable background = new GradientDrawable();
-        background.setColors(new int[]{Color.rgb(32, 43, 76), Color.rgb(20, 54, 65)});
+        background.setColors(new int[]{Color.rgb(244, 125, 48), Color.rgb(202, 73, 24)});
         background.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
         background.setCornerRadius(dp(30));
-        background.setStroke(dp(1), Color.rgb(62, 70, 91));
+        background.setStroke(dp(1), Color.rgb(255, 190, 139));
         container.setBackground(background);
         container.setElevation(dp(10));
 
         TextView label = new TextView(this);
         label.setText("PAGEFORGE");
-        label.setTextColor(Color.rgb(235, 239, 249));
+        label.setTextColor(Color.WHITE);
         label.setTextSize(11);
         label.setLetterSpacing(0.08f);
         label.setTypeface(appFont(false));
         container.addView(label);
 
         actionButton = new TextView(this);
-        actionButton.setTextColor(Color.rgb(12, 15, 24));
+        actionButton.setTextColor(Color.rgb(166, 65, 23));
         actionButton.setTextSize(13);
         actionButton.setTypeface(appFont(true));
         actionButton.setPadding(dp(16), dp(9), dp(16), dp(9));
         GradientDrawable actionBg = new GradientDrawable();
-        actionBg.setColors(new int[]{Color.rgb(157, 174, 255), Color.rgb(91, 211, 198)});
+        actionBg.setColors(new int[]{Color.rgb(255, 249, 242), Color.rgb(255, 226, 202)});
         actionBg.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
         actionBg.setCornerRadius(dp(24));
         actionButton.setBackground(actionBg);
@@ -160,8 +160,8 @@ public class PillService extends Service {
                     ? "Stop PageForge capture" : "Start PageForge capture");
             GradientDrawable bg = new GradientDrawable();
             bg.setColors(capturing
-                    ? new int[]{Color.rgb(255, 151, 164), Color.rgb(255, 190, 145)}
-                    : new int[]{Color.rgb(157, 174, 255), Color.rgb(91, 211, 198)});
+                    ? new int[]{Color.rgb(255, 225, 207), Color.rgb(255, 205, 177)}
+                    : new int[]{Color.rgb(255, 249, 242), Color.rgb(255, 226, 202)});
             bg.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
             bg.setCornerRadius(dp(24));
             actionButton.setBackground(bg);
