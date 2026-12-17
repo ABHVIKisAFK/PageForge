@@ -80,6 +80,11 @@ def build_parser():
 
 
 def main(argv=None):
+    if argv is None:
+        argv = sys.argv[1:]
+    if not argv:
+        from .interactive import run_search
+        return run_search()
     args = build_parser().parse_args(argv)
     try:
         if args.command == "images-to-pdf":
