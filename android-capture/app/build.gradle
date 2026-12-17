@@ -16,32 +16,3 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 }
-
-
-// Bundle the official Inter variable font and its SIL Open Font License.
-// The font is fetched during CI builds so it ships inside the APK and works offline.
-def interFontFile = file("src/main/res/font/inter_variable.ttf")
-def interLicenseFile = file("src/main/assets/OFL-Inter.txt")
-
-tasks.register("downloadInterFont") {
-    outputs.file(interFontFile)
-    outputs.file(interLicenseFile)
-    doLast {
-        if (!interFontFile.exists()) {
-            interFontFile.parentFile.mkdirs()
-            new URL("https://raw.githubusercontent.com/google/fonts/main/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf").withInputStream { input ->
-                interFontFile.withOutputStream { output -> output << input }
-            }
-        }
-        if (!interLicenseFile.exists()) {
-            interLicenseFile.parentFile.mkdirs()
-            new URL("https://raw.githubusercontent.com/google/fonts/main/ofl/inter/OFL.txt").withInputStream { input ->
-                interLicenseFile.withOutputStream { output -> output << input }
-            }
-        }
-    }
-}
-
-tasks.named("preBuild").configure {
-    dependsOn("downloadInterFont")
-}
