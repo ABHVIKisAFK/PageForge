@@ -308,6 +308,24 @@ def _phone_worker(job_id, url, language):
         _PHONE_LOCK.release()
 
 
+@app.get("/phone/calibration-status")
+def phone_calibration_status():
+    from .engine.phone_capture import _calibration_path, load_button_calibration
+    width, height = _screen_size()
+    path = _calibration_path()
+    try:
+        stored = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    except (OSError, json.JSONDecodeError):
+        stored = {}
+    has_any = bool(stored.get("profiles")) or any(
+        isinstance(value, dict) and "x" in value for value in stored.values()
+    )
+    return jsonify(width=width, height=height,
+                   orientation="landscape" if width > height else "portrait",
+                   has_calibration=load_button_calibration(width, height) is not None,
+                   has_any_calibration=has_any)
+
+
 @app.post("/phone/calibrate")
 def phone_calibrate():
     data = request.get_json(silent=True) or request.form
@@ -315,6 +333,8 @@ def phone_calibrate():
         width, height = _screen_size()
         x, y = int(data.get("x")), int(data.get("y"))
         save_button_calibration(x, y, width, height)
+        from .engine.phone_capture import _rish
+        _rish(f"input tap {x} {y}", timeout=8)
         return jsonify(status="calibrated", x=x, y=y, width=width, height=height,
                        orientation="landscape" if width > height else "portrait")
     except (TypeError, ValueError, PhoneCaptureError) as exc:
