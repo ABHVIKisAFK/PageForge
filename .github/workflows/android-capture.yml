@@ -24,13 +24,12 @@ jobs:
         uses: android-actions/setup-android@v4
         with:
           packages: "platforms;android-35 build-tools;35.0.0"
-      - name: Download Manrope font
+      - name: Verify custom Hubhead font
         shell: bash
         run: |
-          mkdir -p android-capture/app/src/main/assets/fonts
-          curl -fL --retry 3 "https://raw.githubusercontent.com/google/fonts/main/ofl/manrope/Manrope%5Bwght%5D.ttf" -o android-capture/app/src/main/assets/fonts/manrope_variable.ttf
-          curl -fL --retry 3 "https://raw.githubusercontent.com/google/fonts/main/ofl/manrope/OFL.txt" -o android-capture/app/src/main/assets/OFL-Manrope.txt
-          test "$(stat -c%s android-capture/app/src/main/assets/fonts/manrope_variable.ttf)" -gt 100000
+          FONT="android-capture/app/src/main/assets/fonts/hubhead.otf"
+          test -s "$FONT"
+          test "$(stat -c%s "$FONT")" -gt 100000
       - name: Build debug APK
         shell: bash
         run: |
@@ -53,7 +52,7 @@ jobs:
           test -s "$APK"
           test "$(stat -c%s "$APK")" -gt 120000
           unzip -t "$APK"
-          unzip -l "$APK" | grep -q 'assets/fonts/manrope_variable.ttf'
+          unzip -l "$APK" | grep -q 'assets/fonts/hubhead.otf'
           unzip -l "$APK" | grep -q 'classes2.dex'
           unzip -p "$APK" classes2.dex | strings | grep -q 'Lcom/pageforge/capture/CaptureService;'
           unzip -p "$APK" classes2.dex | strings | grep -q 'Lcom/pageforge/capture/AutoScrollAccessibilityService;'
