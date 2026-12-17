@@ -6,7 +6,7 @@ from scribd2text import web
 def test_home_page_is_available():
     response = web.app.test_client().get("/")
     assert response.status_code == 200
-    assert b"Scribd2Text" in response.data
+    assert b"PageForge" in response.data
 
 def test_url_only_form_does_not_require_file_upload():
     import re
@@ -261,3 +261,52 @@ def test_phone_calibration_status_reports_shizuku_timeout_as_service_unavailable
     assert response.status_code == 503
     assert response.json["shizuku_unavailable"] is True
     assert "Request timeout" in response.json["error"]
+
+
+
+def test_multi_image_upload_can_create_image_preserving_pdf(tmp_path, monkeypatch):
+    from io import BytesIO
+    from PIL import Image
+    import fitz
+
+    monkeypatch.setattr(web, "UPLOADS", tmp_path / "uploads")
+    monkeypatch.setattr(web, "OUTPUTS", tmp_path / "output")
+
+    def png_bytes(colour):
+        buffer = BytesIO()
+        Image.new("RGB", (48, 64), colour).save(buffer, format="PNG")
+        buffer.seek(0)
+        return buffer
+
+    response = web.app.test_client().post(
+        "/",
+        data={
+            "documents": [
+                (png_bytes("red"), "page_1.png"),
+                (png_bytes("green"), "page_2.png"),
+                (png_bytes("blue"), "page_3.png"),
+            ],
+            "format": "image-pdf",
+        },
+        content_type="multipart/form-data",
+    )
+    assert response.status_code == 200
+    assert b"PDF created" in response.data
+    import re
+    match = re.search(rb"/download/([0-9a-f]{32}[.]pdf)", response.data)
+    assert match
+    downloaded = web.app.test_client().get("/download/" + match.group(1).decode())
+    assert downloaded.status_code == 200
+    with fitz.open(stream=downloaded.data, filetype="pdf") as pdf:
+        assert len(pdf) == 3
+
+
+def test_image_preserving_pdf_rejects_direct_pdf_url(tmp_path, monkeypatch):
+    monkeypatch.setattr(web, "UPLOADS", tmp_path / "uploads")
+    monkeypatch.setattr(web, "OUTPUTS", tmp_path / "output")
+    response = web.app.test_client().post(
+        "/",
+        data={"url": "https://files.example.test/file.pdf", "format": "image-pdf"},
+    )
+    assert response.status_code == 400
+    assert b"local image files" in response.data
