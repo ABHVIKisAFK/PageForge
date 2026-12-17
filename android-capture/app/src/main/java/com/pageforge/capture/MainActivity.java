@@ -215,9 +215,12 @@ public class MainActivity extends Activity {
     }
 
     private Typeface font(boolean bold) {
-        return Typeface.create(
-                Typeface.createFromAsset(getAssets(), "fonts/manrope_variable.ttf"),
-                bold ? Typeface.BOLD : Typeface.NORMAL);
+        try {
+            Typeface face = Typeface.createFromAsset(getAssets(), "fonts/manrope_variable.ttf");
+            return Typeface.create(face, bold ? Typeface.BOLD : Typeface.NORMAL);
+        } catch (RuntimeException missingFont) {
+            return Typeface.create("sans-serif", bold ? Typeface.BOLD : Typeface.NORMAL);
+        }
     }
     private GradientDrawable gradient(int[] colors) {
         return new GradientDrawable(GradientDrawable.Orientation.TL_BR, colors);
