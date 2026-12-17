@@ -38,13 +38,13 @@ public class SavedFilesActivity extends Activity {
         getWindow().setNavigationBarColor(BG);
         LinearLayout root=new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(BG);
+        root.setBackground(gradient(new int[]{Color.rgb(11,17,36),Color.rgb(25,27,61),Color.rgb(10,48,58)}));
 
         LinearLayout header=new LinearLayout(this);
         header.setOrientation(LinearLayout.VERTICAL);
         header.setPadding(dp(22),dp(24),dp(22),dp(12));
         TextView eyebrow=text("PAGEFORGE  /  LIBRARY",11,ACCENT,true);
-        eyebrow.setLetterSpacing(.12f);
+        eyebrow.setLetterSpacing(.08f);
         header.addView(eyebrow);
         TextView title=text("Saved files",29,TEXT,true);
         LinearLayout.LayoutParams tp=wrap(); tp.topMargin=dp(9);
@@ -205,19 +205,19 @@ public class SavedFilesActivity extends Activity {
     }
     private Button actionButton(String value) {
         Button b=new Button(this); b.setText(value); b.setAllCaps(false); b.setTextSize(12);
-        b.setTextColor(TEXT); b.setTypeface(Typeface.createFromAsset(getAssets(),"fonts/inter_variable.ttf"));
-        b.setBackground(roundRect(ALT,dp(13))); return b;
+        b.setTextColor(TEXT); b.setTypeface(Typeface.createFromAsset(getAssets(),"fonts/manrope_variable.ttf"));
+        b.setBackground(gradientRound(new int[]{Color.rgb(49,63,101),Color.rgb(31,65,79)},dp(13))); return b;
     }
     private LinearLayout card() {
         LinearLayout b=new LinearLayout(this); b.setOrientation(LinearLayout.VERTICAL);
-        b.setPadding(dp(16),dp(15),dp(16),dp(13)); b.setBackground(roundRect(SURFACE,dp(18)));
+        b.setPadding(dp(16),dp(15),dp(16),dp(13)); b.setBackground(gradientRound(new int[]{Color.rgb(36,46,77),Color.rgb(24,45,67)},dp(18)));
         return b;
     }
     private TextView text(String value,int size,int color,boolean bold) {
         TextView t=new TextView(this); t.setText(value); t.setTextSize(size); t.setTextColor(color);
-        t.setTypeface(Typeface.createFromAsset(getAssets(),"fonts/inter_variable.ttf")); return t;
+        t.setTypeface(Typeface.createFromAsset(getAssets(),"fonts/manrope_variable.ttf")); return t;
     }
-    private GradientDrawable roundRect(int color,int radius) {
+    private GradientDrawable gradient(int[] colors) { return new GradientDrawable(GradientDrawable.Orientation.TL_BR,colors); }\n    private GradientDrawable gradientRound(int[] colors,int radius) { GradientDrawable d=gradient(colors); d.setCornerRadius(radius); return d; }\n    private GradientDrawable roundRect(int color,int radius) {
         GradientDrawable d=new GradientDrawable(); d.setColor(color); d.setCornerRadius(radius); return d;
     }
     private String formatSize(long bytes) {
