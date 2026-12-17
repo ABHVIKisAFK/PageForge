@@ -52,6 +52,8 @@ public class ProjectionPermissionActivity extends Activity {
         } else {
             startService(service);
         }
+        // Return to the app that was visible before the permission flow (for example, the document viewer).
+        moveTaskToBack(true);
         finish();
     }
 }
