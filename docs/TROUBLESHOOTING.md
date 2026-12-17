@@ -1,32 +1,32 @@
-# Troubleshooting
+# PageForge troubleshooting
 
 ## The PDF looks right but has no selectable text
 
-You likely chose **PDF · preserve original images**. That output keeps each image as a page image and does not run OCR. Choose **PDF · searchable text**, DOCX or TXT when you need extracted text.
+You likely chose **PDF · preserve original images**. This output keeps each image as a page and does not run OCR. Choose **PDF · searchable text**, DOCX or TXT when you need extracted text.
 
 ## Image sequence order is wrong
 
 - In the web interface, select images in the intended page order.
-- For a CLI folder, use numbered names such as `page_001.png`, `page_002.png`.
-- Avoid ambiguous names such as `a.png`, `b.png` if their intended order is not obvious.
+- For CLI folders, use numbered names such as `page_001.png`, `page_002.png`.
+- Natural sorting places `page_2.png` before `page_10.png`.
 
 ## OCR output is blank or incomplete
 
 - Check that the image is readable and not mostly blank.
-- Confirm that Tesseract is installed.
-- Confirm that the selected language pack is installed with `tesseract --list-langs`.
-- Try the correct OCR language. English and Hindi are supported by the current interface.
+- Confirm Tesseract is installed.
+- Check language packs with `tesseract --list-langs`.
+- Select the correct OCR language.
 
 ## Web interface does not open
 
-1. Confirm the server is running in Termux or the desktop terminal.
+1. Confirm `pageforge-web` is running.
 2. Open `http://127.0.0.1:8765` on the same device.
-3. Check that another process is not already using port 8765.
+3. Check whether another process is using port 8765.
 
 ## A file is rejected
 
-The web interface accepts PDF, PNG, JPG/JPEG, TIFF, BMP, WebP and approved page-text JSON. Multi-file jobs must contain images only. The upload size limit is 100 MB.
+The web interface accepts PDF, PNG, JPG/JPEG, TIFF, BMP, WebP and page-text JSON. Multi-file jobs must contain images only. The upload size limit is 100 MB.
 
-## Android overlay issues
+## Android capture is not available
 
-The Android overlay is a legacy experimental component and is not needed for image-to-PDF or OCR. Use the local-file workflow instead. The application does not attempt to bypass Android secure-screen restrictions or other access controls.
+The old viewer-capture experiment is not part of PageForge. Use local images or PDFs you are authorised to process. PageForge does not bypass secure-screen protections or access controls.
