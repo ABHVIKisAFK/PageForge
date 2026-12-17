@@ -49,3 +49,30 @@ def test_original_pdf_rejects_empty_input(tmp_path):
         assert "No page images" in str(exc)
     else:
         raise AssertionError("Expected an empty image sequence to be rejected")
+
+
+def test_original_pdf_preserves_each_page_aspect_ratio(tmp_path):
+    wide = tmp_path / "wide.png"
+    tall = tmp_path / "tall.png"
+    Image.new("RGB", (200, 100), "red").save(wide)
+    Image.new("RGB", (100, 200), "blue").save(tall)
+    output = export_original_pdf([wide, tall], tmp_path / "aspect.pdf")
+    with fitz.open(output) as pdf:
+        assert round(pdf[0].rect.width / pdf[0].rect.height, 2) == 2.0
+        assert round(pdf[1].rect.width / pdf[1].rect.height, 2) == 0.5
+
+
+def test_failed_export_does_not_leave_partial_pdf(tmp_path):
+    good = tmp_path / "page_1.png"
+    bad = tmp_path / "page_2.png"
+    Image.new("RGB", (40, 60), "white").save(good)
+    bad.write_bytes(b"not an image")
+    target = tmp_path / "partial.pdf"
+    try:
+        export_original_pdf([good, bad], target)
+    except Exception:
+        pass
+    else:
+        raise AssertionError("Expected invalid image to fail")
+    assert not target.exists()
+    assert not list(tmp_path.glob(".partial-*.pdf"))
