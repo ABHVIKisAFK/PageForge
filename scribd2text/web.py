@@ -26,6 +26,9 @@ EXPORTERS = {"txt": export_txt, "docx": export_docx, "pdf": export_pdf, "json": 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 100 * 1024 * 1024
 
+from .viewer import register_viewer
+register_viewer(app)
+
 PAGE = r"""<!doctype html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b1020"><title>PageForge · Document studio</title>
@@ -45,7 +48,7 @@ PAGE = r"""<!doctype html><html lang="en"><head>
 </style></head><body><div class="wrap">
 <header class="top"><div class="mark">P</div><div><div class="brand">PageForge</div><div class="subbrand">PRIVATE · LOCAL DOCUMENT STUDIO</div></div></header>
 <section class="hero"><div class="eyebrow">Local-first · Private · No cloud OCR</div><h1>Turn pages into<br>usable documents.</h1><p>Combine images into faithful PDFs or extract editable text from your own scans, notes and documents. Processing stays on this device.</p></section>
-<main class="panel"><h2>Create a document</h2><p class="hint">Choose one PDF, one image, approved page-text JSON, or multiple page images in the order you want.</p>
+<main class="panel"><h2>Create a document</h2><p class="hint"><a href="/viewer" style="color:var(--accent);font-weight:700">Open the local PDF viewer →</a> · Continuous scroll, optional page snap and gesture controls.</p><p class="hint">Choose one PDF, one image, approved page-text JSON, or multiple page images in the order you want.</p>
 <form id="convert-form" method="post" enctype="multipart/form-data">
 <label class="drop" id="drop-zone"><input id="files" type="file" name="documents" accept=".pdf,.json,.png,.jpg,.jpeg,.tif,.tiff,.bmp,.webp" multiple><strong>Tap to choose files or drop them here</strong><span>PDF · PNG · JPG · TIFF · BMP · WEBP · JSON</span></label>
 <ul class="file-list" id="file-list" aria-live="polite"></ul>
