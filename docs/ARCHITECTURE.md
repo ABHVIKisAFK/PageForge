@@ -1,33 +1,27 @@
-# Architecture
+# PageForge architecture
 
-PageForge separates source ingestion, document processing and output generation.
+PageForge separates local source ingestion, document processing and output generation.
 
-## Main layers
-
-- `scribd2text/engine/ingestion.py`: reads local PDFs and single images; extracts embedded PDF text and invokes OCR for scanned pages.
-- `scribd2text/engine/visual.py`: reads a local directory of page images, validates the sequence, applies natural filename ordering and OCRs each page.
-- `scribd2text/exporters/original_pdf.py`: creates a visual PDF from supplied images without OCR.
-- `scribd2text/exporters/`: writes text-based PDF, DOCX, TXT and JSON.
-- `scribd2text/web.py`: local Flask interface and temporary upload lifecycle.
-- `scribd2text/cli.py`: command-line entry points.
-- `android-overlay/`: legacy experimental Android companion, optional and outside the supported image/PDF path.
+- `engine/ingestion.py`: reads local PDFs and images, extracts embedded PDF text and invokes OCR for scanned pages.
+- `engine/visual.py`: validates and OCRs local page-image folders in natural filename order.
+- `exporters/original_pdf.py`: creates a visual PDF from supplied images without OCR.
+- `exporters/`: writes text-based PDF, DOCX, TXT and JSON.
+- `web.py`: loopback-only Flask interface, upload validation and temporary upload lifecycle.
+- `cli.py`: PageForge command-line entry points.
+- `engine/batch.py`: batch conversion and crash-safe resume manifest.
 
 ## Keep image preservation separate from OCR
 
-An image-preserving PDF is a container for the original page images. It should not depend on Tesseract or an OCR result. A searchable PDF is generated from extracted text and has different fidelity characteristics.
-
-Do not route image-to-PDF jobs through OCR. This keeps the operation fast, avoids unnecessary dependencies, and prevents OCR errors from changing the visual source.
+An image-preserving PDF contains original page images and must not depend on Tesseract. A searchable PDF is generated from extracted text and has different fidelity characteristics. Never route image-to-PDF jobs through OCR.
 
 ## Ordering
 
-- Web multi-file uploads preserve the order in which the user selected files by prefixing a sequence number.
-- CLI image folders use natural filename ordering, so `page_2.png` precedes `page_10.png`.
-- Exporters must preserve the supplied sequence and should not apply ordinary lexicographic sorting to numbered page names.
+Web uploads are prefixed with their selection index. CLI image folders use natural filename ordering, so `page_2.png` precedes `page_10.png`. Exporters preserve the supplied order.
 
-## Temporary files
+## Temporary files and network
 
-Web uploads are stored under a per-job directory and removed in a `finally` block. Generated output files are kept in the output directory. Do not expose the Flask development server on a public interface; the application binds to loopback.
+The web interface accepts local files only, binds to `127.0.0.1`, and removes per-job uploads in a `finally` block. The CLI can fetch direct public HTTPS PDFs; URL validation rejects private network addresses, disallows redirects and checks the connected peer IP.
 
-## Regression expectations
+## Tests
 
-Changes to ordering, image handling, PDF export, upload validation or job lifecycle should include tests. The test workflow compiles the package and runs pytest on the main branch and active revamp branches.
+Changes to ordering, image handling, upload validation, OCR, exporters or temporary-file lifecycle require regression tests.
