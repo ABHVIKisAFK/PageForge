@@ -146,7 +146,7 @@ def test_capture_preserves_unique_screen_images_for_original_view(tmp_path, monk
     )
     monkeypatch.setattr(builtins, "input", lambda prompt: "")
     monkeypatch.setattr(phone.time, "sleep", lambda seconds: None)
-    signatures = [b"A", b"B", b"B", b"B"]
+    signatures = [b"A", b"B", b"B", b"B", b"B"]
     signature_counter = {"value": 0}
     capture_counter = {"value": 0}
 
