@@ -55,24 +55,12 @@ public class MainActivity extends Activity {
         int side = dp(22);
         content.setPadding(side, dp(28), side, dp(30));
 
-        TextView eyebrow = text("PAGEFORGE  /  DOCUMENT TOOLS", 11, ACCENT, true);
-        eyebrow.setLetterSpacing(0.12f);
-        content.addView(eyebrow, matchWrap());
-
-        TextView title = text("Capture,\ncleanly.", 34, TEXT, true);
-        title.setLineSpacing(dp(1), 1f);
+        TextView title = text("PageForge", 30, TEXT, true);
+        title.setGravity(Gravity.CENTER);
+        title.setLetterSpacing(0.015f);
         LinearLayout.LayoutParams titleParams = matchWrap();
-        titleParams.topMargin = dp(14);
+        titleParams.bottomMargin = dp(28);
         content.addView(title, titleParams);
-
-        TextView intro = text(
-                "A simple workspace for turning pages you’re authorised to reproduce into a tidy PDF.",
-                15, MUTED, false);
-        intro.setLineSpacing(dp(4), 1f);
-        LinearLayout.LayoutParams introParams = matchWrap();
-        introParams.topMargin = dp(12);
-        introParams.bottomMargin = dp(25);
-        content.addView(intro, introParams);
 
         LinearLayout stepsCard = card();
         TextView howTitle = text("HOW IT WORKS", 11, MUTED, true);
