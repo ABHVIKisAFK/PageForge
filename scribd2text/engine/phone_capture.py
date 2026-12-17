@@ -102,9 +102,14 @@ def save_button_calibration(x: int, y: int, width: int, height: int) -> Path:
         data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     except (OSError, json.JSONDecodeError):
         data = {}
+    if "profiles" not in data or not isinstance(data.get("profiles"), dict):
+        data = {"profiles": {key: value for key, value in data.items() if isinstance(value, dict)}}
     key = f"{width}x{height}:{_orientation(width, height)}"
-    data[key] = {"x": int(x), "y": int(y), "width": width, "height": height,
-                 "orientation": _orientation(width, height)}
+    data["profiles"][key] = {"x": int(x), "y": int(y), "width": width, "height": height,
+                             "orientation": _orientation(width, height)}
+    # Only the most recently calibrated display profile is active. Any later
+    # orientation/resolution transition requires a fresh calibration.
+    data["active_profile"] = key
     path.write_text(json.dumps(data, indent=2), encoding="utf-8")
     return path
 
@@ -119,7 +124,9 @@ def load_button_calibration(width: int, height: int) -> tuple[int, int] | None:
     except (OSError, json.JSONDecodeError):
         return None
     key = f"{width}x{height}:{_orientation(width, height)}"
-    item = data.get(key)
+    if data.get("active_profile") != key:
+        return None
+    item = (data.get("profiles") or {}).get(key)
     if not isinstance(item, dict):
         return None
     x, y = item.get("x"), item.get("y")
