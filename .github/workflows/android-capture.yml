@@ -24,6 +24,12 @@ jobs:
         uses: android-actions/setup-android@v4
         with:
           packages: "platforms;android-35 build-tools;35.0.0"
+      - name: Download Inter font
+        shell: bash
+        run: |
+          mkdir -p android-capture/app/src/main/assets/fonts
+          curl -fL --retry 3 "https://raw.githubusercontent.com/google/fonts/main/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf" -o android-capture/app/src/main/assets/fonts/inter_variable.ttf
+          curl -fL --retry 3 "https://raw.githubusercontent.com/google/fonts/main/ofl/inter/OFL.txt" -o android-capture/app/src/main/assets/OFL-Inter.txt
       - name: Build debug APK
         shell: bash
         run: |
