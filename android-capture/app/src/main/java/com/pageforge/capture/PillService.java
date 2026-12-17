@@ -75,7 +75,7 @@ public class PillService extends Service {
         label.setTextColor(Color.rgb(235, 239, 249));
         label.setTextSize(11);
         label.setLetterSpacing(0.08f);
-        label.setTypeface(Typeface.createFromAsset(getAssets(), "fonts/manrope_variable.ttf"));
+        label.setTypeface(appFont(false));
         container.addView(label);
 
         actionButton = new TextView(this);
@@ -193,6 +193,15 @@ public class PillService extends Service {
                 .setContentIntent(pending)
                 .setOngoing(true)
                 .build();
+    }
+
+    private Typeface appFont(boolean bold) {
+        try {
+            return Typeface.create(Typeface.createFromAsset(getAssets(), "fonts/manrope_variable.ttf"),
+                    bold ? Typeface.BOLD : Typeface.NORMAL);
+        } catch (RuntimeException missingFont) {
+            return Typeface.create("sans-serif", bold ? Typeface.BOLD : Typeface.NORMAL);
+        }
     }
 
     private int dp(int value) {
