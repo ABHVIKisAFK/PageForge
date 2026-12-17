@@ -19,11 +19,11 @@ if [ -z "${PREFIX:-}" ] || [ ! -d "${PREFIX:-/nonexistent}/etc" ] || ! command -
 fi
 
 if [ ! -f "pyproject.toml" ] || [ ! -d "scribd2text" ]; then
-    echo "Error: run this script from the Scribd2Text project folder."
+    echo "Error: run this script from the PageForge project folder."
     exit 1
 fi
 
-echo "Scribd2Text local installer"
+echo "PageForge local installer"
 echo "Python: $(python --version 2>&1)"
 echo "Architecture: $(uname -m)"
 echo
@@ -40,7 +40,7 @@ CURRENT_STEP="installing local Python dependencies"
 echo "[3/4] ${CURRENT_STEP}..."
 python -m pip install requests python-docx reportlab pytesseract Flask
 
-CURRENT_STEP="installing Scribd2Text"
+CURRENT_STEP="installing PageForge"
 echo "[4/4] ${CURRENT_STEP}..."
 # PyMuPDF and Pillow are supplied by Termux; preserve those native builds.
 python -m pip install --no-deps -e .
