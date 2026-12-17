@@ -156,7 +156,7 @@ public class SavedFilesActivity extends Activity {
     }
     private Button actionButton(String value) {
         Button b=new Button(this); b.setText(value); b.setAllCaps(false); b.setTextSize(12);
-        b.setTextColor(TEXT); b.setTypeface(Typeface.create(getResources().getFont(R.font.inter_variable),Typeface.BOLD));
+        b.setTextColor(TEXT); b.setTypeface(Typeface.createFromAsset(getAssets(), "fonts/inter_variable.ttf"));
         b.setBackground(roundRect(ALT,dp(13))); return b;
     }
     private LinearLayout card() {
@@ -166,7 +166,7 @@ public class SavedFilesActivity extends Activity {
     }
     private TextView text(String value,int size,int color,boolean bold) {
         TextView t=new TextView(this); t.setText(value); t.setTextSize(size); t.setTextColor(color);
-        t.setTypeface(Typeface.create(getResources().getFont(R.font.inter_variable),bold?Typeface.BOLD:Typeface.NORMAL)); return t;
+        t.setTypeface(Typeface.createFromAsset(getAssets(), "fonts/inter_variable.ttf")); return t;
     }
     private GradientDrawable roundRect(int color,int radius) {
         GradientDrawable d=new GradientDrawable(); d.setColor(color); d.setCornerRadius(radius); return d;
