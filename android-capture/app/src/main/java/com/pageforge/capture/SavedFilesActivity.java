@@ -205,7 +205,7 @@ public class SavedFilesActivity extends Activity {
     }
     private Button actionButton(String value) {
         Button b=new Button(this); b.setText(value); b.setAllCaps(false); b.setTextSize(12);
-        b.setTextColor(TEXT); b.setTypeface(Typeface.createFromAsset(getAssets(),"fonts/manrope_variable.ttf"));
+        b.setTextColor(TEXT); b.setTypeface(appFont(true));
         b.setBackground(gradientRound(new int[]{Color.rgb(49,63,101),Color.rgb(31,65,79)},dp(13))); return b;
     }
     private LinearLayout card() {
@@ -215,7 +215,15 @@ public class SavedFilesActivity extends Activity {
     }
     private TextView text(String value,int size,int color,boolean bold) {
         TextView t=new TextView(this); t.setText(value); t.setTextSize(size); t.setTextColor(color);
-        t.setTypeface(Typeface.createFromAsset(getAssets(),"fonts/manrope_variable.ttf")); return t;
+        t.setTypeface(appFont(bold)); return t;
+    }
+    private Typeface appFont(boolean bold) {
+        try {
+            return Typeface.create(Typeface.createFromAsset(getAssets(),"fonts/manrope_variable.ttf"),
+                    bold ? Typeface.BOLD : Typeface.NORMAL);
+        } catch (RuntimeException missingFont) {
+            return Typeface.create("sans-serif", bold ? Typeface.BOLD : Typeface.NORMAL);
+        }
     }
     private GradientDrawable gradient(int[] colors) { return new GradientDrawable(GradientDrawable.Orientation.TL_BR,colors); }
     private GradientDrawable gradientRound(int[] colors,int radius) { GradientDrawable d=gradient(colors); d.setCornerRadius(radius); return d; }
