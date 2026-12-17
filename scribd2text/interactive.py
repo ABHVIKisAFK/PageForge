@@ -34,6 +34,11 @@ def search_roots():
     return roots
 
 
+def _natural_key(path):
+    return [(0, int(part)) if part.isdigit() else (1, part.casefold())
+            for part in re.split(r"(\\d+)", str(path))]
+
+
 def find_files(query, roots=None):
     needle = query.casefold().strip()
     if not needle:
@@ -46,7 +51,7 @@ def find_files(query, roots=None):
             for filename in files:
                 scanned += 1
                 if scanned > MAX_SCAN:
-                    return matches[:MAX_RESULTS]
+                    return sorted(matches[:MAX_RESULTS], key=_natural_key)
                 path = Path(current) / filename
                 if path.suffix.lower() not in SUPPORTED or path.is_symlink():
                     continue
