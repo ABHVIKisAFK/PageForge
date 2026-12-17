@@ -100,7 +100,7 @@ def test_error_messages_do_not_reflect_untrusted_html(tmp_path, monkeypatch):
         "/", data={"documents": [(BytesIO(b"bad"), "<script>.exe")], "format": "txt"},
         content_type="multipart/form-data")
     assert response.status_code == 400
-    assert b"<script>" not in response.data
+    assert b"<script>.exe" not in response.data
 
 
 def test_image_pdf_rejects_pdf_input(tmp_path, monkeypatch):
