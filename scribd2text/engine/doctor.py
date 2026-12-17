@@ -1,4 +1,4 @@
-"""Environment diagnostics for desktop and Termux installs."""
+"""Environment diagnostics for PageForge desktop and Termux installs."""
 import importlib.util
 import shutil
 from importlib import metadata
@@ -11,11 +11,8 @@ def diagnose() -> dict:
         checks.append({"name": name, "status": status, "detail": detail, "required": required})
 
     required_packages = {
-        "PyMuPDF": "fitz",
-        "Pillow": "PIL",
-        "python-docx": "docx",
-        "ReportLab": "reportlab",
-        "Requests": "requests",
+        "PyMuPDF": "fitz", "Pillow": "PIL", "python-docx": "docx",
+        "ReportLab": "reportlab", "Requests": "requests",
     }
     for label, module in required_packages.items():
         if importlib.util.find_spec(module) is None:
@@ -28,8 +25,7 @@ def diagnose() -> dict:
             add(label, "ok", version, True)
 
     if importlib.util.find_spec("pytesseract") is None:
-        add("Python OCR wrapper", "optional-missing",
-            "Install with: pip install 'scribd2text[ocr]'")
+        add("Python OCR wrapper", "optional-missing", "Install with: pip install 'pageforge[ocr]'")
     else:
         add("Python OCR wrapper", "ok", "pytesseract is installed")
 
@@ -46,32 +42,18 @@ def diagnose() -> dict:
             add("OCR languages", "ok" if languages else "warning",
                 ", ".join(languages) if languages else "No language data found")
         except Exception as exc:
-            add("Tesseract executable", "warning",
-                f"Found at {executable}, but could not query it: {exc}")
+            add("Tesseract executable", "warning", f"Found at {executable}, but could not query it: {exc}")
 
-    rish = shutil.which("rish")
-    add(
-        "Shizuku rish",
-        "ok" if rish else "optional-missing",
-        "Available for Android browser capture" if rish else
-        "For phone capture, install Shizuku's rish helper in $PREFIX/bin/rish",
-    )
-    opener = shutil.which("termux-open-url")
-    add(
-        "Android URL opener",
-        "ok" if opener else "optional-missing",
-        "Available" if opener else "Install Termux tools: pkg install termux-tools",
-    )
-
+    add("Android viewer capture", "not-supported",
+        "PageForge processes local files; viewer automation is not part of this release.")
     try:
         import flask  # noqa: F401
         add("Local web interface", "ok", "Flask is installed")
     except ImportError:
-        add("Local web interface", "optional-missing",
-            "Install with: pip install 'scribd2text[web]'")
+        add("Local web interface", "optional-missing", "Install with: pip install 'pageforge[web]'")
 
     return {
         "checks": checks,
         "required_missing": sum(c["required"] and c["status"] != "ok" for c in checks),
-        "warnings": sum(c["status"] not in ("ok",) for c in checks),
+        "warnings": sum(c["status"] not in ("ok", "not-supported") for c in checks),
     }
