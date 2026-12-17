@@ -7,7 +7,8 @@ from uuid import uuid4
 
 import fitz
 from flask import Blueprint, abort, redirect, render_template_string, request, send_file, url_for
-from werkzeug.utils import secure_filename
+
+from .capture import register_capture
 
 viewer_bp = Blueprint("pageforge_viewer", __name__)
 SESSION_ROOT = Path.home() / "PageForge" / "viewer_sessions"
@@ -23,7 +24,7 @@ main{max-width:620px;margin:8vh auto;background:#142139;border:1px solid #30435f
 input,button{font:inherit}button{padding:11px 17px;border:0;border-radius:10px;background:#a9caff;color:#10182b;font-weight:700}
 p{color:#aab9d0}a{color:#a9caff}
 </style><main><a href="/">← PageForge</a><h1>Local PDF viewer</h1>
-<p>Choose a PDF stored on your device. It is rendered locally by PageForge.</p>
+<p>Choose a PDF stored on your device. It is rendered locally by PageForge.</p><p><a href="/capture">Open Shizuku screen capture →</a></p>
 <form method="post" enctype="multipart/form-data"><input type="file" name="pdf" accept=".pdf,application/pdf" required>
 <p><button type="submit">Open PDF</button></p></form></main></html>"""
 
@@ -63,7 +64,7 @@ button{cursor:pointer}.readout{color:var(--muted);margin-left:auto}
  const snap=document.getElementById('snap'), reverseX=document.getElementById('reverseX');
  const reverseY=document.getElementById('reverseY'), speed=document.getElementById('speed');
  const readout=document.getElementById('readout');
- let current=1, touch=null;
+ let current=1;
  function setLayout(){pages.classList.toggle('horizontal',layout.value==='horizontal');viewport.scrollTop=0;viewport.scrollLeft=0}
  layout.addEventListener('change',setLayout);
  snap.addEventListener('change',()=>viewport.classList.toggle('snap',snap.checked));
@@ -80,16 +81,8 @@ button{cursor:pointer}.readout{color:var(--muted);margin-left:auto}
    const factor=Number(speed.value)*0.7*(reverse?-1:1);
    viewport.scrollBy({[a==='x'?'left':'top']:raw*factor,behavior:'auto'});
  },{passive:false});
- viewport.addEventListener('touchstart',e=>{if(e.touches.length===1)touch={x:e.touches[0].clientX,y:e.touches[0].clientY}},{passive:true});
- viewport.addEventListener('touchend',e=>{
-   if(!touch||!e.changedTouches.length)return;
-   const dx=e.changedTouches[0].clientX-touch.x,dy=e.changedTouches[0].clientY-touch.y;
-   touch=null;const a=axis(),delta=a==='x'?dx:dy;
-   if(Math.abs(delta)<18)return;
-   const reverse=a==='x'?reverseX.checked:reverseY.checked;
-   const direction=(delta>0?1:-1)*(reverse?-1:1);
-   viewport.scrollBy({[a==='x'?'left':'top']:-direction*Math.abs(delta)*Number(speed.value)*0.8,behavior:'smooth'});
- },{passive:true});
+ // Let Android handle touch scrolling natively. A second synthetic swipe here
+ // would apply the gesture twice and make scrolling unpredictable.
  const observer=new IntersectionObserver(entries=>{
    for(const entry of entries)if(entry.isIntersecting){current=Number(entry.target.dataset.page);readout.textContent='Page '+current+' / '+count}
  },{root:viewport,threshold:0.55});
@@ -104,6 +97,7 @@ button{cursor:pointer}.readout{color:var(--muted);margin-left:auto}
 
 def register_viewer(app):
     app.register_blueprint(viewer_bp)
+    register_capture(app)
 
 
 @viewer_bp.get("/viewer")
@@ -119,10 +113,15 @@ def upload_pdf():
     SESSION_ROOT.mkdir(parents=True, exist_ok=True)
     token = uuid4().hex
     target = SESSION_ROOT / (token + ".pdf")
-    item.save(target)
-    if target.stat().st_size > MAX_PDF_BYTES:
-        target.unlink(missing_ok=True)
-        abort(413, "PDF exceeds the 100 MB limit.")
+    with target.open("wb") as output:
+        total = 0
+        while chunk := item.stream.read(1024 * 1024):
+            total += len(chunk)
+            if total > MAX_PDF_BYTES:
+                output.close()
+                target.unlink(missing_ok=True)
+                abort(413, "PDF exceeds the 100 MB limit.")
+            output.write(chunk)
     try:
         with fitz.open(target) as doc:
             if not doc.is_pdf or len(doc) < 1 or len(doc) > MAX_PAGES:
