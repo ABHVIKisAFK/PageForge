@@ -36,7 +36,7 @@ def search_roots():
 
 def _natural_key(path):
     return [(0, int(part)) if part.isdigit() else (1, part.casefold())
-            for part in re.split(r"(\\d+)", str(path))]
+            for part in re.split(r"(\d+)", str(path))]
 
 
 def find_files(query, roots=None):
