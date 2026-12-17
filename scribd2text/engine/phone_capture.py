@@ -381,6 +381,9 @@ def capture_viewer(
                 if progress:
                     progress(index, len(unique_images), "capturing")
                 previous_signature = signature
+                if stop_event is not None and stop_event.is_set():
+                    stopped_by_user, stop_reason = True, "stopped_by_user"
+                    break
                 _rish(f"input swipe {swipe_start_x} {swipe_y} {swipe_end_x} {swipe_y} 320", timeout=8)
 
                 elapsed = time.monotonic() - cycle_started
@@ -404,9 +407,8 @@ def capture_viewer(
             records: list[dict] = []
             previous_text = ""
             for saved in unique_images:
-                if stop_event is not None and stop_event.is_set():
-                    stopped_by_user, stop_reason = True, "stopped_by_user"
-                    break
+                # Stop ends further screen capture, not OCR of pages already saved.
+                # Otherwise a quick Stop can discard every captured page.
                 with Image.open(saved) as image:
                     text, confidence = image_to_text(image.convert("RGB"), language)
                 text = clean_text(text)
