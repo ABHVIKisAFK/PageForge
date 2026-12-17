@@ -52,8 +52,8 @@ def test_original_pdf_rejects_empty_input(tmp_path):
 
 
 def test_original_pdf_preserves_each_page_aspect_ratio(tmp_path):
-    wide = tmp_path / "wide.png"
-    tall = tmp_path / "tall.png"
+    wide = tmp_path / "page_1_wide.png"
+    tall = tmp_path / "page_2_tall.png"
     Image.new("RGB", (200, 100), "red").save(wide)
     Image.new("RGB", (100, 200), "blue").save(tall)
     output = export_original_pdf([wide, tall], tmp_path / "aspect.pdf")
