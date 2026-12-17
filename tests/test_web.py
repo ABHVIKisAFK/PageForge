@@ -247,3 +247,17 @@ def test_phone_start_runs_local_capture_and_exports(tmp_path, monkeypatch):
     original_pdf = tmp_path / "output" / f"{job_id}.pdf"
     assert original_pdf.is_file()
     assert original_pdf.read_bytes().startswith(b"%PDF-")
+
+
+
+def test_phone_calibration_status_reports_shizuku_timeout_as_service_unavailable(monkeypatch):
+    from scribd2text.engine.phone_capture import PhoneCaptureError
+
+    def fail_screen_size():
+        raise PhoneCaptureError("Shizuku command failed: Request timeout")
+
+    monkeypatch.setattr(web, "_screen_size", fail_screen_size)
+    response = web.app.test_client().get("/phone/calibration-status")
+    assert response.status_code == 503
+    assert response.json["shizuku_unavailable"] is True
+    assert "Request timeout" in response.json["error"]

@@ -248,7 +248,12 @@ def _phone_worker(job_id, url, language):
 @app.get("/phone/calibration-status")
 def phone_calibration_status():
     from .engine.phone_capture import _calibration_path, load_button_calibration
-    width, height = _screen_size()
+    try:
+        width, height = _screen_size()
+    except PhoneCaptureError as exc:
+        # The overlay polls this endpoint. A temporary Shizuku timeout should
+        # be reported as a recoverable bridge error, not an unhandled Flask 500.
+        return jsonify(error=str(exc), shizuku_unavailable=True), 503
     path = _calibration_path()
     try:
         stored = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
