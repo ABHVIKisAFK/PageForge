@@ -217,7 +217,9 @@ public class SavedFilesActivity extends Activity {
         TextView t=new TextView(this); t.setText(value); t.setTextSize(size); t.setTextColor(color);
         t.setTypeface(Typeface.createFromAsset(getAssets(),"fonts/manrope_variable.ttf")); return t;
     }
-    private GradientDrawable gradient(int[] colors) { return new GradientDrawable(GradientDrawable.Orientation.TL_BR,colors); }\n    private GradientDrawable gradientRound(int[] colors,int radius) { GradientDrawable d=gradient(colors); d.setCornerRadius(radius); return d; }\n    private GradientDrawable roundRect(int color,int radius) {
+    private GradientDrawable gradient(int[] colors) { return new GradientDrawable(GradientDrawable.Orientation.TL_BR,colors); }
+    private GradientDrawable gradientRound(int[] colors,int radius) { GradientDrawable d=gradient(colors); d.setCornerRadius(radius); return d; }
+    private GradientDrawable roundRect(int color,int radius) {
         GradientDrawable d=new GradientDrawable(); d.setColor(color); d.setCornerRadius(radius); return d;
     }
     private String formatSize(long bytes) {
