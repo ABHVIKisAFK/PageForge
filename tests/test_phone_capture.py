@@ -121,8 +121,8 @@ def test_capture_viewer_scrolls_ocr_and_stops_at_bottom(tmp_path, monkeypatch):
 
     assert len(doc.pages) == 3
     assert doc.pages[1].text == "Middle content"
-    assert doc.metadata["viewer_page_labels"] == ["1/3", "3/3"]
-    assert doc.metadata["page_sequence_check"]["missing_labels"] == [2]
+    assert doc.metadata["viewer_page_labels"] == []
+    assert doc.metadata["page_sequence_check"]["status"] == "not_used_fullscreen_mode"
     assert len(swipe_commands) == 6
     assert all(command == "input tap 900 2200" for command in swipe_commands)
     assert doc.metadata["end_detection"] == "three consecutive unchanged full-screen captures"
