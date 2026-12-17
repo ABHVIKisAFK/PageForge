@@ -81,7 +81,7 @@ public class PillService extends Service {
         actionButton = new TextView(this);
         actionButton.setTextColor(Color.rgb(12, 15, 24));
         actionButton.setTextSize(13);
-        actionButton.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        actionButton.setTypeface(appFont(true));
         actionButton.setPadding(dp(16), dp(9), dp(16), dp(9));
         GradientDrawable actionBg = new GradientDrawable();
         actionBg.setColors(new int[]{Color.rgb(157, 174, 255), Color.rgb(91, 211, 198)});
@@ -197,7 +197,7 @@ public class PillService extends Service {
 
     private Typeface appFont(boolean bold) {
         try {
-            return Typeface.create(Typeface.createFromAsset(getAssets(), "fonts/manrope_variable.ttf"),
+            return Typeface.create(Typeface.createFromAsset(getAssets(), "fonts/hubhead.otf"),
                     bold ? Typeface.BOLD : Typeface.NORMAL);
         } catch (RuntimeException missingFont) {
             return Typeface.create("sans-serif", bold ? Typeface.BOLD : Typeface.NORMAL);

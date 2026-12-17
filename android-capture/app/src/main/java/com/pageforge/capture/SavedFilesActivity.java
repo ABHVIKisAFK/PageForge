@@ -219,7 +219,7 @@ public class SavedFilesActivity extends Activity {
     }
     private Typeface appFont(boolean bold) {
         try {
-            return Typeface.create(Typeface.createFromAsset(getAssets(),"fonts/manrope_variable.ttf"),
+            return Typeface.create(Typeface.createFromAsset(getAssets(),"fonts/hubhead.otf"),
                     bold ? Typeface.BOLD : Typeface.NORMAL);
         } catch (RuntimeException missingFont) {
             return Typeface.create("sans-serif", bold ? Typeface.BOLD : Typeface.NORMAL);

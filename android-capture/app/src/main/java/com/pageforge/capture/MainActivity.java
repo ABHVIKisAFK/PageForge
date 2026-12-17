@@ -216,7 +216,7 @@ public class MainActivity extends Activity {
 
     private Typeface font(boolean bold) {
         try {
-            Typeface face = Typeface.createFromAsset(getAssets(), "fonts/manrope_variable.ttf");
+            Typeface face = Typeface.createFromAsset(getAssets(), "fonts/hubhead.otf");
             return Typeface.create(face, bold ? Typeface.BOLD : Typeface.NORMAL);
         } catch (RuntimeException missingFont) {
             return Typeface.create("sans-serif", bold ? Typeface.BOLD : Typeface.NORMAL);
