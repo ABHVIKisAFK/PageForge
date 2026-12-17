@@ -74,7 +74,7 @@ public class PillService extends Service {
         label.setTextColor(Color.rgb(235, 239, 249));
         label.setTextSize(11);
         label.setLetterSpacing(0.08f);
-        label.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        label.setTypeface(Typeface.create(getResources().getFont(R.font.inter_variable), Typeface.BOLD));
         container.addView(label);
 
         actionButton = new TextView(this);
