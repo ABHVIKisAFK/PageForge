@@ -398,6 +398,9 @@ public class CaptureService extends Service {
         NotificationManager manager =
                 (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (manager != null) {
+            if (!ongoing) {
+                manager.cancel(NOTIFICATION_ID);
+            }
             manager.notify(ongoing ? NOTIFICATION_ID : RESULT_NOTIFICATION_ID, notification);
         }
         if (ongoing) {
