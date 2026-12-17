@@ -49,9 +49,9 @@ button{cursor:pointer}.readout{color:var(--muted);margin-left:auto}
 <nav class="toolbar"><a href="/">PageForge</a>
 <label>Layout <select id="layout"><option value="vertical">Vertical</option><option value="horizontal">Horizontal</option></select></label>
 <label><input id="snap" type="checkbox"> Page snap</label>
-<label><input id="reverseX" type="checkbox"> Reverse left/right</label>
-<label><input id="reverseY" type="checkbox"> Reverse up/down</label>
-<label>Speed <input id="speed" type="range" min="1" max="5" value="2"></label>
+<label><input id="reverseX" type="checkbox"> Reverse wheel left/right</label>
+<label><input id="reverseY" type="checkbox"> Reverse wheel up/down</label>
+<label>Wheel speed <input id="speed" type="range" min="1" max="5" value="2"></label>
 <button id="prev" type="button">← Previous</button><button id="next" type="button">Next →</button>
 <span class="readout" id="readout">Page 1 / {{count}}</span></nav>
 <div id="viewport"><div id="pages"></div></div>
