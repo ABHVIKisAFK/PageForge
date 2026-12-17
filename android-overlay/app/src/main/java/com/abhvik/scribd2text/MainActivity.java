@@ -26,7 +26,7 @@ public class MainActivity extends Activity {
         root.addView(title);
         TextView info = new TextView(this);
         info.setPadding(0, 18, 0, 22);
-        info.setText("Start the local Termux bridge first:\\n\\npython -m scribd2text.web\\n\\nKeep it running, open your document in Scribd, switch to full-screen, then enable the overlay below. The floating pill provides Calibrate, Extract and Stop.");
+        info.setText("Start the local Termux bridge first:\\n\\npython -m scribd2text.web\\n\\nKeep it running, open your document in Scribd, switch to full-screen, then enable the overlay below. The floating pill provides Extract and Stop. Page turns use an automatic left swipe; no button calibration is needed.");
         root.addView(info);
         Button start = new Button(this);
         start.setText("Enable floating controls");

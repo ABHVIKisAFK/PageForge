@@ -40,7 +40,7 @@ public class FloatingOverlayService extends Service {
     private View panel;
     private View calibrationLayer;
     private TextView pillText;
-    private String jobId;
+    private volatile String jobId;
     private boolean calibrating = false;
     private String lastMismatchProfile = "";
     private final Runnable profileCheck = new Runnable() {
@@ -118,7 +118,6 @@ public class FloatingOverlayService extends Service {
         if (panel != null) { wm.removeView(panel); panel = null; return; }
         LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setPadding(12, 10, 12, 10);
         box.setBackground(shape(Color.rgb(22, 29, 46), 24));
-        addAction(box, "Calibrate next-page button", this::beginCalibration);
         addAction(box, "Extract current document", this::startCapture);
         addAction(box, "Stop capture", this::stopCapture);
         addAction(box, "Hide controls", () -> { if (panel != null) { wm.removeView(panel); panel = null; } });
@@ -133,44 +132,9 @@ public class FloatingOverlayService extends Service {
         parent.addView(b); b.setOnClickListener(v -> { if (panel != null) { wm.removeView(panel); panel = null; } action.run(); });
     }
 
-    private void beginCalibration() {
-        if (calibrating) return;
-        calibrating = true;
-        FrameLayout layer = new FrameLayout(this);
-        layer.setBackgroundColor(Color.argb(1, 0, 0, 0));
-        TextView hint = new TextView(this);
-        hint.setText("Tap the next-page button on the document"); hint.setTextColor(Color.WHITE);
-        hint.setTextSize(14); hint.setPadding(18, 12, 18, 12); hint.setBackground(shape(Color.rgb(25, 35, 55), 28));
-        FrameLayout.LayoutParams hp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        hp.topMargin = 48; layer.addView(hint, hp);
-        layer.setOnTouchListener((v, event) -> {
-            if (event.getAction() == MotionEvent.ACTION_UP) {
-                int x = Math.round(event.getRawX()); int y = Math.round(event.getRawY());
-                removeCalibrationLayer();
-                new Thread(() -> calibrate(x, y)).start();
-                return true;
-            }
-            return true;
-        });
-        WindowManager.LayoutParams lp = params(-1, -1, WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
-        lp.gravity = Gravity.TOP | Gravity.START;
-        calibrationLayer = layer; wm.addView(layer, lp);
-    }
-
     private void removeCalibrationLayer() {
         if (calibrationLayer != null) { try { wm.removeView(calibrationLayer); } catch (Exception ignored) {} calibrationLayer = null; }
         calibrating = false;
-    }
-
-    private void calibrate(int x, int y) {
-        try {
-            JSONObject result = post("/phone/calibrate", new JSONObject().put("x", x).put("y", y));
-            handler.post(() -> {
-                lastMismatchProfile = result.optInt("width") + "x" + result.optInt("height");
-                toast("Calibrated " + result.optString("orientation") + " button position");
-            });
-        } catch (Exception e) { handler.post(() -> toast("Calibration failed: " + e.getMessage())); }
     }
 
     private void startCapture() {
@@ -182,9 +146,7 @@ public class FloatingOverlayService extends Service {
                 pollJob();
             } catch (Exception e) {
                 String message = e.getMessage() == null ? "Bridge unavailable" : e.getMessage();
-                if (message.toLowerCase().contains("needs calibration") || message.toLowerCase().contains("recalibrate")) {
-                    handler.post(() -> { toast("Display changed. Calibrate the button again."); beginCalibration(); });
-                } else handler.post(() -> toast(message));
+                handler.post(() -> toast(message));
             }
         }).start();
     }
@@ -193,8 +155,10 @@ public class FloatingOverlayService extends Service {
         String current = jobId;
         if (current == null) { toast("No capture is running"); return; }
         new Thread(() -> {
-            try { post("/phone/stop/" + current, new JSONObject()); }
-            catch (Exception e) { handler.post(() -> toast("Stop failed: " + e.getMessage())); }
+            try {
+                post("/phone/stop/" + current, new JSONObject());
+                handler.post(() -> toast("Stop requested. Saving captured pages..."));
+            } catch (Exception e) { handler.post(() -> toast("Stop failed: " + e.getMessage())); }
         }).start();
     }
 
@@ -204,6 +168,7 @@ public class FloatingOverlayService extends Service {
             try {
                 JSONObject state = get("/phone/status/" + current);
                 String status = state.optString("status");
+                if ("stopping".equals(status)) handler.post(() -> pillText.setText("..."));
                 if ("complete".equals(status) || "error".equals(status)) {
                     jobId = null;
                     handler.post(() -> { pillText.setText("S2T"); toast("complete".equals(status) ? "Capture finished. Check Termux output folder." : "Capture failed: " + state.optString("error")); });

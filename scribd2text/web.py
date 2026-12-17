@@ -19,7 +19,7 @@ from .engine.ingestion import (
 from .engine.page_import import read_page_export
 from .engine.visual import read_image_sequence, VisualSequenceError
 from .engine.phone_capture import (capture_viewer, _validate_viewer_url, PhoneCaptureError,
-                                   _screen_size, save_button_calibration)
+                                   _screen_size)
 from .exporters.txt import export_txt
 from .exporters.docx import export_docx
 from .exporters.pdf import export_pdf
@@ -228,11 +228,11 @@ def _phone_worker(job_id, url, language):
                 stop_event=_PHONE_STOP_EVENTS[job_id],
             )
             export_original_pdf(Path(capture_dir).glob("*.png"), pdf_target)
-            # OCR the final PDF so TXT is generated from the retained visual file.
-            pdf_document = read_pdf(pdf_target, language=language, dpi=180)
-            export_txt(pdf_document, txt_target)
+            # capture_viewer already OCRs the pages. Reuse its text instead of
+            # OCRing the full PDF again, which made Stop appear stuck.
+            export_txt(doc, txt_target)
         job.update(
-            status="complete", pages=len(pdf_document.pages), characters=len(pdf_document.text),
+            status="complete", pages=len(doc.pages), characters=len(doc.text),
             download_txt=f"/download/{txt_target.name}",
             download_pdf=f"/download/{pdf_target.name}",
             original_pages=doc.metadata.get("original_capture_pages", 0),
@@ -327,6 +327,7 @@ def phone_stop(job_id):
     if event is None:
         return jsonify(error="Stop control is unavailable for this job."), 409
     event.set()
+    _PHONE_JOBS[job_id].update(status="stopping", phase="stopping")
     return jsonify(status="stop_requested")
 
 @app.get("/phone/status/<job_id>")

@@ -302,16 +302,11 @@ def capture_viewer(
     if not 0.5 <= scroll_wait <= 8:
         raise PhoneCaptureError("The capture cycle must be between 0.5 and 8 seconds.")
     width, height = _screen_size()
-    if button_position is None:
-        button_position = load_button_calibration(width, height)
-    if button_position is None:
-        raise PhoneCaptureError(
-            f"The next-page button needs calibration for this {_orientation(width, height)} "
-            f"display ({width}x{height}). Open the document full-screen and calibrate it first."
-        )
-    button_x, button_y = button_position
-    if not (0 <= button_x < width and 0 <= button_y < height):
-        raise PhoneCaptureError("The calibrated next-page button is outside the current screen. Recalibrate.")
+    # Scribd's full-screen book viewer advances with a leftward swipe.
+    # Derive coordinates from the live display size; no button calibration is needed.
+    swipe_start_x = int(width * 0.82)
+    swipe_end_x = int(width * 0.18)
+    swipe_y = int(height * 0.52)
 
     if open_viewer:
         opener = shutil.which("termux-open-url")
@@ -358,10 +353,10 @@ def capture_viewer(
                 cycle_started = time.monotonic()
                 current_width, current_height = _screen_size()
                 if (current_width, current_height) != (width, height):
-                    raise PhoneCaptureError(
-                        "Display resolution or orientation changed during capture. "
-                        "Stop and recalibrate the next-page button before continuing."
-                    )
+                    width, height = current_width, current_height
+                    swipe_start_x = int(width * 0.82)
+                    swipe_end_x = int(width * 0.18)
+                    swipe_y = int(height * 0.52)
                 image_path = root / f"screen_{index:04d}.png"
                 _capture_png(image_path)
                 if not _is_scribd_foreground():
@@ -386,7 +381,7 @@ def capture_viewer(
                 if progress:
                     progress(index, len(unique_images), "capturing")
                 previous_signature = signature
-                _rish(f"input tap {button_x} {button_y}", timeout=8)
+                _rish(f"input swipe {swipe_start_x} {swipe_y} {swipe_end_x} {swipe_y} 320", timeout=8)
 
                 elapsed = time.monotonic() - cycle_started
                 if elapsed > scroll_wait:
@@ -409,6 +404,9 @@ def capture_viewer(
             records: list[dict] = []
             previous_text = ""
             for saved in unique_images:
+                if stop_event is not None and stop_event.is_set():
+                    stopped_by_user, stop_reason = True, "stopped_by_user"
+                    break
                 with Image.open(saved) as image:
                     text, confidence = image_to_text(image.convert("RGB"), language)
                 text = clean_text(text)
@@ -444,8 +442,9 @@ def capture_viewer(
             "viewer_page_labels": [],
             "page_sequence_check": {"status": "not_used_fullscreen_mode", "missing_labels": [], "duplicates": []},
             "capture_log": records,
-            "button_position": {"x": button_x, "y": button_y, "width": width, "height": height,
-                             "orientation": _orientation(width, height)},
+            "page_turn_gesture": {"type": "swipe_left", "start_x": swipe_start_x,
+                                  "end_x": swipe_end_x, "y": swipe_y,
+                                  "width": width, "height": height},
             "stopped_by_user": stopped_by_user,
             "stop_reason": stop_reason,
             "end_detection": "three consecutive unchanged full-screen captures",
