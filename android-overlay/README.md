@@ -1,18 +1,19 @@
-# Scribd2Text Android floating overlay
+# Legacy Android overlay
 
-This is a small native Android companion for the Termux capture engine. It does not access Scribd app storage or hidden viewer APIs. It only asks the local Termux bridge to capture the visible screen using the existing Shizuku-based screenshot path.
+This directory contains the experimental Android floating-overlay companion for the original Scribd2Text prototype. It is **not required** for PageForge's general image-to-PDF or OCR workflows.
 
-## Current workflow
+## Supported PageForge workflows
 
-1. Start the local bridge in Termux with `python -m scribd2text.web`.
-2. Open the document you are authorised to reproduce in Scribd and switch to full-screen.
-3. Open Scribd2Text Overlay and grant **Display over other apps**.
-4. Tap the floating S2T pill, then **Calibrate next-page button**. Tap the visible next-page control. The overlay records the raw screen coordinate and asks the Termux bridge to perform that same visible UI tap.
-5. Tap **Extract current document**. The service checks that the display profile still matches calibration. If resolution or orientation changes, it asks for calibration again.
-6. Use **Stop capture** at any time. Outputs are written to Termux's Scribd2Text output folder.
+For general document conversion, use the local web interface or CLI with files you already have permission to process:
 
-The capture loop targets a 1.5-second start-to-start cycle. OCR is deferred until the capture loop ends so OCR does not hold up page turns. If screenshot or tap commands themselves exceed 1.5 seconds, the run records a cycle overrun. Secure-screen blanking is not bypassed.
+- Select one or more local images and export an image-preserving PDF.
+- OCR local images or scanned PDFs into DOCX, searchable PDF, TXT or JSON.
+- Use numbered filenames to preserve page order when processing a folder.
 
-## Build
+See the root [README](../README.md) for installation and usage.
 
-The GitHub Actions workflow builds a debug APK and uploads it as an artifact. The app expects the Termux Flask bridge at `127.0.0.1:8765` and Shizuku/rish to be configured in Termux.
+## Legacy status
+
+The overlay and its Shizuku bridge are retained for compatibility while the project is being refactored. They are experimental and are not part of the supported general-purpose conversion path. This project does not provide workflows for bypassing secure-screen restrictions, DRM, subscriptions, or access controls, and should not be used to automate copying from third-party document viewers.
+
+Do not assume the overlay is stable across Android versions, OEM builds, screen sizes, or permission changes. The local image/PDF workflows do not depend on it.
