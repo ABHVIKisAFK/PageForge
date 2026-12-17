@@ -52,7 +52,7 @@ public class CaptureService extends Service {
     private ImageReader imageReader;
     private HandlerThread captureThread;
     private Handler captureHandler;
-    private long intervalMs = 2000;
+    private long intervalMs = 1500;
     private long lastSavedAt;
     private long lastImageHash = Long.MIN_VALUE;
     private String sessionFolder;
@@ -87,7 +87,7 @@ public class CaptureService extends Service {
             return START_NOT_STICKY;
         }
 
-        intervalMs = Math.max(1000, intent.getLongExtra(EXTRA_INTERVAL_MS, 2000));
+        intervalMs = Math.max(1500, intent.getLongExtra(EXTRA_INTERVAL_MS, 1500));
         sessionFolder = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
         createNotificationChannel();
         startForeground(NOTIFICATION_ID, buildNotification());
@@ -105,6 +105,7 @@ public class CaptureService extends Service {
             }
             projection.registerCallback(projectionCallback, captureHandler);
             startVirtualDisplay();
+            notifyPill(PillService.ACTION_CAPTURE_STARTED);
         } catch (Exception error) {
             Log.e(TAG, "Unable to start screen capture", error);
             stopCapture();
@@ -307,6 +308,20 @@ public class CaptureService extends Service {
         }
     }
 
+    private void notifyPill(String action) {
+        Intent update = new Intent(this, PillService.class);
+        update.setAction(action);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(update);
+            } else {
+                startService(update);
+            }
+        } catch (Exception error) {
+            Log.w(TAG, "Could not update floating pill state", error);
+        }
+    }
+
     private void stopCapture() {
         if (stopping) {
             return;
@@ -336,6 +351,7 @@ public class CaptureService extends Service {
             captureThread = null;
             captureHandler = null;
         }
+        notifyPill(PillService.ACTION_CAPTURE_STOPPED);
         stopForeground(true);
         stopSelf();
     }
