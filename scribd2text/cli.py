@@ -5,7 +5,7 @@ import sys
 import tempfile
 from urllib.parse import urlparse
 
-from .engine.ingestion import read_pdf, read_image, download_public_pdf, IngestionError
+from .engine.ingestion import read_pdf, read_image, download_public_pdf, IngestionError, IMAGE_SUFFIXES
 from .engine.batch import batch_convert
 from .engine.quality import assess_document
 from .engine.doctor import diagnose
@@ -53,6 +53,10 @@ def build_parser():
     visual_extract.add_argument("-o", "--output")
     visual_extract.add_argument("--lang", default="eng")
 
+    image_pdf = sub.add_parser("images-to-pdf", help="Combine local page images into a visual PDF without OCR.")
+    image_pdf.add_argument("source", help="Folder containing ordered page images.")
+    image_pdf.add_argument("-o", "--output", help="Output PDF path.")
+
     inspect = sub.add_parser("inspect", help="Check extraction quality without exporting.")
     inspect.add_argument("source")
     inspect.add_argument("--no-ocr", action="store_true")
@@ -94,6 +98,22 @@ def build_parser():
 def main(argv=None):
     args = build_parser().parse_args(argv)
     try:
+        if args.command == "images-to-pdf":
+            source_dir = Path(args.source)
+            if not source_dir.is_dir():
+                raise ValueError(f"Image folder does not exist: {source_dir}")
+            images = [
+                path for path in source_dir.iterdir()
+                if path.is_file() and path.suffix.lower() in IMAGE_SUFFIXES
+            ]
+            output = Path(args.output) if args.output else _default_output(
+                Path(source_dir.name), "pdf"
+            )
+            export_original_pdf(images, output)
+            print(f"Done: {output.resolve()}")
+            print(f"Original image pages: {len(images)} | OCR: not run")
+            return 0
+
         if args.command == "phone":
             def report_progress(screen, segments):
                 print(f"Captured screen {screen} · {segments} text segment(s)", flush=True)
