@@ -71,6 +71,7 @@ public class CaptureService extends Service {
     private final AtomicInteger callbackCount = new AtomicInteger(0);
     private String sessionFolder;
     private boolean stopping;
+    private boolean autoScrollActive;
 
     private final MediaProjection.Callback projectionCallback =
             new MediaProjection.Callback() {
@@ -119,6 +120,10 @@ public class CaptureService extends Service {
             }
             projection.registerCallback(projectionCallback, captureHandler);
             startVirtualDisplay();
+            autoScrollActive = AutoScrollAccessibilityService.startAutoScroll();
+            Log.i(TAG, autoScrollActive
+                    ? "Automatic downward scrolling started."
+                    : "Automatic scrolling unavailable. Enable PageForge Auto Scroll in Accessibility settings.");
             notifyPill(PillService.ACTION_CAPTURE_STARTED);
         } catch (Exception error) {
             Log.e(TAG, "Unable to start screen capture", error);
@@ -486,8 +491,8 @@ public class CaptureService extends Service {
         }
         builder.setSmallIcon(android.R.drawable.ic_menu_camera)
                 .setContentTitle("PageForge capture is running")
-                .setContentText("Saved " + savedCount.get()
-                        + " images. Stop when you have finished scrolling.")
+                .setContentText("Saved " + savedCount.get() + " images. "
+                        + (autoScrollActive ? "Automatic scrolling is active." : "Automatic scrolling is off. Enable it in Accessibility settings."))
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .addAction(new Notification.Action.Builder(
@@ -519,6 +524,8 @@ public class CaptureService extends Service {
     }
 
     private void stopCapture() {
+        AutoScrollAccessibilityService.stopAutoScroll();
+        autoScrollActive = false;
         synchronized (captureLock) {
             if (stopping) {
                 return;
