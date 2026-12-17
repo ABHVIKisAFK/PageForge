@@ -30,6 +30,7 @@ jobs:
           mkdir -p android-capture/app/src/main/assets/fonts
           curl -fL --retry 3 "https://raw.githubusercontent.com/google/fonts/main/ofl/manrope/Manrope%5Bwght%5D.ttf" -o android-capture/app/src/main/assets/fonts/manrope_variable.ttf
           curl -fL --retry 3 "https://raw.githubusercontent.com/google/fonts/main/ofl/manrope/OFL.txt" -o android-capture/app/src/main/assets/OFL-Manrope.txt
+          test "$(stat -c%s android-capture/app/src/main/assets/fonts/manrope_variable.ttf)" -gt 100000
       - name: Build debug APK
         shell: bash
         run: |
@@ -44,6 +45,20 @@ jobs:
             fi
           done
           exit 1
+      - name: Validate APK contents and signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="android-capture/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          test "$(stat -c%s "$APK")" -gt 120000
+          unzip -t "$APK"
+          unzip -l "$APK" | grep -q 'assets/fonts/manrope_variable.ttf'
+          unzip -l "$APK" | grep -q 'classes2.dex'
+          unzip -p "$APK" classes2.dex | strings | grep -q 'Lcom/pageforge/capture/CaptureService;'
+          unzip -p "$APK" classes2.dex | strings | grep -q 'Lcom/pageforge/capture/AutoScrollAccessibilityService;'
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          echo "APK validation passed: $(stat -c%s "$APK") bytes"
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
