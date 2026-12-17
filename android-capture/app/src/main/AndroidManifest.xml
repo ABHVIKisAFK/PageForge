@@ -9,7 +9,7 @@
         android:allowBackup="false"
         android:label="PageForge Capture"
         android:supportsRtl="true"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        android:theme="@android:style/Theme.Material.NoActionBar">
         <activity
             android:name=".MainActivity"
             android:exported="true">
@@ -22,7 +22,7 @@
             android:name=".ProjectionPermissionActivity"
             android:excludeFromRecents="true"
             android:exported="false"
-            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+            android:theme="@android:style/Theme.Material.NoActionBar" />
         <service
             android:name=".CaptureService"
             android:exported="false"
