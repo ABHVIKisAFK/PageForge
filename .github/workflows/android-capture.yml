@@ -54,7 +54,7 @@ jobs:
           unzip -t "$APK"
           unzip -l "$APK" | grep 'assets/fonts/hubhead.otf' >/dev/null
 
-          DEX_FILES="$(unzip -Z1 "$APK" | grep -E '^classes([0-9]+)?\.dex || true)"
+          DEX_FILES="$(unzip -Z1 "$APK" | grep -E '^classes([0-9]+)?\.dex$' || true)"
           test -n "$DEX_FILES"
           echo "DEX files found:"
           printf '%s\\n' "$DEX_FILES"
