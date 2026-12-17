@@ -284,9 +284,9 @@ def capture_viewer(
 ) -> Document:
     """Capture full-screen visible pages on a fixed 1.5-second tap/capture cycle.
 
-    Page labels are deliberately ignored. A page is retained only when its
-    downsampled full-screen signature differs materially from the previous one.
-    The next-page button must be calibrated for the exact current display profile.
+    Page labels are ignored. Capture, compare, save and tap happen in the timed
+    loop. OCR is deliberately deferred until capture finishes so OCR cannot
+    stretch the page-turn cycle.
     """
     if open_viewer:
         url = _validate_viewer_url(url or "")
@@ -323,29 +323,28 @@ def capture_viewer(
                 raise PhoneCaptureError(opened.stderr.strip() or "Could not return the viewer to the foreground.")
 
     time.sleep(0.3)
-    pages: list[Page] = []
-    records: list[dict] = []
     original_pages = Path(original_pages_dir) if original_pages_dir is not None else None
     if original_pages is not None:
         original_pages.mkdir(parents=True, exist_ok=True)
-    previous_signature = None
-    previous_text = ""
-    unchanged_cycles = 0
-    seen_image_hashes: set[str] = set()
     stopped_by_user = False
     stop_reason = "max_screens"
     screens_seen = 0
+    unchanged_cycles = 0
+    cycle_overruns = 0
+    capture_records: list[dict] = []
 
     try:
         with tempfile.TemporaryDirectory(prefix="scribd2text-phone-") as temp:
             root = Path(temp)
+            previous_signature = None
+            unique_images: list[Path] = []
             for index in range(1, max_screens + 1):
                 if stop_event is not None and stop_event.is_set():
                     stopped_by_user, stop_reason = True, "stopped_by_user"
                     break
                 if not _is_scribd_foreground():
                     if progress:
-                        progress(screens_seen, len(pages), "waiting_for_scribd")
+                        progress(screens_seen, len(unique_images), "waiting_for_scribd")
                     time.sleep(0.2)
                     continue
 
@@ -361,44 +360,55 @@ def capture_viewer(
                 if changed:
                     unchanged_cycles = 0
                     digest = hashlib.sha256(image_path.read_bytes()).hexdigest()
-                    if digest not in seen_image_hashes:
-                        seen_image_hashes.add(digest)
+                    if not any(item["digest"] == digest for item in capture_records):
+                        saved = root / f"page_{len(unique_images) + 1:04d}.png"
+                        shutil.copy2(image_path, saved)
+                        unique_images.append(saved)
                         if original_pages is not None:
-                            shutil.copy2(image_path, original_pages / f"page_{len(pages) + 1:04d}.png")
-                        with Image.open(image_path) as image:
-                            text, confidence = image_to_text(image.convert("RGB"), language)
-                        text = clean_text(text)
-                        unique_text = _remove_overlap(previous_text, text) if previous_text else text
-                        if unique_text:
-                            page_number = len(pages) + 1
-                            pages.append(Page(page_number, unique_text, "android_fullscreen_screen_ocr", confidence))
-                            records.append({"screen": index, "characters": len(unique_text), "confidence": confidence})
-                            previous_text = text
+                            shutil.copy2(saved, original_pages / saved.name)
+                        capture_records.append({"screen": index, "digest": digest})
                 else:
                     unchanged_cycles += 1
 
                 if progress:
-                    progress(index, len(pages), "capturing")
+                    progress(index, len(unique_images), "capturing")
                 previous_signature = signature
-
-                # The calibrated tap advances the viewer. It is ordinary visible
-                # UI interaction and never attempts to bypass secure-screen protection.
                 _rish(f"input tap {button_x} {button_y}", timeout=8)
+
                 elapsed = time.monotonic() - cycle_started
-                remaining = scroll_wait - elapsed
-                deadline = time.monotonic() + max(0.0, remaining)
-                while time.monotonic() < deadline:
-                    if stop_event is not None and stop_event.is_set():
-                        stopped_by_user, stop_reason = True, "stopped_by_user"
-                        break
-                    time.sleep(min(0.05, max(0.0, deadline - time.monotonic())))
+                if elapsed > scroll_wait:
+                    cycle_overruns += 1
+                else:
+                    deadline = cycle_started + scroll_wait
+                    while time.monotonic() < deadline:
+                        if stop_event is not None and stop_event.is_set():
+                            stopped_by_user, stop_reason = True, "stopped_by_user"
+                            break
+                        time.sleep(min(0.05, max(0.0, deadline - time.monotonic())))
                 if stopped_by_user:
                     break
                 if unchanged_cycles >= 3:
                     stop_reason = "end_of_document_or_no_page_change"
                     break
+
+            # OCR happens after screen capture so it cannot delay the 1.5 s loop.
+            pages: list[Page] = []
+            records: list[dict] = []
+            previous_text = ""
+            for saved in unique_images:
+                with Image.open(saved) as image:
+                    text, confidence = image_to_text(image.convert("RGB"), language)
+                text = clean_text(text)
+                unique_text = _remove_overlap(previous_text, text) if previous_text else text
+                if unique_text:
+                    pages.append(Page(len(pages) + 1, unique_text, "android_fullscreen_screen_ocr", confidence))
+                    records.append({"screen_file": saved.name, "characters": len(unique_text), "confidence": confidence})
+                    previous_text = text
+
     except KeyboardInterrupt:
         stopped_by_user, stop_reason = True, "stopped_by_user"
+        pages = []
+        records = []
 
     if not pages:
         raise PhoneCaptureError(
@@ -414,6 +424,7 @@ def capture_viewer(
             "extraction": "user_authorised_android_visible_screen_ocr",
             "capture_mode": "fullscreen_only",
             "cycle_seconds": scroll_wait,
+            "cycle_overruns": cycle_overruns,
             "screen_count": screens_seen,
             "captured_segments": len(pages),
             "original_capture_pages": len(list(original_pages.glob("*.png"))) if original_pages else 0,
@@ -428,4 +439,3 @@ def capture_viewer(
             "note": "Full-screen visible screen captures; viewer page numbers are not used.",
         },
     )
-
