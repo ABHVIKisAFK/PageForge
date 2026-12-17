@@ -141,7 +141,6 @@ public class CaptureService extends Service {
         int densityDpi = metrics.densityDpi;
 
         imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3);
-        imageReader.setOnImageAvailableListener(this::captureLatestImage, captureHandler);
         virtualDisplay = projection.createVirtualDisplay(
                 "PageForgeCapture",
                 width,
@@ -152,6 +151,12 @@ public class CaptureService extends Service {
                 null,
                 captureHandler
         );
+        // Let Android return to the document app before the first frame is accepted.
+        captureHandler.postDelayed(() -> {
+            if (!stopping && imageReader != null) {
+                imageReader.setOnImageAvailableListener(this::captureLatestImage, captureHandler);
+            }
+        }, 1800);
         updateNotification();
     }
 
@@ -340,15 +345,15 @@ public class CaptureService extends Service {
 
                     String filename = "PageForge_" + sessionFolder + ".pdf";
                     ContentValues values = new ContentValues();
-                    values.put(MediaStore.Downloads.DISPLAY_NAME, filename);
-                    values.put(MediaStore.Downloads.MIME_TYPE, "application/pdf");
+                    values.put(MediaStore.MediaColumns.DISPLAY_NAME, filename);
+                    values.put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf");
                     values.put(
-                            MediaStore.Downloads.RELATIVE_PATH,
+                            MediaStore.MediaColumns.RELATIVE_PATH,
                             Environment.DIRECTORY_DOCUMENTS + "/PageForge/"
                     );
-                    values.put(MediaStore.Downloads.IS_PENDING, 1);
+                    values.put(MediaStore.MediaColumns.IS_PENDING, 1);
                     pdfUri = getContentResolver().insert(
-                            MediaStore.Downloads.EXTERNAL_CONTENT_URI, values
+                            MediaStore.Files.getContentUri("external"), values
                     );
                     if (pdfUri == null) {
                         throw new IllegalStateException("Android could not create the PDF file.");
@@ -361,7 +366,7 @@ public class CaptureService extends Service {
                         output.flush();
                     }
                     ContentValues ready = new ContentValues();
-                    ready.put(MediaStore.Downloads.IS_PENDING, 0);
+                    ready.put(MediaStore.MediaColumns.IS_PENDING, 0);
                     getContentResolver().update(pdfUri, ready, null, null);
                 } finally {
                     document.close();
@@ -375,7 +380,10 @@ public class CaptureService extends Service {
                 if (pdfUri != null) {
                     getContentResolver().delete(pdfUri, null, null);
                 }
-                postResultNotification("PDF creation failed. Captured PNGs are still saved.", false);
+                String reason = error.getMessage();
+                postResultNotification("PDF creation failed: "
+                        + (reason == null ? error.getClass().getSimpleName() : reason)
+                        + ". Captured PNGs are still saved.", false);
             } finally {
                 stopForeground(false);
                 stopSelf();
