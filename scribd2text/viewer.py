@@ -42,7 +42,7 @@ button{cursor:pointer}.readout{color:var(--muted);margin-left:auto}
 #pages.horizontal{flex-direction:row;align-items:flex-start;width:max-content;min-width:100%;min-height:100%;gap:14px}
 .page{display:block;max-width:min(100%,1100px);height:auto;background:white;box-shadow:0 5px 22px #0008}
 .horizontal .page{height:calc(100dvh - 100px);width:auto;max-width:none}
-.snap #pages{scroll-snap-type:y mandatory}.snap.horizontal #pages{scroll-snap-type:x mandatory}
+.snap{scroll-snap-type:y mandatory}.snap.horizontal{scroll-snap-type:x mandatory}
 .snap .page{scroll-snap-align:start}
 #pages img{content-visibility:auto}
 @media(max-width:600px){.toolbar{gap:6px;padding:8px}.toolbar label{font-size:12px}#viewport{height:calc(100dvh - 105px)}}
