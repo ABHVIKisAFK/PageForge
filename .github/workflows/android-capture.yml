@@ -52,10 +52,30 @@ jobs:
           test -s "$APK"
           test "$(stat -c%s "$APK")" -gt 120000
           unzip -t "$APK"
-          unzip -l "$APK" | grep -q 'assets/fonts/hubhead.otf'
-          unzip -l "$APK" | grep -q 'classes2.dex'
-          unzip -p "$APK" classes2.dex | strings | grep -q 'Lcom/pageforge/capture/CaptureService;'
-          unzip -p "$APK" classes2.dex | strings | grep -q 'Lcom/pageforge/capture/AutoScrollAccessibilityService;'
+          unzip -l "$APK" | grep 'assets/fonts/hubhead.otf' >/dev/null
+
+          DEX_FILES="$(unzip -Z1 "$APK" | grep -E '^classes([0-9]+)?\\.dex$' || true)"
+          test -n "$DEX_FILES"
+          echo "DEX files found:"
+          printf '%s\\n' "$DEX_FILES"
+
+          for CLASS in \
+            'Lcom/pageforge/capture/CaptureService;' \
+            'Lcom/pageforge/capture/AutoScrollAccessibilityService;'
+          do
+            FOUND=false
+            while IFS= read -r DEX; do
+              if unzip -p "$APK" "$DEX" | strings | grep -F "$CLASS" >/dev/null; then
+                FOUND=true
+                break
+              fi
+            done <<< "$DEX_FILES"
+            if [ "$FOUND" != true ]; then
+              echo "Missing required class: $CLASS"
+              exit 1
+            fi
+          done
+
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           echo "APK validation passed: $(stat -c%s "$APK") bytes"
       - name: Upload debug APK
