@@ -1,133 +1,121 @@
 # PageForge
 
-**A local-first document studio for combining page images, converting PDFs and extracting editable text.**
+**A local-first document tool for turning images and PDFs into PDFs, editable documents and extracted text.**
 
-PageForge runs on Android through Termux and on desktop Python. It processes files you supply. OCR runs locally through Tesseract; no cloud OCR account or AI API key is required.
+PageForge runs directly in the Termux terminal on Android or in a desktop terminal. Its built-in search screen needs no browser, floating-window app, cloud account or AI API key. OCR runs locally using Tesseract.
 
-The Python import package remains `scribd2text` for backwards compatibility. The product name and new commands are `pageforge`.
+## What it can do
 
-## What PageForge does
+- Combine multiple page images into one PDF while preserving their original appearance.
+- OCR images and scanned PDFs into searchable PDFs, Word documents, text files or JSON.
+- Extract existing text from ordinary PDFs.
+- Search your phone's shared storage for PDFs and images from the terminal.
+- Batch-convert folders of local files.
 
-| Workflow | Input | Output | Result |
-|---|---|---|---|
-| Image to PDF | PNG, JPG, TIFF, BMP or WebP images | PDF | Original image appearance, one image per page |
-| OCR image pages | One image or ordered image folder | DOCX, searchable PDF, TXT or JSON | Extracted text and page order |
-| PDF conversion | Text PDFs or scanned PDFs | DOCX, searchable PDF, TXT or JSON | Embedded text or OCR text |
-| Page-text import | Page-based JSON you may use | DOCX, PDF, TXT or JSON | Supplied text and page boundaries |
-| Saved HTML import | Local HTML file | DOCX, PDF, TXT or JSON | Visible semantic text |
+**Two PDF modes:** image-preserving PDF keeps the original page appearance but does not have selectable text. Searchable PDF runs OCR and creates selectable text.
 
-### Image-preserving PDF vs searchable PDF
+## Install on Android (Termux)
 
-- **Image-preserving PDF** embeds original images as PDF pages. It does not run OCR and its text is not selectable.
-- **Searchable-text PDF** exports extracted text into a clean document. OCR is used for scanned pages when available.
-
-## Install
-
-### Android / Termux
+Use the current Termux app from a trusted source such as F-Droid or the official Termux GitHub releases. Open Termux and paste this whole block:
 
 ```bash
 pkg update -y
-pkg install -y git termux-tools
-git clone https://github.com/ABHVIKisAFK/Scribd2text.git
-cd Scribd2text
+pkg install -y git python
+git clone https://github.com/ABHVIKisAFK/PageForge.git
+cd PageForge
 termux-setup-storage
 bash install_termux.sh
 ```
 
-If the GitHub repository is private, authenticate with an account that has access before cloning. Never put passwords or personal access tokens in clone URLs.
+If Android asks for storage permission, allow it so PageForge can find files in shared storage. The installer may take a few minutes.
 
-### Desktop
-
-Python 3.10 or newer:
+When it says installation is complete, start PageForge:
 
 ```bash
-python -m pip install -e ".[ocr,web]"
+pageforge
 ```
 
-For development:
+**That's the main interface.** A search prompt appears inside Termux. Type part of a PDF or image filename, choose a result, then choose the output format. No browser or extra app is needed.
+
+To start it again later, open Termux, go to the project folder and run:
 
 ```bash
-python -m pip install -e ".[ocr,web,dev]"
-python -m pytest -q
+cd ~/PageForge
+pageforge
 ```
 
-Tesseract must also be installed on the operating system for OCR. Check language packs with `tesseract --list-langs`. Common codes are `eng`, `hin` and `eng+hin`.
+If you installed it in a different folder, use that folder instead.
 
-## Web interface
+## Optional: browser interface
 
-Run `pageforge-web`, then open http://127.0.0.1:8765 on the same device.
-
-1. Select one PDF, one image, a page-text JSON file, or multiple page images.
-2. For multiple images, select them in the order they should appear.
-3. Choose the output format.
-4. Convert and download the result.
-
-The web interface accepts local uploads only. It binds to loopback, limits uploads to 100 MB, and removes per-job uploads after processing. Generated outputs are saved under PageForge.
-
-## Command line
-
-Convert one PDF or image:
+The terminal interface is the default and does not need a browser. If you prefer a local webpage, install the optional web component:
 
 ```bash
-pageforge extract ./scan.pdf --format docx
-pageforge extract ./photo.png --format txt --lang eng
+python -m pip install '.[web]'
+pageforge-web
 ```
 
-Combine a folder of images into a visual PDF without OCR:
+Then open `http://127.0.0.1:8765` in a browser on the same device. This is optional; normal PageForge use does not require it.
+
+## Desktop installation
+
+Requires Python 3.10 or newer and Tesseract for OCR.
 
 ```bash
+git clone https://github.com/ABHVIKisAFK/PageForge.git
+cd PageForge
+python -m pip install -e ".[ocr]"
+pageforge
+```
+
+Install Tesseract separately using your operating system's package manager. Check OCR language packs with `tesseract --list-langs`. Common language codes include `eng` and `hin`.
+
+## Command-line examples
+
+You can also run a command directly without opening the search screen:
+
+```bash
+# Extract a PDF into a Word document
+pageforge extract ./document.pdf --format docx
+
+# Convert one image to text
+pageforge extract ./photo.jpg --format txt
+
+# Combine a folder of page images into a visual PDF (no OCR)
 pageforge images-to-pdf ./pages --output ./pages.pdf
-```
 
-OCR an image folder (natural filename order):
-
-```bash
+# OCR a folder of page images
 pageforge visual extract ./pages --format docx
-```
 
-Inspect and batch convert:
-
-```bash
-pageforge inspect ./document.pdf
-pageforge doctor
+# Convert a folder of documents
 pageforge batch ./documents --format docx --recursive --resume
+
+# Check whether required components are installed
+pageforge doctor
 ```
 
-Import local files:
+## Where files are saved
 
-```bash
-pageforge import-pages ./pages.json --format pdf
-pageforge import-html ./saved-page.html --format docx
-```
+On Termux, generated files are saved in:
 
-The CLI also accepts direct public HTTPS PDF links. URL downloads are size-limited and checked against public IP addresses. The web interface does not fetch remote URLs.
+`~/storage/downloads/PageForge/`
 
-## Output locations
+On desktop, use the output path you provide or the default `output` folder.
 
-On Termux: `~/storage/downloads/PageForge/output`. On desktop, the web interface uses `~/PageForge/output`; CLI commands accept explicit output paths.
+## Supported input files
 
-## Project layout
+PDF, PNG, JPG/JPEG, TIFF, BMP and WebP. The terminal search screen looks for PDF and image files in the current folder, Termux shared storage and the Downloads folder.
 
-```text
-scribd2text/       Python package retained for import compatibility
-  engine/          PDF, image, OCR, page-sequence and quality logic
-  exporters/       PDF, image-PDF, DOCX, TXT and JSON writers
-  cli.py           PageForge CLI
-  web.py           Local-only browser interface
-tests/             Automated regression tests
-docs/              Architecture and troubleshooting
-android-overlay/   Archived experimental companion; not required
-```
+## Privacy and permissions
 
-## Permissions and privacy
-
-Use PageForge with files you own or are authorised to reproduce. Technical access does not automatically grant permission to copy a document. PageForge does not bypass DRM, subscriptions, secure-screen protections or access controls, and does not automate collection from third-party document viewers.
+Files are processed locally on your device. Use only documents you own or are authorised to reproduce. PageForge does not bypass DRM, subscriptions, secure-screen protections or access controls.
 
 ## Troubleshooting
 
-- **PDF has no selectable text:** you chose image-preserving PDF. Choose searchable PDF, DOCX or TXT for OCR.
-- **OCR is blank:** confirm Tesseract and the selected language data are installed.
-- **Page order is wrong:** reselect web uploads in the intended order. For CLI folders, use names such as `page_001.png`.
-- **Web interface does not open:** confirm the server is running and visit `127.0.0.1:8765` on the same device.
+- **No files appear in search:** run `termux-setup-storage`, grant Android storage permission, then restart Termux.
+- **OCR output is blank:** run `pageforge doctor` and check that Tesseract and the correct language pack are installed.
+- **PDF has no selectable text:** choose searchable PDF instead of image-preserving PDF.
+- **Installer cannot find a package:** run `termux-change-repo`, choose a working mirror, then rerun `bash install_termux.sh`.
+- **The search interface does not start:** run `cd ~/PageForge` and then `pageforge`.
 
-See [Architecture](docs/ARCHITECTURE.md) and [Troubleshooting](docs/TROUBLESHOOTING.md). Run checks with `python -m compileall -q scribd2text` and `python -m pytest -q`.
+See [Troubleshooting](docs/TROUBLESHOOTING.md) and [Architecture](docs/ARCHITECTURE.md).
