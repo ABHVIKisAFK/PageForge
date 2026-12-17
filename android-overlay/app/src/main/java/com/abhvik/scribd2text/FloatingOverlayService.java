@@ -182,20 +182,9 @@ public class FloatingOverlayService extends Service {
         }
     }
 
-    private void checkCalibrationProfile() {
-        new Thread(() -> {
-            try {
-                JSONObject state = get("/phone/calibration-status");
-                if (state.optBoolean("has_any_calibration") && !state.optBoolean("has_calibration")) {
-                    String profile = state.optInt("width") + "x" + state.optInt("height");
-                    if (!profile.equals(lastMismatchProfile)) {
-                        lastMismatchProfile = profile;
-                        handler.post(() -> { toast("Screen changed. Recalibrate the next-page button."); beginCalibration(); });
-                    }
-                }
-            } catch (Exception ignored) { }
-        }).start();
-    }
+    // Swipe coordinates are derived from live screen dimensions in Python.
+    // No per-resolution calibration or background profile polling is required.
+    private void checkCalibrationProfile() { }
 
     private JSONObject post(String path, JSONObject body) throws Exception { return request(path, "POST", body); }
     private JSONObject get(String path) throws Exception { return request(path, "GET", null); }
