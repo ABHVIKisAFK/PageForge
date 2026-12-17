@@ -106,6 +106,14 @@ scribd2text extract ./photo.png --format txt --lang eng
 
 Supported text outputs: `txt`, `docx`, `pdf`, `json`.
 
+### Combine an image folder into a visual PDF
+
+This preserves the original images and does not require OCR:
+
+```bash
+scribd2text images-to-pdf ./pages --output ./pages.pdf
+```
+
 ### OCR an image folder
 
 Use filenames such as `page_1.png`, `page_2.png`, `page_10.png`:
@@ -171,6 +179,9 @@ Use PageForge with files you own or are authorised to reproduce. A page being vi
 - **Web interface is unreachable:** confirm the local server is running and open `127.0.0.1:8765` on the same device.
 
 ## Development
+
+See [Architecture](docs/ARCHITECTURE.md) for module responsibilities and [Troubleshooting](docs/TROUBLESHOOTING.md) for common issues.
+
 
 Run the test suite:
 
