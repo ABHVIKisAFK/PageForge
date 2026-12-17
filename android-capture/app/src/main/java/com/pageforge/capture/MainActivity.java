@@ -204,7 +204,9 @@ public class MainActivity extends Activity {
         LinearLayout view = new LinearLayout(this);
         view.setOrientation(LinearLayout.VERTICAL);
         view.setPadding(dp(18), dp(18), dp(18), dp(18));
-        view.setBackground(gradientRound(new int[]{Color.WHITE, Color.rgb(255, 252, 249)}, dp(18)));
+        GradientDrawable surface = gradientRound(new int[]{Color.WHITE, Color.rgb(255, 252, 249)}, dp(18));
+        surface.setStroke(dp(1), Color.rgb(245, 232, 220));
+        view.setBackground(surface);
         return view;
     }
 
