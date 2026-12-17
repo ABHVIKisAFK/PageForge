@@ -23,9 +23,9 @@ import java.util.Date;
 import java.util.List;
 
 public class SavedFilesActivity extends Activity {
-    private static final int BG=Color.rgb(12,14,18), SURFACE=Color.rgb(22,25,32),
-            ALT=Color.rgb(29,33,42), TEXT=Color.rgb(244,246,250),
-            MUTED=Color.rgb(157,165,179), ACCENT=Color.rgb(137,157,255);
+    private static final int BG=Color.rgb(255,248,242), SURFACE=Color.WHITE,
+            ALT=Color.rgb(245,231,218), TEXT=Color.rgb(48,37,29),
+            MUTED=Color.rgb(126,108,94), ACCENT=Color.rgb(230,103,37);
     private LinearLayout fileList, tabs;
     private TextView summary, pdfTab, photoTab;
     private View pdfIndicator, photoIndicator;
@@ -36,20 +36,22 @@ public class SavedFilesActivity extends Activity {
         super.onCreate(state);
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
+        getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         LinearLayout root=new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackground(gradient(new int[]{Color.rgb(11,17,36),Color.rgb(25,27,61),Color.rgb(10,48,58)}));
+        root.setBackground(gradient(new int[]{Color.rgb(255,249,244),Color.rgb(255,241,229),Color.rgb(255,248,242)}));
 
         LinearLayout header=new LinearLayout(this);
         header.setOrientation(LinearLayout.VERTICAL);
         header.setPadding(dp(22),dp(24),dp(22),dp(12));
-        TextView eyebrow=text("PAGEFORGE  /  LIBRARY",11,ACCENT,true);
+        TextView eyebrow=text("YOUR DOCUMENT SPACE",11,ACCENT,true);
         eyebrow.setLetterSpacing(.08f);
         header.addView(eyebrow);
-        TextView title=text("Saved files",29,TEXT,true);
+        TextView title=text("Your library",29,TEXT,true);
         LinearLayout.LayoutParams tp=wrap(); tp.topMargin=dp(9);
         header.addView(title,tp);
-        summary=text("Your saved documents and photos.",13,MUTED,false);
+        summary=text("Everything you have captured, together.",13,MUTED,false);
         LinearLayout.LayoutParams sp=wrap(); sp.topMargin=dp(5);
         header.addView(summary,sp);
         Button refresh=actionButton("Refresh");
@@ -71,13 +73,13 @@ public class SavedFilesActivity extends Activity {
             }
             @Override protected void onLayout(boolean c,int l,int t,int r,int b) {}
         };
-        divider.setBackgroundColor(ALT);
+        divider.setBackgroundColor(Color.rgb(241,224,209));
         root.addView(divider,new LinearLayout.LayoutParams(-1,dp(1)));
 
         ScrollView scroll=new ScrollView(this);
         fileList=new LinearLayout(this);
         fileList.setOrientation(LinearLayout.VERTICAL);
-        fileList.setPadding(dp(22),dp(16),dp(22),dp(28));
+        fileList.setPadding(dp(22),dp(20),dp(22),dp(28));
         scroll.addView(fileList);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1f));
         setContentView(root);
@@ -128,7 +130,7 @@ public class SavedFilesActivity extends Activity {
         fileList.removeAllViews();
         List<Entry> entries=selectedTab==0?pdfs:photos;
         String heading=selectedTab==0?"PDF DOCUMENTS":"CAPTURED PHOTOS";
-        TextView label=text(heading,11,MUTED,true);
+        TextView label=text(heading.equals("PDF DOCUMENTS")?"DOCUMENTS":"PAGE IMAGES",11,ACCENT,true);
         label.setLetterSpacing(.1f);
         LinearLayout.LayoutParams lp=wrap(); lp.bottomMargin=dp(12);
         fileList.addView(label,lp);
@@ -205,12 +207,12 @@ public class SavedFilesActivity extends Activity {
     }
     private Button actionButton(String value) {
         Button b=new Button(this); b.setText(value); b.setAllCaps(false); b.setTextSize(12);
-        b.setTextColor(TEXT); b.setTypeface(appFont(true));
-        b.setBackground(gradientRound(new int[]{Color.rgb(49,63,101),Color.rgb(31,65,79)},dp(13))); return b;
+        b.setTextColor(Color.rgb(177,77,29)); b.setTypeface(appFont(true));
+        b.setBackground(gradientRound(new int[]{Color.rgb(255,239,226),Color.rgb(255,226,203)},dp(13))); return b;
     }
     private LinearLayout card() {
         LinearLayout b=new LinearLayout(this); b.setOrientation(LinearLayout.VERTICAL);
-        b.setPadding(dp(16),dp(15),dp(16),dp(13)); b.setBackground(gradientRound(new int[]{Color.rgb(36,46,77),Color.rgb(24,45,67)},dp(18)));
+        b.setPadding(dp(17),dp(16),dp(17),dp(15)); b.setBackground(gradientRound(new int[]{Color.WHITE,Color.rgb(255,252,249)},dp(17)));
         return b;
     }
     private TextView text(String value,int size,int color,boolean bold) {
