@@ -2,28 +2,25 @@ package com.pageforge.capture;
 
 import android.Manifest;
 import android.app.Activity;
-import android.content.Context;
 import android.content.Intent;
-import android.media.projection.MediaProjectionManager;
+import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.content.pm.PackageManager;
+import android.provider.Settings;
 import android.graphics.Typeface;
 import android.view.ViewGroup;
-import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
 public class MainActivity extends Activity {
-    private static final int REQUEST_CAPTURE = 4101;
-    private static final int REQUEST_NOTIFICATIONS = 4102;
+    private static final int REQUEST_OVERLAY = 4201;
+    private static final int REQUEST_NOTIFICATIONS = 4202;
     private CheckBox authorizationCheck;
-    private Spinner intervalSpinner;
     private TextView statusText;
 
     @Override
@@ -42,10 +39,10 @@ public class MainActivity extends Activity {
 
         TextView explanation = new TextView(this);
         explanation.setText(
-                "Capture visible pages from a document you own or are authorised to reproduce. "
-                + "Android will show its screen-sharing permission prompt before capture starts. "
-                + "Keep the document app in front and scroll manually. PageForge samples the screen "
-                + "at the interval you choose and saves distinct PNG images to Pictures/PageForge/Captures."
+                "Enable the floating PageForge pill, then switch to a document you own or are "
+                + "authorised to reproduce. Tap Extract on the pill to request Android screen "
+                + "capture permission and begin sampling at 1.5-second intervals. Tap Stop on "
+                + "the pill whenever you are finished. Scroll manually between pages."
         );
         explanation.setTextSize(16);
         explanation.setPadding(0, dp(14), 0, dp(18));
@@ -58,33 +55,17 @@ public class MainActivity extends Activity {
         authorizationCheck.setTextSize(15);
         content.addView(authorizationCheck, matchWrap());
 
-        TextView intervalLabel = new TextView(this);
-        intervalLabel.setText("Capture interval");
-        intervalLabel.setTextSize(16);
-        intervalLabel.setPadding(0, dp(20), 0, dp(8));
-        content.addView(intervalLabel, matchWrap());
-
-        intervalSpinner = new Spinner(this);
-        String[] intervals = {"1 second", "2 seconds", "3 seconds", "5 seconds"};
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(
-                this, android.R.layout.simple_spinner_item, intervals
-        );
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        intervalSpinner.setAdapter(adapter);
-        intervalSpinner.setSelection(1);
-        content.addView(intervalSpinner, matchWrap());
-
-        Button startButton = new Button(this);
-        startButton.setText("Start screen capture");
-        startButton.setOnClickListener(view -> requestCapture());
+        Button enableButton = new Button(this);
+        enableButton.setText("Enable floating pill");
+        enableButton.setOnClickListener(view -> enablePill());
         LinearLayout.LayoutParams buttonParams = matchWrap();
         buttonParams.topMargin = dp(22);
-        content.addView(startButton, buttonParams);
+        content.addView(enableButton, buttonParams);
 
         statusText = new TextView(this);
         statusText.setText(
-                "When capture starts, switch to your document. Stop it from the persistent "
-                + "PageForge notification. Captures are saved locally on this device."
+                "The pill does not start capture automatically. You must tap Extract each time. "
+                + "Images are saved to Pictures/PageForge/Captures."
         );
         statusText.setTextSize(14);
         statusText.setPadding(0, dp(18), 0, 0);
@@ -95,15 +76,16 @@ public class MainActivity extends Activity {
         setContentView(scroll);
     }
 
-    private void requestCapture() {
+    private void enablePill() {
         if (!authorizationCheck.isChecked()) {
-            Toast.makeText(
-                    this,
+            Toast.makeText(this,
                     "Confirm that you have permission to reproduce this document.",
-                    Toast.LENGTH_LONG
-            ).show();
+                    Toast.LENGTH_LONG).show();
             return;
         }
+        getSharedPreferences("pageforge", MODE_PRIVATE)
+                .edit().putBoolean("authorized_use_confirmed", true).apply();
+
         if (Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED) {
@@ -111,44 +93,52 @@ public class MainActivity extends Activity {
                     new String[]{Manifest.permission.POST_NOTIFICATIONS},
                     REQUEST_NOTIFICATIONS
             );
-            statusText.setText("Grant notification permission, then tap Start again.");
+            statusText.setText("Grant notification permission, then tap Enable floating pill again.");
             return;
         }
-        MediaProjectionManager manager =
-                (MediaProjectionManager) getSystemService(Context.MEDIA_PROJECTION_SERVICE);
-        if (manager == null) {
-            statusText.setText("Android screen capture is unavailable on this device.");
+        if (!Settings.canDrawOverlays(this)) {
+            Intent overlayIntent = new Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:" + getPackageName())
+            );
+            startActivityForResult(overlayIntent, REQUEST_OVERLAY);
+            statusText.setText("Allow PageForge to display over other apps, then return here.");
             return;
         }
-        startActivityForResult(manager.createScreenCaptureIntent(), REQUEST_CAPTURE);
+        startPillService();
     }
 
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != REQUEST_CAPTURE) {
-            return;
-        }
-        if (resultCode != RESULT_OK || data == null) {
-            statusText.setText("Screen capture was not started. Android permission was declined.");
-            return;
-        }
-        int[] intervalValues = {1000, 2000, 3000, 5000};
-        int selected = Math.max(0, intervalSpinner.getSelectedItemPosition());
-        Intent service = new Intent(this, CaptureService.class);
-        service.putExtra(CaptureService.EXTRA_RESULT_CODE, resultCode);
-        service.putExtra(CaptureService.EXTRA_RESULT_DATA, data);
-        service.putExtra(CaptureService.EXTRA_INTERVAL_MS, intervalValues[selected]);
+    private void startPillService() {
+        Intent service = new Intent(this, PillService.class);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             startForegroundService(service);
         } else {
             startService(service);
         }
-        statusText.setText(
-                "Capture is running. Switch to your document and scroll manually. "
-                + "Use the PageForge notification's Stop action when finished."
-        );
-        Toast.makeText(this, "PageForge capture started", Toast.LENGTH_SHORT).show();
+        statusText.setText("Floating pill enabled. Tap Extract on it when your authorised document is open.");
+        Toast.makeText(this, "PageForge pill enabled", Toast.LENGTH_SHORT).show();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (Settings.canDrawOverlays(this)
+                && getSharedPreferences("pageforge", MODE_PRIVATE)
+                .getBoolean("authorized_use_confirmed", false)) {
+            // Do not auto-start capture. The user can explicitly enable the pill again.
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_OVERLAY) {
+            if (Settings.canDrawOverlays(this)) {
+                startPillService();
+            } else {
+                statusText.setText("Overlay permission was not granted.");
+            }
+        }
     }
 
     @Override
@@ -157,11 +147,11 @@ public class MainActivity extends Activity {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == REQUEST_NOTIFICATIONS) {
-            statusText.setText(
-                    grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED
-                    ? "Notification permission granted. Tap Start again."
-                    : "Notification permission is needed to show the persistent Stop control."
-            );
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                enablePill();
+            } else {
+                statusText.setText("Notification permission is needed for the capture status and Stop notification.");
+            }
         }
     }
 
