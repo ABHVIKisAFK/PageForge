@@ -173,6 +173,8 @@ def test_rejects_unsafe_url_forms(url):
         ingestion._validate_public_pdf_url(url)
 
 
-def test_scribd_page_url_is_rejected_as_non_pdf():
-    with pytest.raises(ingestion.IngestionError, match="Scribd page URLs"):
-        ingestion._validate_public_pdf_url("https://www.scribd.com/document/12345/example")
+def test_url_validation_is_service_agnostic(monkeypatch):
+    _public_dns(monkeypatch)
+    parsed, addresses = ingestion._validate_public_pdf_url("https://files.example.test/document")
+    assert parsed.hostname == "files.example.test"
+    assert addresses == frozenset({ingestion.ipaddress.ip_address(PUBLIC_IP)})
