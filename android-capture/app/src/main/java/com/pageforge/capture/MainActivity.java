@@ -78,7 +78,7 @@ public class MainActivity extends Activity {
         TextView howTitle = text("HOW IT WORKS", 11, MUTED, true);
         howTitle.setLetterSpacing(0.1f);
         stepsCard.addView(howTitle, matchWrap());
-        addStep(stepsCard, "01", "Enable the floating pill", "Keep the small control available over your document.");
+        addStep(stepsCard, "01", "Enable the extraction tool", "Keep the extraction controls available over your document.");
         addStep(stepsCard, "02", "Open your document", "Switch to a document you own or have permission to reproduce.");
         addStep(stepsCard, "03", "Extract, then stop", "Tap Extract, scroll manually, then tap Stop to build your PDF.");
         LinearLayout.LayoutParams stepsParams = matchWrap();
@@ -122,7 +122,7 @@ public class MainActivity extends Activity {
         content.addView(filesButton, filesParams);
 
         Button enableButton = new Button(this);
-        enableButton.setText("Enable floating pill");
+        enableButton.setText("Enable extraction tool");
         enableButton.setAllCaps(false);
         enableButton.setTextSize(15);
         enableButton.setTextColor(Color.rgb(12, 15, 24));
@@ -232,7 +232,7 @@ public class MainActivity extends Activity {
                     new String[]{Manifest.permission.POST_NOTIFICATIONS},
                     REQUEST_NOTIFICATIONS
             );
-            setStatus("Allow notifications, then tap Enable floating pill again.");
+            setStatus("Allow notifications, then tap Enable extraction tool again.");
             return;
         }
         if (!Settings.canDrawOverlays(this)) {
@@ -254,8 +254,8 @@ public class MainActivity extends Activity {
         } else {
             startService(service);
         }
-        setStatus("Floating pill enabled. Open your document and tap Extract.");
-        Toast.makeText(this, "PageForge pill enabled", Toast.LENGTH_SHORT).show();
+        setStatus("Extraction tool enabled. Open your document and tap Extract.");
+        Toast.makeText(this, "PageForge extraction tool enabled", Toast.LENGTH_SHORT).show();
     }
 
     private void setStatus(String message) {
