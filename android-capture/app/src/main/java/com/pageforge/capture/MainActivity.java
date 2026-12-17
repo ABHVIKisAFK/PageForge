@@ -204,8 +204,8 @@ public class MainActivity extends Activity {
     }
 
     private Typeface font(boolean bold) {
-        // Android does not ship Helvetica by default; sans-serif is the closest built-in match.
-        return Typeface.create("sans-serif", bold ? Typeface.BOLD : Typeface.NORMAL);
+        return Typeface.create(getResources().getFont(R.font.inter_variable),
+                bold ? Typeface.BOLD : Typeface.NORMAL);
     }
 
     private GradientDrawable roundRect(int color, int radius) {
