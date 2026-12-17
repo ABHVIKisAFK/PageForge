@@ -212,7 +212,10 @@ public class SavedFilesActivity extends Activity {
     }
     private LinearLayout card() {
         LinearLayout b=new LinearLayout(this); b.setOrientation(LinearLayout.VERTICAL);
-        b.setPadding(dp(17),dp(16),dp(17),dp(15)); b.setBackground(gradientRound(new int[]{Color.WHITE,Color.rgb(255,252,249)},dp(17)));
+        b.setPadding(dp(17),dp(16),dp(17),dp(15));
+        GradientDrawable surface=gradientRound(new int[]{Color.WHITE,Color.rgb(255,252,249)},dp(17));
+        surface.setStroke(dp(1),Color.rgb(245,232,220));
+        b.setBackground(surface);
         return b;
     }
     private TextView text(String value,int size,int color,boolean bold) {
