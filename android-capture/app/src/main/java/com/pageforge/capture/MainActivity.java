@@ -60,7 +60,13 @@ public class MainActivity extends Activity {
         title.setLetterSpacing(-0.025f);
         LinearLayout.LayoutParams titleParams = matchWrap();
         titleParams.bottomMargin = dp(28);
-        content.addView(title, titleParams);\n        TextView subtitle = text("A calmer way to collect and keep pages.", 14, MUTED, false);\n        subtitle.setGravity(Gravity.CENTER);\n        LinearLayout.LayoutParams subtitleParams = matchWrap();\n        subtitleParams.topMargin = dp(-20);\n        subtitleParams.bottomMargin = dp(25);\n        content.addView(subtitle, subtitleParams);
+        content.addView(title, titleParams);
+        TextView subtitle = text("A calmer way to collect and keep pages.", 14, MUTED, false);
+        subtitle.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams subtitleParams = matchWrap();
+        subtitleParams.topMargin = dp(-20);
+        subtitleParams.bottomMargin = dp(25);
+        content.addView(subtitle, subtitleParams);
 
         LinearLayout stepsCard = card();
         TextView howTitle = text("HOW IT WORKS", 11, MUTED, true);
@@ -213,7 +219,17 @@ public class MainActivity extends Activity {
                 Typeface.createFromAsset(getAssets(), "fonts/manrope_variable.ttf"),
                 bold ? Typeface.BOLD : Typeface.NORMAL);
     }
-    private GradientDrawable gradient(int[] colors) {\n        return new GradientDrawable(GradientDrawable.Orientation.TL_BR, colors);\n    }\n\n    private GradientDrawable gradientRound(int[] colors, int radius) {\n        GradientDrawable shape = gradient(colors);\n        shape.setCornerRadius(radius);\n        return shape;\n    }\n\n    private GradientDrawable roundRect(int color, int radius) {
+    private GradientDrawable gradient(int[] colors) {
+        return new GradientDrawable(GradientDrawable.Orientation.TL_BR, colors);
+    }
+
+    private GradientDrawable gradientRound(int[] colors, int radius) {
+        GradientDrawable shape = gradient(colors);
+        shape.setCornerRadius(radius);
+        return shape;
+    }
+
+    private GradientDrawable roundRect(int color, int radius) {
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(color);
         shape.setCornerRadius(radius);
