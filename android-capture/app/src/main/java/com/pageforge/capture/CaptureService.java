@@ -1,0 +1,355 @@
+package com.pageforge.capture;
+
+import android.app.Activity;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.ContentValues;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.PixelFormat;
+import android.hardware.display.DisplayManager;
+import android.hardware.display.VirtualDisplay;
+import android.media.Image;
+import android.media.ImageReader;
+import android.media.projection.MediaProjection;
+import android.media.projection.MediaProjectionManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.os.IBinder;
+import android.os.SystemClock;
+import android.provider.MediaStore;
+import android.util.DisplayMetrics;
+import android.util.Log;
+import android.view.Display;
+import android.view.WindowManager;
+
+import java.io.OutputStream;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.zip.CRC32;
+
+public class CaptureService extends Service {
+    public static final String EXTRA_RESULT_CODE = "capture_result_code";
+    public static final String EXTRA_RESULT_DATA = "capture_result_data";
+    public static final String EXTRA_INTERVAL_MS = "capture_interval_ms";
+    public static final String ACTION_STOP = "com.pageforge.capture.STOP";
+
+    private static final String TAG = "PageForgeCapture";
+    private static final String CHANNEL_ID = "pageforge_capture";
+    private static final int NOTIFICATION_ID = 7412;
+
+    private final AtomicInteger savedCount = new AtomicInteger(0);
+    private MediaProjection projection;
+    private VirtualDisplay virtualDisplay;
+    private ImageReader imageReader;
+    private HandlerThread captureThread;
+    private Handler captureHandler;
+    private long intervalMs = 2000;
+    private long lastSavedAt;
+    private long lastImageHash = Long.MIN_VALUE;
+    private String sessionFolder;
+    private boolean stopping;
+
+    private final MediaProjection.Callback projectionCallback =
+            new MediaProjection.Callback() {
+                @Override
+                public void onStop() {
+                    stopCapture();
+                }
+            };
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && ACTION_STOP.equals(intent.getAction())) {
+            stopCapture();
+            return START_NOT_STICKY;
+        }
+        if (projection != null) {
+            return START_NOT_STICKY;
+        }
+        if (intent == null) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+
+        int resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED);
+        Intent resultData = getResultData(intent);
+        if (resultCode != Activity.RESULT_OK || resultData == null) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+
+        intervalMs = Math.max(1000, intent.getLongExtra(EXTRA_INTERVAL_MS, 2000));
+        sessionFolder = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
+        createNotificationChannel();
+        startForeground(NOTIFICATION_ID, buildNotification());
+
+        captureThread = new HandlerThread("PageForgeCapture");
+        captureThread.start();
+        captureHandler = new Handler(captureThread.getLooper());
+
+        try {
+            MediaProjectionManager manager =
+                    (MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE);
+            projection = manager.getMediaProjection(resultCode, resultData);
+            if (projection == null) {
+                throw new IllegalStateException("Android did not provide a MediaProjection.");
+            }
+            projection.registerCallback(projectionCallback, captureHandler);
+            startVirtualDisplay();
+        } catch (Exception error) {
+            Log.e(TAG, "Unable to start screen capture", error);
+            stopCapture();
+        }
+        return START_NOT_STICKY;
+    }
+
+    @SuppressWarnings("deprecation")
+    private Intent getResultData(Intent intent) {
+        return intent.getParcelableExtra(EXTRA_RESULT_DATA);
+    }
+
+    private void startVirtualDisplay() {
+        WindowManager windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
+        Display display = windowManager.getDefaultDisplay();
+        DisplayMetrics metrics = new DisplayMetrics();
+        display.getRealMetrics(metrics);
+
+        int width = metrics.widthPixels;
+        int height = metrics.heightPixels;
+        int densityDpi = metrics.densityDpi;
+
+        imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3);
+        imageReader.setOnImageAvailableListener(this::captureLatestImage, captureHandler);
+        virtualDisplay = projection.createVirtualDisplay(
+                "PageForgeCapture",
+                width,
+                height,
+                densityDpi,
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                imageReader.getSurface(),
+                null,
+                captureHandler
+        );
+        updateNotification();
+    }
+
+    private void captureLatestImage(ImageReader reader) {
+        Image image = null;
+        Bitmap bitmap = null;
+        try {
+            image = reader.acquireLatestImage();
+            if (image == null || stopping) {
+                return;
+            }
+            long now = SystemClock.elapsedRealtime();
+            if (now - lastSavedAt < intervalMs) {
+                return;
+            }
+            bitmap = imageToBitmap(image);
+            if (bitmap == null) {
+                return;
+            }
+            long imageHash = sampleHash(bitmap);
+            if (imageHash == lastImageHash) {
+                return;
+            }
+            int nextNumber = savedCount.get() + 1;
+            if (saveBitmap(bitmap, nextNumber)) {
+                savedCount.set(nextNumber);
+                lastSavedAt = now;
+                lastImageHash = imageHash;
+                updateNotification();
+            }
+        } catch (Exception error) {
+            Log.e(TAG, "Could not save captured frame", error);
+        } finally {
+            if (bitmap != null && !bitmap.isRecycled()) {
+                bitmap.recycle();
+            }
+            if (image != null) {
+                image.close();
+            }
+        }
+    }
+
+    private Bitmap imageToBitmap(Image image) {
+        Image.Plane[] planes = image.getPlanes();
+        if (planes.length == 0) {
+            return null;
+        }
+        Image.Plane plane = planes[0];
+        int pixelStride = plane.getPixelStride();
+        int rowStride = plane.getRowStride();
+        int paddedWidth = rowStride / pixelStride;
+        Bitmap padded = Bitmap.createBitmap(
+                paddedWidth, image.getHeight(), Bitmap.Config.ARGB_8888
+        );
+        padded.copyPixelsFromBuffer(plane.getBuffer());
+        if (paddedWidth == image.getWidth()) {
+            return padded;
+        }
+        Bitmap cropped = Bitmap.createBitmap(
+                padded, 0, 0, image.getWidth(), image.getHeight()
+        );
+        if (cropped != padded) {
+            padded.recycle();
+        }
+        return cropped;
+    }
+
+    private long sampleHash(Bitmap bitmap) {
+        CRC32 crc = new CRC32();
+        int width = bitmap.getWidth();
+        int height = bitmap.getHeight();
+        for (int y = 0; y < height; y += 24) {
+            for (int x = 0; x < width; x += 24) {
+                int pixel = bitmap.getPixel(x, y);
+                crc.update((pixel >>> 24) & 0xff);
+                crc.update((pixel >>> 16) & 0xff);
+                crc.update((pixel >>> 8) & 0xff);
+                crc.update(pixel & 0xff);
+            }
+        }
+        return crc.getValue();
+    }
+
+    private boolean saveBitmap(Bitmap bitmap, int number) {
+        Uri imageUri = null;
+        try {
+            String filename = String.format(Locale.US, "page_%04d.png", number);
+            String relativePath = Environment.DIRECTORY_PICTURES
+                    + "/PageForge/Captures/" + sessionFolder + "/";
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.Images.Media.DISPLAY_NAME, filename);
+            values.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+            values.put(MediaStore.Images.Media.RELATIVE_PATH, relativePath);
+            values.put(MediaStore.Images.Media.IS_PENDING, 1);
+
+            imageUri = getContentResolver().insert(
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values
+            );
+            if (imageUri == null) {
+                throw new IllegalStateException("Android did not create an image entry.");
+            }
+            try (OutputStream output = getContentResolver().openOutputStream(imageUri)) {
+                if (output == null || !bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+                    throw new IllegalStateException("PNG encoding failed.");
+                }
+                output.flush();
+            }
+            ContentValues ready = new ContentValues();
+            ready.put(MediaStore.Images.Media.IS_PENDING, 0);
+            getContentResolver().update(imageUri, ready, null, null);
+            return true;
+        } catch (Exception error) {
+            Log.e(TAG, "Failed to write PNG", error);
+            if (imageUri != null) {
+                getContentResolver().delete(imageUri, null, null);
+            }
+            return false;
+        }
+    }
+
+    private void createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel channel = new NotificationChannel(
+                    CHANNEL_ID,
+                    "PageForge screen capture",
+                    NotificationManager.IMPORTANCE_LOW
+            );
+            channel.setDescription("Shows capture status and the Stop control.");
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            manager.createNotificationChannel(channel);
+        }
+    }
+
+    private Notification buildNotification() {
+        Intent stopIntent = new Intent(this, CaptureService.class);
+        stopIntent.setAction(ACTION_STOP);
+        PendingIntent stopPendingIntent = PendingIntent.getService(
+                this,
+                7413,
+                stopIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+        Notification.Builder builder;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            builder = new Notification.Builder(this, CHANNEL_ID);
+        } else {
+            builder = new Notification.Builder(this);
+        }
+        builder.setSmallIcon(android.R.drawable.ic_menu_camera)
+                .setContentTitle("PageForge capture is running")
+                .setContentText("Saved " + savedCount.get()
+                        + " images. Stop when you have finished scrolling.")
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .addAction(new Notification.Action.Builder(
+                        android.R.drawable.ic_media_pause, "Stop", stopPendingIntent
+                ).build());
+        return builder.build();
+    }
+
+    private void updateNotification() {
+        NotificationManager manager =
+                (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (manager != null && !stopping) {
+            manager.notify(NOTIFICATION_ID, buildNotification());
+        }
+    }
+
+    private void stopCapture() {
+        if (stopping) {
+            return;
+        }
+        stopping = true;
+        if (virtualDisplay != null) {
+            virtualDisplay.release();
+            virtualDisplay = null;
+        }
+        if (imageReader != null) {
+            imageReader.setOnImageAvailableListener(null, null);
+            imageReader.close();
+            imageReader = null;
+        }
+        if (projection != null) {
+            MediaProjection oldProjection = projection;
+            projection = null;
+            try {
+                oldProjection.unregisterCallback(projectionCallback);
+                oldProjection.stop();
+            } catch (Exception error) {
+                Log.w(TAG, "Projection was already stopped", error);
+            }
+        }
+        if (captureThread != null) {
+            captureThread.quitSafely();
+            captureThread = null;
+            captureHandler = null;
+        }
+        stopForeground(true);
+        stopSelf();
+    }
+
+    @Override
+    public void onDestroy() {
+        if (!stopping) {
+            stopCapture();
+        }
+        super.onDestroy();
+    }
+
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
+}
