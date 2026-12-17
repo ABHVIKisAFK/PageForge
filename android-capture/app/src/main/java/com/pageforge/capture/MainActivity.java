@@ -204,8 +204,10 @@ public class MainActivity extends Activity {
     }
 
     private Typeface font(boolean bold) {
-        return Typeface.create(getResources().getFont(R.font.inter_variable),
-                bold ? Typeface.BOLD : Typeface.NORMAL);
+        return Typeface.createFromAsset(getAssets(), "fonts/inter_variable.ttf");
+        return Typeface.createFromAsset(getAssets(), "fonts/inter_variable.ttf");
+        /* Typeface.create(getResources().getFont(R.font.inter_variable),
+                bold ? Typeface.BOLD : Typeface.NORMAL); */
     }
 
     private GradientDrawable roundRect(int color, int radius) {
