@@ -33,7 +33,7 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
         if (service == null) return false;
         service.handler.removeCallbacks(service.scrollRunnable);
         service.scrolling = true;
-        service.handler.post(service.scrollRunnable);
+        service.handler.postDelayed(service.scrollRunnable, 1800);
         return true;
     }
 
@@ -71,6 +71,7 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
         boolean accepted = dispatchGesture(gesture, new GestureResultCallback() {
             @Override
             public void onCompleted(GestureDescription description) {
+                Log.i(TAG, "Scroll gesture completed.");
                 if (scrolling) handler.postDelayed(scrollRunnable, 1400);
             }
 
@@ -81,6 +82,8 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
             }
         }, handler);
 
+        Log.i(TAG, "dispatchGesture accepted=" + accepted + ", display=" + metrics.widthPixels + "x" + metrics.heightPixels
+                + ", from=(" + x + "," + startY + ") to=(" + x + "," + endY + ")");
         if (!accepted) {
             Log.w(TAG, "Android did not accept the scroll gesture.");
             scheduleRetry();
