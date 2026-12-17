@@ -42,7 +42,11 @@ def read_image_sequence(directory: str | Path, language: str = "eng") -> Documen
     # even when optional OCR dependencies are not installed.
     seen_hashes = {}
     for path in files:
-        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        digest_builder = hashlib.sha256()
+        with path.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest_builder.update(chunk)
+        digest = digest_builder.hexdigest()
         if digest in seen_hashes:
             previous = seen_hashes[digest]
             raise VisualSequenceError(

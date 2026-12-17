@@ -135,3 +135,18 @@ def test_resume_rejects_wrong_manifest_shape(tmp_path):
     (output / batch.MANIFEST_NAME).write_text("[]", encoding="utf-8")
     with pytest.raises(ValueError, match="invalid resume manifest"):
         batch.batch_convert(source, output, resume=True)
+
+
+def test_batch_skips_symlinks_to_files_outside_input_root(tmp_path, monkeypatch):
+    root = tmp_path / "input"
+    root.mkdir()
+    outside = tmp_path / "outside.pdf"
+    outside.write_text("outside")
+    link = root / "linked.pdf"
+    try:
+        link.symlink_to(outside)
+    except OSError:
+        pytest.skip("Symlinks are unavailable on this platform")
+    monkeypatch.setattr(batch, "convert_file", _fake_converter)
+    result = batch.batch_convert(root, tmp_path / "out", recursive=True)
+    assert result["total"] == 0
