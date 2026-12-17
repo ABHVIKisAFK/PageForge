@@ -1,6 +1,7 @@
 """Built-in terminal search and conversion interface; no browser or companion app."""
 from pathlib import Path
-import sys
+import os
+import re
 
 from .engine.ingestion import IMAGE_SUFFIXES, read_image, read_pdf
 from .exporters.docx import export_docx
@@ -39,7 +40,7 @@ def find_files(query, roots=None):
         return []
     matches, scanned, seen = [], 0, set()
     for root in roots if roots is not None else search_roots():
-        for current, dirs, files in __import__("os").walk(root, followlinks=False):
+        for current, dirs, files in os.walk(root, followlinks=False):
             dirs[:] = [name for name in dirs if name not in SKIP_DIRS
                        and not (Path(current) / name).is_symlink()]
             for filename in files:
@@ -60,7 +61,17 @@ def find_files(query, roots=None):
                     matches.append(resolved)
                     if len(matches) >= MAX_RESULTS:
                         return matches
-    return matches
+    def natural_key(path):
+        return [int(part) if part.isdigit() else part.casefold()
+                for part in re.split(r"(\d+)", str(path))]
+    return sorted(matches, key=natural_key)
+
+
+def _output_dir():
+    downloads = Path.home() / "storage" / "downloads"
+    folder = downloads / "PageForge" if downloads.is_dir() else Path.home() / "PageForge" / "output"
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
 
 
 def _convert(path):
@@ -85,13 +96,11 @@ def _convert(path):
         print("That format choice is not valid.")
         return
     if fmt == "image-pdf":
-        output = Path.home() / "storage" / "downloads" / "PageForge" / f"{path.stem}.pdf"
-        output.parent.mkdir(parents=True, exist_ok=True)
+        output = _output_dir() / f"{path.stem}.pdf"
         export_original_pdf([path], output)
     else:
         document = read_pdf(path) if path.suffix.lower() == ".pdf" else read_image(path)
-        output = Path.home() / "storage" / "downloads" / "PageForge" / f"{path.stem}.{fmt}"
-        output.parent.mkdir(parents=True, exist_ok=True)
+        output = _output_dir() / f"{path.stem}.{fmt}"
         EXPORTERS[fmt](document, output)
     print(f"\nSaved: {output}")
 
@@ -123,14 +132,23 @@ def run_search():
         for index, path in enumerate(matches, 1):
             print(f"  {index:2}. {path}")
         try:
-            selected = input("\nEnter a number to convert, or press Enter to search again: ").strip()
+            selected = input("\nEnter a number to convert, comma-separated image numbers for one PDF, or Enter to search again: ").strip()
             if not selected:
                 continue
-            index = int(selected)
-            if not 1 <= index <= len(matches):
-                print("Choose a number from the list.")
+            indexes = [int(value.strip()) for value in selected.split(",")]
+            if any(index < 1 or index > len(matches) for index in indexes):
+                print("Choose numbers from the list.")
                 continue
-            _convert(matches[index - 1])
+            chosen = [matches[index - 1] for index in indexes]
+            if len(chosen) > 1:
+                if not all(path.suffix.lower() in IMAGE_SUFFIXES for path in chosen):
+                    print("Multi-select is only available for image files.")
+                    continue
+                output = _output_dir() / "PageForge_images.pdf"
+                export_original_pdf(chosen, output)
+                print(f"\nSaved image-preserving PDF: {output}")
+            else:
+                _convert(chosen[0])
         except (ValueError, OSError, RuntimeError) as exc:
             print(f"Could not process that file: {exc}")
         except (EOFError, KeyboardInterrupt):
