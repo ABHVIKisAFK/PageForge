@@ -31,3 +31,10 @@ def test_pageforge_without_arguments_launches_terminal_search(monkeypatch):
     monkeypatch.setattr(interactive, "run_search", lambda: called.append(True) or 0)
     assert main([]) == 0
     assert called == [True]
+
+
+def test_search_results_use_natural_filename_order(tmp_path):
+    for name in ("page_10.png", "page_2.png", "scan.png"):
+        Image.new("RGB", (10, 10), "white").save(tmp_path / name)
+    results = interactive.find_files(".png", roots=[tmp_path])
+    assert [path.name for path in results] == ["page_2.png", "page_10.png", "scan.png"]
