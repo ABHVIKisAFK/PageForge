@@ -45,7 +45,7 @@ PAGE = r"""<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0b1020">
-<title>Scribd2Text · Local document studio</title>
+<title>PageForge · Local document studio</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1020;--panel:#111a2d;--panel2:#17233a;--line:#293954;--ink:#edf3ff;--muted:#9aabc5;--accent:#9cc4ff;--accent2:#c5a8ff;--good:#8de0bb;--bad:#ff9d9d}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#1b2a49 0,transparent 38%),var(--bg);color:var(--ink);font:15px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}
@@ -64,10 +64,10 @@ PAGE = r"""<!doctype html>
 </style>
 </head>
 <body><div class="wrap">
-<header class="top"><div class="mark">S</div><div><div class="brand">Scribd2Text</div><div class="subbrand">PRIVATE · LOCAL DOCUMENT STUDIO</div></div></header>
-<section class="hero"><div class="eyebrow">No cloud processing · No API key</div><h1>Your documents.<br>Readable and organised.</h1><p>Convert documents and scanned pages locally. For visible Scribd capture, use the native floating overlay companion.</p></section>
+<header class="top"><div class="mark">S</div><div><div class="brand">PageForge</div><div class="subbrand">PRIVATE · LOCAL DOCUMENT STUDIO</div></div></header>
+<section class="hero"><div class="eyebrow">Private · Local-first · No cloud OCR</div><h1>Turn pages into<br>usable documents.</h1><p>Build image-first PDFs or extract editable text from your own scans, notes and documents. Everything is processed on this device.</p></section>
 <main class="panel">
-<h2 class="section-title">Start a conversion</h2><p class="hint">Choose one source type. Multiple images are treated as pages and sorted by filename.</p>
+<h2 class="section-title">Create a document</h2><p class="hint">Choose a PDF, one image, or a sequence of page images. Keep multi-page selections in the order you want.</p>
 <form id="convert-form" method="post" enctype="multipart/form-data">
 <label class="field" for="url">Direct PDF link <span style="color:var(--muted);font-weight:400">(optional)</span></label>
 <input class="url" id="url" type="url" name="url" placeholder="https://example.com/document.pdf" autocomplete="url">
@@ -75,7 +75,7 @@ PAGE = r"""<!doctype html>
 <label class="drop" id="drop-zone"><input id="files" type="file" name="documents" accept=".pdf,.json,.png,.jpg,.jpeg,.tif,.tiff,.bmp,.webp" multiple><strong>Tap to choose files or drop them here</strong><span>PDF · PNG · JPG · TIFF · WEBP · approved JSON export</span></label>
 <ul class="file-list" id="file-list" aria-live="polite"></ul>
 <div class="grid">
-<div><label class="field" for="format">Output format</label><select class="select" id="format" name="format"><option value="docx">Word document (.docx)</option><option value="pdf">PDF (.pdf)</option><option value="txt">Plain text (.txt)</option><option value="json">Structured data (.json)</option></select></div>
+<div><label class="field" for="format">Output format</label><select class="select" id="format" name="format"><option value="image-pdf">PDF · preserve original images</option><option value="pdf">PDF · searchable text</option><option value="docx">Word document (.docx)</option><option value="txt">Plain text (.txt)</option><option value="json">Structured data (.json)</option></select></div>
 <div><label class="field" for="lang">OCR language</label><select class="select" id="lang" name="lang"><option value="eng">English</option><option value="hin">Hindi</option><option value="eng+hin">English + Hindi</option></select></div>
 </div>
 <div class="actions"><button class="submit" id="submit" type="submit">Convert document</button><span class="status" id="status">Files are processed locally.</span></div>
@@ -127,10 +127,15 @@ def extract():
     source_dir = UPLOADS / job
     try:
         lang = (request.form.get("lang") or "eng").strip()
+        fmt = (request.form.get("format") or "docx").lower()
         if lang not in {"eng", "hin", "eng+hin"}:
             return _render("Unsupported OCR language selection.", True, 400)
+        if fmt not in EXPORTERS and fmt != "image-pdf":
+            return _render("Unsupported output format.", True, 400)
 
         if url:
+            if fmt == "image-pdf":
+                return _render("Image-preserving PDF requires one or more local image files.", True, 400)
             source = UPLOADS / f"{job}.pdf"
             download_public_pdf(url, source)
             doc = read_pdf(source, language=lang)
@@ -148,7 +153,7 @@ def extract():
                     # even when filenames do not contain page numbers.
                     target = source_dir / f"{index:04d}_{original}"
                     item.save(target)
-                doc = read_image_sequence(source_dir, language=lang)
+                doc = None if fmt == "image-pdf" else read_image_sequence(source_dir, language=lang)
             else:
                 item = uploads[0]
                 suffix = suffixes[0]
@@ -157,13 +162,24 @@ def extract():
                 if suffix == ".json":
                     doc = read_page_export(source)
                 elif suffix == ".pdf":
+                    if fmt == "image-pdf":
+                        return _render("Image-preserving PDF accepts image files, not an existing PDF.", True, 400)
                     doc = read_pdf(source, language=lang)
-                else:
+                elif fmt != "image-pdf":
                     doc = read_image(source, language=lang)
 
-        fmt = (request.form.get("format") or "docx").lower()
-        if fmt not in EXPORTERS:
-            return _render("Unsupported output format.", True, 400)
+        if fmt == "image-pdf":
+            image_paths = list(source_dir.iterdir()) if source_dir.is_dir() else ([source] if source else [])
+            if not image_paths or any(path.suffix.lower() not in IMAGE_SUFFIXES for path in image_paths):
+                return _render("Image-preserving PDF requires one or more local image files.", True, 400)
+            target = OUTPUTS / f"{job}.pdf"
+            export_original_pdf(image_paths, target)
+            message = (
+                f"PDF created · {len(image_paths)} original image page(s) · "
+                f"<a href=\"/download/{target.name}\">Download PDF</a>"
+            )
+            return _render(message)
+
         target = OUTPUTS / f"{job}.{fmt}"
         EXPORTERS[fmt](doc, target)
         message = (
