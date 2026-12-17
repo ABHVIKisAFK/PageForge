@@ -316,6 +316,7 @@ public class CaptureService extends Service {
     }
 
     private void createPdf() {
+        Log.i(TAG, "PDF finalisation requested. Saved image count=" + savedImages.size());
         List<Uri> pages;
         synchronized (savedImages) {
             pages = new ArrayList<>(savedImages);
@@ -327,6 +328,7 @@ public class CaptureService extends Service {
             return;
         }
 
+        Log.i(TAG, "Starting PDF builder for " + pages.size() + " pages.");
         postResultNotification("Creating a PDF from " + pages.size() + " captured pages…", true);
         new Thread(() -> {
             Uri pdfUri = null;
@@ -335,6 +337,7 @@ public class CaptureService extends Service {
                 try {
                     Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
                     for (int i = 0; i < pages.size(); i++) {
+                        Log.i(TAG, "PDF: loading page " + (i + 1) + "/" + pages.size());
                         Bitmap pageBitmap;
                         try (java.io.InputStream input =
                                      getContentResolver().openInputStream(pages.get(i))) {
@@ -372,6 +375,7 @@ public class CaptureService extends Service {
                         );
                         document.finishPage(page);
                         pageBitmap.recycle();
+                        Log.i(TAG, "PDF: finished page " + (i + 1) + "/" + pages.size());
                     }
 
                     String filename = "PageForge_" + sessionFolder + ".pdf";
@@ -389,6 +393,7 @@ public class CaptureService extends Service {
                     if (pdfUri == null) {
                         throw new IllegalStateException("Android could not create the PDF file.");
                     }
+                    Log.i(TAG, "PDF: output entry created at " + pdfUri);
                     try (OutputStream output = getContentResolver().openOutputStream(pdfUri)) {
                         if (output == null) {
                             throw new IllegalStateException("Could not open the PDF output file.");
@@ -399,6 +404,7 @@ public class CaptureService extends Service {
                     ContentValues ready = new ContentValues();
                     ready.put(MediaStore.MediaColumns.IS_PENDING, 0);
                     getContentResolver().update(pdfUri, ready, null, null);
+                    Log.i(TAG, "PDF: file written and published successfully.");
                 } finally {
                     document.close();
                 }
@@ -406,7 +412,9 @@ public class CaptureService extends Service {
                         "PDF ready: Documents/PageForge/PageForge_" + sessionFolder + ".pdf",
                         false
                 );
-            } catch (Exception error) {
+            } catch (Throwable error) {
+                // Catch Errors such as OutOfMemoryError as well as ordinary exceptions,
+                // so a failed conversion still leaves a visible diagnostic notification.
                 Log.e(TAG, "PDF creation failed", error);
                 if (pdfUri != null) {
                     getContentResolver().delete(pdfUri, null, null);
@@ -420,6 +428,7 @@ public class CaptureService extends Service {
                 stopSelf();
             }
         }, "PageForgePdfBuilder").start();
+        Log.i(TAG, "PDF builder thread launched.");
     }
 
     private void postResultNotification(String message, boolean ongoing) {
