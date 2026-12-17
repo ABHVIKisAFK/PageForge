@@ -9,7 +9,11 @@ import android.app.Service;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.PixelFormat;
+import android.graphics.RectF;
+import android.graphics.pdf.PdfDocument;
 import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
 import android.media.Image;
@@ -31,7 +35,10 @@ import android.view.WindowManager;
 
 import java.io.OutputStream;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.zip.CRC32;
@@ -45,8 +52,13 @@ public class CaptureService extends Service {
     private static final String TAG = "PageForgeCapture";
     private static final String CHANNEL_ID = "pageforge_capture";
     private static final int NOTIFICATION_ID = 7412;
+    private static final int RESULT_NOTIFICATION_ID = 7416;
+    private static final int PDF_PAGE_WIDTH = 595;
+    private static final int PDF_PAGE_HEIGHT = 842;
 
     private final AtomicInteger savedCount = new AtomicInteger(0);
+    private final List<Uri> savedImages = Collections.synchronizedList(new ArrayList<>());
+    private final Object captureLock = new Object();
     private MediaProjection projection;
     private VirtualDisplay virtualDisplay;
     private ImageReader imageReader;
@@ -148,27 +160,34 @@ public class CaptureService extends Service {
         Bitmap bitmap = null;
         try {
             image = reader.acquireLatestImage();
-            if (image == null || stopping) {
+            if (image == null) {
                 return;
             }
-            long now = SystemClock.elapsedRealtime();
-            if (now - lastSavedAt < intervalMs) {
-                return;
-            }
-            bitmap = imageToBitmap(image);
-            if (bitmap == null) {
-                return;
-            }
-            long imageHash = sampleHash(bitmap);
-            if (imageHash == lastImageHash) {
-                return;
-            }
-            int nextNumber = savedCount.get() + 1;
-            if (saveBitmap(bitmap, nextNumber)) {
-                savedCount.set(nextNumber);
-                lastSavedAt = now;
-                lastImageHash = imageHash;
-                updateNotification();
+            synchronized (captureLock) {
+                if (stopping) {
+                    return;
+                }
+                long now = SystemClock.elapsedRealtime();
+                if (now - lastSavedAt < intervalMs) {
+                    return;
+                }
+                bitmap = imageToBitmap(image);
+                if (bitmap == null) {
+                    return;
+                }
+                long imageHash = sampleHash(bitmap);
+                if (imageHash == lastImageHash) {
+                    return;
+                }
+                int nextNumber = savedCount.get() + 1;
+                Uri savedUri = saveBitmap(bitmap, nextNumber);
+                if (savedUri != null) {
+                    savedImages.add(savedUri);
+                    savedCount.set(nextNumber);
+                    lastSavedAt = now;
+                    lastImageHash = imageHash;
+                    updateNotification();
+                }
             }
         } catch (Exception error) {
             Log.e(TAG, "Could not save captured frame", error);
@@ -223,7 +242,7 @@ public class CaptureService extends Service {
         return crc.getValue();
     }
 
-    private boolean saveBitmap(Bitmap bitmap, int number) {
+    private Uri saveBitmap(Bitmap bitmap, int number) {
         Uri imageUri = null;
         try {
             String filename = String.format(Locale.US, "page_%04d.png", number);
@@ -250,13 +269,139 @@ public class CaptureService extends Service {
             ContentValues ready = new ContentValues();
             ready.put(MediaStore.Images.Media.IS_PENDING, 0);
             getContentResolver().update(imageUri, ready, null, null);
-            return true;
+            return imageUri;
         } catch (Exception error) {
             Log.e(TAG, "Failed to write PNG", error);
             if (imageUri != null) {
                 getContentResolver().delete(imageUri, null, null);
             }
-            return false;
+            return null;
+        }
+    }
+
+    private void createPdf() {
+        List<Uri> pages;
+        synchronized (savedImages) {
+            pages = new ArrayList<>(savedImages);
+        }
+        if (pages.isEmpty()) {
+            postResultNotification("No pages captured. No PDF was created.", false);
+            stopForeground(false);
+            stopSelf();
+            return;
+        }
+
+        postResultNotification("Creating a PDF from " + pages.size() + " captured pages…", true);
+        new Thread(() -> {
+            Uri pdfUri = null;
+            try {
+                PdfDocument document = new PdfDocument();
+                try {
+                    Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+                    for (int i = 0; i < pages.size(); i++) {
+                        Bitmap pageBitmap;
+                        try (java.io.InputStream input =
+                                     getContentResolver().openInputStream(pages.get(i))) {
+                            if (input == null) {
+                                throw new IllegalStateException("A captured page could not be opened.");
+                            }
+                            pageBitmap = android.graphics.BitmapFactory.decodeStream(input);
+                        }
+                        if (pageBitmap == null) {
+                            throw new IllegalStateException("A captured page could not be decoded.");
+                        }
+
+                        boolean landscape = pageBitmap.getWidth() > pageBitmap.getHeight();
+                        int pageWidth = landscape ? PDF_PAGE_HEIGHT : PDF_PAGE_WIDTH;
+                        int pageHeight = landscape ? PDF_PAGE_WIDTH : PDF_PAGE_HEIGHT;
+                        PdfDocument.PageInfo info = new PdfDocument.PageInfo.Builder(
+                                pageWidth, pageHeight, i + 1
+                        ).create();
+                        PdfDocument.Page page = document.startPage(info);
+                        Canvas canvas = page.getCanvas();
+                        canvas.drawColor(android.graphics.Color.WHITE);
+                        float scale = Math.min(
+                                pageWidth / (float) pageBitmap.getWidth(),
+                                pageHeight / (float) pageBitmap.getHeight()
+                        );
+                        float drawWidth = pageBitmap.getWidth() * scale;
+                        float drawHeight = pageBitmap.getHeight() * scale;
+                        float left = (pageWidth - drawWidth) / 2f;
+                        float top = (pageHeight - drawHeight) / 2f;
+                        canvas.drawBitmap(
+                                pageBitmap,
+                                null,
+                                new RectF(left, top, left + drawWidth, top + drawHeight),
+                                paint
+                        );
+                        document.finishPage(page);
+                        pageBitmap.recycle();
+                    }
+
+                    String filename = "PageForge_" + sessionFolder + ".pdf";
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.Downloads.DISPLAY_NAME, filename);
+                    values.put(MediaStore.Downloads.MIME_TYPE, "application/pdf");
+                    values.put(
+                            MediaStore.Downloads.RELATIVE_PATH,
+                            Environment.DIRECTORY_DOCUMENTS + "/PageForge/"
+                    );
+                    values.put(MediaStore.Downloads.IS_PENDING, 1);
+                    pdfUri = getContentResolver().insert(
+                            MediaStore.Downloads.EXTERNAL_CONTENT_URI, values
+                    );
+                    if (pdfUri == null) {
+                        throw new IllegalStateException("Android could not create the PDF file.");
+                    }
+                    try (OutputStream output = getContentResolver().openOutputStream(pdfUri)) {
+                        if (output == null) {
+                            throw new IllegalStateException("Could not open the PDF output file.");
+                        }
+                        document.writeTo(output);
+                        output.flush();
+                    }
+                    ContentValues ready = new ContentValues();
+                    ready.put(MediaStore.Downloads.IS_PENDING, 0);
+                    getContentResolver().update(pdfUri, ready, null, null);
+                } finally {
+                    document.close();
+                }
+                postResultNotification(
+                        "PDF ready: Documents/PageForge/PageForge_" + sessionFolder + ".pdf",
+                        false
+                );
+            } catch (Exception error) {
+                Log.e(TAG, "PDF creation failed", error);
+                if (pdfUri != null) {
+                    getContentResolver().delete(pdfUri, null, null);
+                }
+                postResultNotification("PDF creation failed. Captured PNGs are still saved.", false);
+            } finally {
+                stopForeground(false);
+                stopSelf();
+            }
+        }, "PageForgePdfBuilder").start();
+    }
+
+    private void postResultNotification(String message, boolean ongoing) {
+        Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                ? new Notification.Builder(this, CHANNEL_ID)
+                : new Notification.Builder(this);
+        Notification notification = builder
+                .setSmallIcon(android.R.drawable.ic_menu_save)
+                .setContentTitle("PageForge")
+                .setContentText(message)
+                .setStyle(new Notification.BigTextStyle().bigText(message))
+                .setOngoing(ongoing)
+                .setAutoCancel(!ongoing)
+                .build();
+        NotificationManager manager =
+                (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (manager != null) {
+            manager.notify(ongoing ? NOTIFICATION_ID : RESULT_NOTIFICATION_ID, notification);
+        }
+        if (ongoing) {
+            startForeground(NOTIFICATION_ID, notification);
         }
     }
 
@@ -267,7 +412,7 @@ public class CaptureService extends Service {
                     "PageForge screen capture",
                     NotificationManager.IMPORTANCE_LOW
             );
-            channel.setDescription("Shows capture status and the Stop control.");
+            channel.setDescription("Shows capture status and PDF creation progress.");
             NotificationManager manager = getSystemService(NotificationManager.class);
             manager.createNotificationChannel(channel);
         }
@@ -323,10 +468,12 @@ public class CaptureService extends Service {
     }
 
     private void stopCapture() {
-        if (stopping) {
-            return;
+        synchronized (captureLock) {
+            if (stopping) {
+                return;
+            }
+            stopping = true;
         }
-        stopping = true;
         if (virtualDisplay != null) {
             virtualDisplay.release();
             virtualDisplay = null;
@@ -352,8 +499,7 @@ public class CaptureService extends Service {
             captureHandler = null;
         }
         notifyPill(PillService.ACTION_CAPTURE_STOPPED);
-        stopForeground(true);
-        stopSelf();
+        createPdf();
     }
 
     @Override
