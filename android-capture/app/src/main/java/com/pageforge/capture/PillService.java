@@ -61,32 +61,33 @@ public class PillService extends Service {
         LinearLayout container = new LinearLayout(this);
         container.setOrientation(LinearLayout.HORIZONTAL);
         container.setGravity(Gravity.CENTER_VERTICAL);
-        container.setPadding(dp(14), dp(9), dp(10), dp(9));
+        container.setPadding(dp(15), dp(9), dp(9), dp(9));
         GradientDrawable background = new GradientDrawable();
-        background.setColor(Color.rgb(28, 31, 38));
-        background.setCornerRadius(dp(28));
-        background.setStroke(dp(1), Color.rgb(92, 99, 112));
+        background.setColor(Color.rgb(18, 21, 29));
+        background.setCornerRadius(dp(30));
+        background.setStroke(dp(1), Color.rgb(62, 70, 91));
         container.setBackground(background);
-        container.setElevation(dp(8));
+        container.setElevation(dp(10));
 
         TextView label = new TextView(this);
-        label.setText("PageForge");
-        label.setTextColor(Color.WHITE);
-        label.setTextSize(14);
-        label.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        label.setText("PAGEFORGE");
+        label.setTextColor(Color.rgb(235, 239, 249));
+        label.setTextSize(11);
+        label.setLetterSpacing(0.08f);
+        label.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
         container.addView(label);
 
         actionButton = new TextView(this);
-        actionButton.setTextColor(Color.WHITE);
+        actionButton.setTextColor(Color.rgb(12, 15, 24));
         actionButton.setTextSize(13);
-        actionButton.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        actionButton.setPadding(dp(12), dp(7), dp(12), dp(7));
+        actionButton.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        actionButton.setPadding(dp(16), dp(9), dp(16), dp(9));
         GradientDrawable actionBg = new GradientDrawable();
-        actionBg.setColor(Color.rgb(55, 115, 220));
-        actionBg.setCornerRadius(dp(18));
+        actionBg.setColor(Color.rgb(137, 157, 255));
+        actionBg.setCornerRadius(dp(24));
         actionButton.setBackground(actionBg);
         LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(-2, -2);
-        actionParams.leftMargin = dp(10);
+        actionParams.leftMargin = dp(12);
         container.addView(actionButton, actionParams);
         actionButton.setOnClickListener(v -> onPillAction());
 
@@ -155,6 +156,11 @@ public class PillService extends Service {
             actionButton.setText(capturing ? "Stop" : "Extract");
             actionButton.setContentDescription(capturing
                     ? "Stop PageForge capture" : "Start PageForge capture");
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(capturing ? Color.rgb(255, 133, 145) : Color.rgb(137, 157, 255));
+            bg.setCornerRadius(dp(24));
+            actionButton.setBackground(bg);
+            actionButton.setTextColor(Color.rgb(12, 15, 24));
         }
         NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (manager != null) manager.notify(NOTIFICATION_ID, buildNotification());
@@ -177,7 +183,8 @@ public class PillService extends Service {
                 : new Notification.Builder(this);
         return builder.setSmallIcon(android.R.drawable.ic_menu_view)
                 .setContentTitle("PageForge floating pill is enabled")
-                .setContentText("Tap Extract on the floating pill to start capture.")
+                .setContentText(capturing ? "Capture is running. Tap Stop when finished."
+                        : "Tap Extract on the floating pill to start capture.")
                 .setContentIntent(pending)
                 .setOngoing(true)
                 .build();
