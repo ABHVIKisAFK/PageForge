@@ -72,6 +72,8 @@ public class CaptureService extends Service {
     private String sessionFolder;
     private boolean stopping;
     private boolean autoScrollActive;
+    private int autoScrollStartAttempts;
+    private final Runnable autoScrollStartRunnable = this::tryStartAutoScroll;
 
     private final MediaProjection.Callback projectionCallback =
             new MediaProjection.Callback() {
@@ -120,16 +122,34 @@ public class CaptureService extends Service {
             }
             projection.registerCallback(projectionCallback, captureHandler);
             startVirtualDisplay();
-            autoScrollActive = AutoScrollAccessibilityService.startAutoScroll();
-            Log.i(TAG, autoScrollActive
-                    ? "Automatic downward scrolling started."
-                    : "Automatic scrolling unavailable. Enable PageForge Auto Scroll in Accessibility settings.");
+            // Wait for the permission activity to return to the document viewer, then retry service startup.
+            autoScrollStartAttempts = 0;
+            captureHandler.postDelayed(autoScrollStartRunnable, 2500);
             notifyPill(PillService.ACTION_CAPTURE_STARTED);
         } catch (Exception error) {
             Log.e(TAG, "Unable to start screen capture", error);
             stopCapture();
         }
         return START_NOT_STICKY;
+    }
+
+    private void tryStartAutoScroll() {
+        if (stopping || projection == null || captureHandler == null) return;
+        autoScrollStartAttempts++;
+        boolean started = AutoScrollAccessibilityService.startAutoScroll();
+        if (started) {
+            autoScrollActive = true;
+            Log.i(TAG, "Automatic downward scrolling scheduled after " + autoScrollStartAttempts + " attempt(s).");
+            updateNotification();
+            return;
+        }
+        Log.w(TAG, "Accessibility service not connected yet; start attempt " + autoScrollStartAttempts + "/20.");
+        if (autoScrollStartAttempts < 20) {
+            captureHandler.postDelayed(autoScrollStartRunnable, 1000);
+        } else {
+            Log.e(TAG, "Auto-scroll could not start. Check Android Accessibility settings.");
+            updateNotification();
+        }
     }
 
     @SuppressWarnings("deprecation")
@@ -524,6 +544,7 @@ public class CaptureService extends Service {
     }
 
     private void stopCapture() {
+        if (captureHandler != null) captureHandler.removeCallbacks(autoScrollStartRunnable);
         AutoScrollAccessibilityService.stopAutoScroll();
         autoScrollActive = false;
         synchronized (captureLock) {
