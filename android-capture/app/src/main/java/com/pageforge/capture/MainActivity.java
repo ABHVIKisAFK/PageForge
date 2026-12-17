@@ -26,12 +26,12 @@ public class MainActivity extends Activity {
     private static final int REQUEST_OVERLAY = 4201;
     private static final int REQUEST_NOTIFICATIONS = 4202;
 
-    private static final int BG = Color.rgb(12, 14, 18);
-    private static final int SURFACE = Color.rgb(22, 25, 32);
-    private static final int SURFACE_ALT = Color.rgb(29, 33, 42);
-    private static final int TEXT = Color.rgb(244, 246, 250);
-    private static final int MUTED = Color.rgb(157, 165, 179);
-    private static final int ACCENT = Color.rgb(119, 145, 255);
+    private static final int BG = Color.rgb(12, 17, 34);
+    private static final int SURFACE = Color.rgb(24, 31, 55);
+    private static final int SURFACE_ALT = Color.rgb(31, 42, 67);
+    private static final int TEXT = Color.rgb(244, 247, 255);
+    private static final int MUTED = Color.rgb(174, 187, 211);
+    private static final int ACCENT = Color.rgb(133, 157, 255);
 
     private CheckBox authorizationCheck;
     private TextView statusText;
@@ -46,7 +46,7 @@ public class MainActivity extends Activity {
 
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setBackgroundColor(BG);
+        page.setBackground(gradient(new int[]{Color.rgb(11, 17, 36), Color.rgb(25, 27, 61), Color.rgb(10, 48, 58)}));
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -57,14 +57,14 @@ public class MainActivity extends Activity {
 
         TextView title = text("PageForge", 30, TEXT, true);
         title.setGravity(Gravity.CENTER);
-        title.setLetterSpacing(0.015f);
+        title.setLetterSpacing(-0.025f);
         LinearLayout.LayoutParams titleParams = matchWrap();
         titleParams.bottomMargin = dp(28);
-        content.addView(title, titleParams);
+        content.addView(title, titleParams);\n        TextView subtitle = text("A calmer way to collect and keep pages.", 14, MUTED, false);\n        subtitle.setGravity(Gravity.CENTER);\n        LinearLayout.LayoutParams subtitleParams = matchWrap();\n        subtitleParams.topMargin = dp(-20);\n        subtitleParams.bottomMargin = dp(25);\n        content.addView(subtitle, subtitleParams);
 
         LinearLayout stepsCard = card();
         TextView howTitle = text("HOW IT WORKS", 11, MUTED, true);
-        howTitle.setLetterSpacing(0.1f);
+        howTitle.setLetterSpacing(0.08f);
         stepsCard.addView(howTitle, matchWrap());
         addStep(stepsCard, "01", "Enable the extraction tool", "Keep the extraction controls available over your document.");
         addStep(stepsCard, "02", "Open your document", "Switch to a document you own or have permission to reproduce.");
@@ -75,7 +75,7 @@ public class MainActivity extends Activity {
 
         LinearLayout permissionCard = card();
         TextView permissionTitle = text("PERMISSION CHECK", 11, MUTED, true);
-        permissionTitle.setLetterSpacing(0.1f);
+        permissionTitle.setLetterSpacing(0.08f);
         permissionCard.addView(permissionTitle, matchWrap());
 
         authorizationCheck = new CheckBox(this);
@@ -100,7 +100,7 @@ public class MainActivity extends Activity {
         filesButton.setTextColor(TEXT);
         filesButton.setTypeface(font(true));
         filesButton.setPadding(dp(18), dp(7), dp(18), dp(7));
-        filesButton.setBackground(roundRect(SURFACE_ALT, dp(18)));
+        filesButton.setBackground(gradientRound(new int[]{Color.rgb(48, 61, 98), Color.rgb(31, 62, 77)}, dp(18)));
         filesButton.setElevation(0);
         filesButton.setOnClickListener(view ->
                 startActivity(new Intent(this, SavedFilesActivity.class)));
@@ -115,7 +115,7 @@ public class MainActivity extends Activity {
         scrollPermissionButton.setTextSize(14);
         scrollPermissionButton.setTextColor(TEXT);
         scrollPermissionButton.setTypeface(font(true));
-        scrollPermissionButton.setBackground(roundRect(SURFACE_ALT, dp(18)));
+        scrollPermissionButton.setBackground(gradientRound(new int[]{Color.rgb(42, 54, 87), Color.rgb(28, 54, 69)}, dp(18)));
         scrollPermissionButton.setElevation(0);
         scrollPermissionButton.setOnClickListener(view -> {
             setStatus("In Accessibility settings, enable PageForge Auto Scroll. It only sends scroll gestures.");
@@ -134,7 +134,7 @@ public class MainActivity extends Activity {
         enableButton.setTypeface(font(true));
         enableButton.setLetterSpacing(0.01f);
         enableButton.setPadding(dp(18), dp(7), dp(18), dp(7));
-        enableButton.setBackground(roundRect(ACCENT, dp(18)));
+        enableButton.setBackground(gradientRound(new int[]{Color.rgb(157, 174, 255), Color.rgb(91, 211, 198)}, dp(18)));
         enableButton.setElevation(0);
         enableButton.setOnClickListener(view -> enablePill());
         LinearLayout.LayoutParams buttonParams = matchWrap();
@@ -145,7 +145,7 @@ public class MainActivity extends Activity {
         statusCard.setGravity(Gravity.CENTER_VERTICAL);
         statusCard.setOrientation(LinearLayout.HORIZONTAL);
         statusCard.setPadding(dp(15), dp(14), dp(15), dp(14));
-        statusCard.setBackground(roundRect(SURFACE_ALT, dp(16)));
+        statusCard.setBackground(gradientRound(new int[]{Color.rgb(35, 48, 77), Color.rgb(23, 49, 65)}, dp(16)));
         LinearLayout.LayoutParams statusParams = matchWrap();
         statusParams.topMargin = dp(18);
         content.addView(statusCard, statusParams);
@@ -195,7 +195,7 @@ public class MainActivity extends Activity {
         LinearLayout view = new LinearLayout(this);
         view.setOrientation(LinearLayout.VERTICAL);
         view.setPadding(dp(18), dp(18), dp(18), dp(18));
-        view.setBackground(roundRect(SURFACE, dp(20)));
+        view.setBackground(gradientRound(new int[]{Color.rgb(34, 43, 73), Color.rgb(25, 38, 62)}, dp(20)));
         return view;
     }
 
@@ -210,10 +210,10 @@ public class MainActivity extends Activity {
 
     private Typeface font(boolean bold) {
         return Typeface.create(
-                Typeface.createFromAsset(getAssets(), "fonts/inter_variable.ttf"),
+                Typeface.createFromAsset(getAssets(), "fonts/manrope_variable.ttf"),
                 bold ? Typeface.BOLD : Typeface.NORMAL);
     }
-    private GradientDrawable roundRect(int color, int radius) {
+    private GradientDrawable gradient(int[] colors) {\n        return new GradientDrawable(GradientDrawable.Orientation.TL_BR, colors);\n    }\n\n    private GradientDrawable gradientRound(int[] colors, int radius) {\n        GradientDrawable shape = gradient(colors);\n        shape.setCornerRadius(radius);\n        return shape;\n    }\n\n    private GradientDrawable roundRect(int color, int radius) {
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(color);
         shape.setCornerRadius(radius);
