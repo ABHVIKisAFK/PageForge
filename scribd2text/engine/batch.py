@@ -3,7 +3,8 @@ import hashlib
 import json
 import os
 from pathlib import Path
-from ..engine.ingestion import read_pdf, read_image, IMAGE_SUFFIXES
+
+from .ingestion import read_pdf, read_image, IMAGE_SUFFIXES
 from ..exporters.txt import export_txt
 from ..exporters.docx import export_docx
 from ..exporters.pdf import export_pdf
@@ -11,39 +12,36 @@ from ..exporters.json_export import export_json
 
 EXPORTERS = {"txt": export_txt, "docx": export_docx, "pdf": export_pdf, "json": export_json}
 SUPPORTED = IMAGE_SUFFIXES | {".pdf"}
-MANIFEST_NAME = ".scribd2text-batch.json"
+MANIFEST_NAME = ".pageforge-batch.json"
 
 
-def convert_file(source: str | Path, output_dir: str | Path, fmt: str = "txt",
-                 ocr: bool = True, language: str = "eng") -> Path:
+def convert_file(source, output_dir, fmt="txt", ocr=True, language="eng"):
     source = Path(source)
     if fmt not in EXPORTERS:
         raise ValueError(f"Unsupported export format: {fmt}")
     if source.suffix.lower() == ".pdf":
-        doc = read_pdf(source, ocr=ocr, language=language)
+        document = read_pdf(source, ocr=ocr, language=language)
     elif source.suffix.lower() in IMAGE_SUFFIXES:
-        doc = read_image(source, language=language)
+        document = read_image(source, language=language)
     else:
         raise ValueError(f"Unsupported input type: {source.suffix}")
     destination = Path(output_dir) / f"{source.stem}.{fmt}"
     if destination.exists():
         suffix = hashlib.sha256(str(source.resolve()).encode()).hexdigest()[:8]
         destination = Path(output_dir) / f"{source.stem}_{suffix}.{fmt}"
-    return EXPORTERS[fmt](doc, destination)
+    return EXPORTERS[fmt](document, destination)
 
 
-def _file_signature(path: Path) -> dict:
+def _file_signature(path):
     stat = path.stat()
     digest = hashlib.sha256()
     with path.open("rb") as stream:
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(chunk)
-    return {"size": stat.st_size, "mtime_ns": stat.st_mtime_ns,
-            "sha256": digest.hexdigest()}
+    return {"size": stat.st_size, "mtime_ns": stat.st_mtime_ns, "sha256": digest.hexdigest()}
 
 
-def _write_manifest(path: Path, data: dict) -> None:
-    """Atomically replace the manifest so an interruption cannot half-write it."""
+def _write_manifest(path, data):
     temporary = path.with_name(path.name + ".tmp")
     with temporary.open("w", encoding="utf-8") as stream:
         json.dump(data, stream, ensure_ascii=False, indent=2)
@@ -52,7 +50,7 @@ def _write_manifest(path: Path, data: dict) -> None:
     temporary.replace(path)
 
 
-def _load_manifest(path: Path) -> dict:
+def _load_manifest(path):
     if not path.exists():
         return {"version": 1, "entries": {}}
     try:
@@ -64,9 +62,8 @@ def _load_manifest(path: Path) -> dict:
     return data
 
 
-def batch_convert(input_dir: str | Path, output_dir: str | Path, fmt: str = "txt",
-                  recursive: bool = False, ocr: bool = True, language: str = "eng",
-                  resume: bool = False) -> dict:
+def batch_convert(input_dir, output_dir, fmt="txt", recursive=False, ocr=True,
+                  language="eng", resume=False):
     root = Path(input_dir).resolve()
     if not root.is_dir():
         raise ValueError(f"Input directory does not exist: {root}")
@@ -83,11 +80,10 @@ def batch_convert(input_dir: str | Path, output_dir: str | Path, fmt: str = "txt
         if not path.is_file() or path.suffix.lower() not in SUPPORTED:
             continue
         resolved = path.resolve()
-        # Never ingest our own exports when output is nested inside the input.
         if resolved == output_root or output_root in resolved.parents:
             continue
         files.append(path)
-    files.sort()
+    files.sort(key=lambda path: path.relative_to(root).as_posix().casefold())
 
     results = []
     entries = manifest["entries"]
@@ -97,38 +93,26 @@ def batch_convert(input_dir: str | Path, output_dir: str | Path, fmt: str = "txt
         key = f"{relative}|{fmt}|{language}|ocr={int(ocr)}"
         previous = entries.get(key, {}) if resume else {}
         previous_output = output_root / previous["output"] if previous.get("output") else None
-        if (
-            resume
-            and previous.get("status") == "ok"
-            and previous.get("signature") == signature
-            and previous_output is not None
-            and previous_output.is_file()
-        ):
+        if (resume and previous.get("status") == "ok" and previous.get("signature") == signature
+                and previous_output is not None and previous_output.is_file()):
             results.append({"source": str(source), "output": str(previous_output),
                             "status": "skipped", "reason": "already completed"})
             continue
-
         try:
             output = convert_file(source, output_root, fmt, ocr, language)
             entries[key] = {"status": "ok", "signature": signature,
                             "output": output.resolve().relative_to(output_root).as_posix()}
             results.append({"source": str(source), "output": str(output), "status": "ok"})
         except Exception as exc:
-            entries[key] = {"status": "error", "signature": signature, "output": None,
-                            "error": str(exc)}
-            results.append({"source": str(source), "output": None, "status": "error",
-                            "error": str(exc)})
+            entries[key] = {"status": "error", "signature": signature, "output": None, "error": str(exc)}
+            results.append({"source": str(source), "output": None, "status": "error", "error": str(exc)})
         if resume:
             _write_manifest(manifest_path, manifest)
 
     if resume:
         _write_manifest(manifest_path, manifest)
     succeeded = sum(item["status"] in ("ok", "skipped") for item in results)
-    return {
-        "total": len(results),
-        "succeeded": succeeded,
-        "failed": sum(item["status"] == "error" for item in results),
-        "skipped": sum(item["status"] == "skipped" for item in results),
-        "results": results,
-        "manifest": str(manifest_path) if resume else None,
-    }
+    return {"total": len(results), "succeeded": succeeded,
+            "failed": sum(item["status"] == "error" for item in results),
+            "skipped": sum(item["status"] == "skipped" for item in results),
+            "results": results, "manifest": str(manifest_path) if resume else None}
