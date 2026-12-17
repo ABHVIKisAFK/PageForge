@@ -26,12 +26,12 @@ public class MainActivity extends Activity {
     private static final int REQUEST_OVERLAY = 4201;
     private static final int REQUEST_NOTIFICATIONS = 4202;
 
-    private static final int BG = Color.rgb(12, 17, 34);
-    private static final int SURFACE = Color.rgb(24, 31, 55);
-    private static final int SURFACE_ALT = Color.rgb(31, 42, 67);
-    private static final int TEXT = Color.rgb(244, 247, 255);
-    private static final int MUTED = Color.rgb(174, 187, 211);
-    private static final int ACCENT = Color.rgb(133, 157, 255);
+    private static final int BG = Color.rgb(255, 248, 242);
+    private static final int SURFACE = Color.rgb(255, 255, 255);
+    private static final int SURFACE_ALT = Color.rgb(250, 239, 229);
+    private static final int TEXT = Color.rgb(48, 37, 29);
+    private static final int MUTED = Color.rgb(126, 108, 94);
+    private static final int ACCENT = Color.rgb(230, 103, 37);
 
     private CheckBox authorizationCheck;
     private TextView statusText;
@@ -42,34 +42,37 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
-        getWindow().getDecorView().setSystemUiVisibility(0);
+        getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
 
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setBackground(gradient(new int[]{Color.rgb(11, 17, 36), Color.rgb(25, 27, 61), Color.rgb(10, 48, 58)}));
+        page.setBackground(gradient(new int[]{Color.rgb(255, 249, 244), Color.rgb(255, 241, 229), Color.rgb(255, 248, 242)}));
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         int side = dp(22);
-        content.setPadding(side, dp(28), side, dp(30));
+        content.setPadding(side, dp(24), side, dp(30));
 
-        TextView title = text("PageForge", 30, TEXT, true);
-        title.setGravity(Gravity.CENTER);
+        TextView eyebrow = text("PAGEFORGE  /  YOUR DOCUMENT SPACE", 11, ACCENT, true);
+        eyebrow.setLetterSpacing(0.09f);
+        content.addView(eyebrow, matchWrap());
+        TextView title = text("Your pages,\norganised.", 29, TEXT, true);
         title.setLetterSpacing(-0.025f);
         LinearLayout.LayoutParams titleParams = matchWrap();
-        titleParams.bottomMargin = dp(28);
+        titleParams.topMargin = dp(9);
         content.addView(title, titleParams);
-        TextView subtitle = text("A calmer way to collect and keep pages.", 14, MUTED, false);
-        subtitle.setGravity(Gravity.CENTER);
+        TextView subtitle = text("Capture the pages you need and keep them together.", 14, MUTED, false);
+        subtitle.setLineSpacing(dp(3), 1f);
         LinearLayout.LayoutParams subtitleParams = matchWrap();
-        subtitleParams.topMargin = dp(-20);
-        subtitleParams.bottomMargin = dp(25);
+        subtitleParams.topMargin = dp(7);
+        subtitleParams.bottomMargin = dp(22);
         content.addView(subtitle, subtitleParams);
 
         LinearLayout stepsCard = card();
-        TextView howTitle = text("HOW IT WORKS", 11, MUTED, true);
+        TextView howTitle = text("A SIMPLE FLOW", 11, ACCENT, true);
         howTitle.setLetterSpacing(0.08f);
         stepsCard.addView(howTitle, matchWrap());
         addStep(stepsCard, "01", "Enable the extraction tool", "Keep the extraction controls available over your document.");
@@ -80,7 +83,7 @@ public class MainActivity extends Activity {
         content.addView(stepsCard, stepsParams);
 
         LinearLayout permissionCard = card();
-        TextView permissionTitle = text("PERMISSION CHECK", 11, MUTED, true);
+        TextView permissionTitle = text("BEFORE YOU START", 11, ACCENT, true);
         permissionTitle.setLetterSpacing(0.08f);
         permissionCard.addView(permissionTitle, matchWrap());
 
@@ -103,10 +106,10 @@ public class MainActivity extends Activity {
         filesButton.setText("Saved files  →");
         filesButton.setAllCaps(false);
         filesButton.setTextSize(15);
-        filesButton.setTextColor(TEXT);
+        filesButton.setTextColor(Color.rgb(177, 77, 29));
         filesButton.setTypeface(font(true));
         filesButton.setPadding(dp(18), dp(7), dp(18), dp(7));
-        filesButton.setBackground(gradientRound(new int[]{Color.rgb(48, 61, 98), Color.rgb(31, 62, 77)}, dp(18)));
+        filesButton.setBackground(gradientRound(new int[]{Color.rgb(255, 239, 226), Color.rgb(255, 226, 203)}, dp(16)));
         filesButton.setElevation(0);
         filesButton.setOnClickListener(view ->
                 startActivity(new Intent(this, SavedFilesActivity.class)));
@@ -121,7 +124,7 @@ public class MainActivity extends Activity {
         scrollPermissionButton.setTextSize(14);
         scrollPermissionButton.setTextColor(TEXT);
         scrollPermissionButton.setTypeface(font(true));
-        scrollPermissionButton.setBackground(gradientRound(new int[]{Color.rgb(42, 54, 87), Color.rgb(28, 54, 69)}, dp(18)));
+        scrollPermissionButton.setBackground(gradientRound(new int[]{Color.WHITE, Color.rgb(250, 244, 238)}, dp(16)));
         scrollPermissionButton.setElevation(0);
         scrollPermissionButton.setOnClickListener(view -> {
             setStatus("In Accessibility settings, enable PageForge Auto Scroll. It only sends scroll gestures.");
@@ -136,11 +139,11 @@ public class MainActivity extends Activity {
         enableButton.setText("Enable extraction tool");
         enableButton.setAllCaps(false);
         enableButton.setTextSize(15);
-        enableButton.setTextColor(Color.rgb(12, 15, 24));
+        enableButton.setTextColor(Color.WHITE);
         enableButton.setTypeface(font(true));
         enableButton.setLetterSpacing(0.01f);
         enableButton.setPadding(dp(18), dp(7), dp(18), dp(7));
-        enableButton.setBackground(gradientRound(new int[]{Color.rgb(157, 174, 255), Color.rgb(91, 211, 198)}, dp(18)));
+        enableButton.setBackground(gradientRound(new int[]{Color.rgb(255, 158, 75), Color.rgb(224, 83, 27)}, dp(17)));
         enableButton.setElevation(0);
         enableButton.setOnClickListener(view -> enablePill());
         LinearLayout.LayoutParams buttonParams = matchWrap();
@@ -151,7 +154,7 @@ public class MainActivity extends Activity {
         statusCard.setGravity(Gravity.CENTER_VERTICAL);
         statusCard.setOrientation(LinearLayout.HORIZONTAL);
         statusCard.setPadding(dp(15), dp(14), dp(15), dp(14));
-        statusCard.setBackground(gradientRound(new int[]{Color.rgb(35, 48, 77), Color.rgb(23, 49, 65)}, dp(16)));
+        statusCard.setBackground(gradientRound(new int[]{Color.WHITE, Color.rgb(255, 250, 246)}, dp(16)));
         LinearLayout.LayoutParams statusParams = matchWrap();
         statusParams.topMargin = dp(18);
         content.addView(statusCard, statusParams);
@@ -163,7 +166,7 @@ public class MainActivity extends Activity {
         statusCard.addView(statusText, new LinearLayout.LayoutParams(0, -2, 1f));
 
         TextView footer = text(
-                "Pages are saved in Pictures/PageForge/Captures. The finished PDF is saved in Documents/PageForge.",
+                "Your captured pages are saved in Pictures/PageForge/Captures. Finished PDFs go to Documents/PageForge.",
                 12, MUTED, false);
         footer.setLineSpacing(dp(3), 1f);
         LinearLayout.LayoutParams footerParams = matchWrap();
@@ -201,7 +204,7 @@ public class MainActivity extends Activity {
         LinearLayout view = new LinearLayout(this);
         view.setOrientation(LinearLayout.VERTICAL);
         view.setPadding(dp(18), dp(18), dp(18), dp(18));
-        view.setBackground(gradientRound(new int[]{Color.rgb(34, 43, 73), Color.rgb(25, 38, 62)}, dp(20)));
+        view.setBackground(gradientRound(new int[]{Color.WHITE, Color.rgb(255, 252, 249)}, dp(18)));
         return view;
     }
 
