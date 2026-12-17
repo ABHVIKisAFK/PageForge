@@ -8,8 +8,6 @@ from uuid import uuid4
 import fitz
 from flask import Blueprint, abort, redirect, render_template_string, request, send_file, url_for
 
-from .capture import register_capture
-
 viewer_bp = Blueprint("pageforge_viewer", __name__)
 SESSION_ROOT = Path.home() / "PageForge" / "viewer_sessions"
 MAX_PDF_BYTES = 100 * 1024 * 1024
@@ -24,7 +22,7 @@ main{max-width:620px;margin:8vh auto;background:#142139;border:1px solid #30435f
 input,button{font:inherit}button{padding:11px 17px;border:0;border-radius:10px;background:#a9caff;color:#10182b;font-weight:700}
 p{color:#aab9d0}a{color:#a9caff}
 </style><main><a href="/">← PageForge</a><h1>Local PDF viewer</h1>
-<p>Choose a PDF stored on your device. It is rendered locally by PageForge.</p><p><a href="/capture">Open Shizuku screen capture →</a></p>
+<p>Choose a PDF stored on your device. It is rendered locally by PageForge.</p>
 <form method="post" enctype="multipart/form-data"><input type="file" name="pdf" accept=".pdf,application/pdf" required>
 <p><button type="submit">Open PDF</button></p></form></main></html>"""
 
@@ -97,7 +95,6 @@ button{cursor:pointer}.readout{color:var(--muted);margin-left:auto}
 
 def register_viewer(app):
     app.register_blueprint(viewer_bp)
-    register_capture(app)
 
 
 @viewer_bp.get("/viewer")
