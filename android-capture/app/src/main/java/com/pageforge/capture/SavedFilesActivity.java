@@ -27,6 +27,7 @@ public class SavedFilesActivity extends Activity {
             MUTED=Color.rgb(157,165,179), ACCENT=Color.rgb(137,157,255);
     private LinearLayout fileList, tabs;
     private TextView summary, pdfTab, photoTab;
+    private View pdfIndicator, photoIndicator;
     private int selectedTab=0;
     private List<Entry> pdfs=new ArrayList<>(), photos=new ArrayList<>();
 
@@ -59,10 +60,8 @@ public class SavedFilesActivity extends Activity {
         tabs=new LinearLayout(this);
         tabs.setOrientation(LinearLayout.HORIZONTAL);
         tabs.setPadding(dp(22),0,dp(22),0);
-        pdfTab=makeTab("PDFs",0);
-        photoTab=makeTab("Photos",1);
-        tabs.addView(pdfTab,new LinearLayout.LayoutParams(0,dp(48),1f));
-        tabs.addView(photoTab,new LinearLayout.LayoutParams(0,dp(48),1f));
+        tabs.addView(makeTab("PDFs",0),new LinearLayout.LayoutParams(0,dp(49),1f));
+        tabs.addView(makeTab("Photos",1),new LinearLayout.LayoutParams(0,dp(49),1f));
         root.addView(tabs,wrap());
 
         ViewGroup divider=new ViewGroup(this) {
@@ -86,20 +85,29 @@ public class SavedFilesActivity extends Activity {
 
     @Override protected void onResume() { super.onResume(); loadFiles(); }
 
-    private TextView makeTab(String label,int index) {
+    private LinearLayout makeTab(String label,int index) {
+        LinearLayout cell=new LinearLayout(this);
+        cell.setOrientation(LinearLayout.VERTICAL);
+        cell.setGravity(Gravity.CENTER);
         TextView tab=text(label,14,MUTED,true);
         tab.setGravity(Gravity.CENTER);
-        tab.setOnClickListener(v->{ selectedTab=index; renderTabs(); renderList(); });
-        return tab;
+        cell.addView(tab,new LinearLayout.LayoutParams(-1,dp(46)));
+        View indicator=new View(this);
+        indicator.setBackgroundColor(Color.TRANSPARENT);
+        cell.addView(indicator,new LinearLayout.LayoutParams(-1,dp(3)));
+        if(index==0) { pdfTab=tab; pdfIndicator=indicator; }
+        else { photoTab=tab; photoIndicator=indicator; }
+        cell.setOnClickListener(v->{ selectedTab=index; renderTabs(); renderList(); });
+        return cell;
     }
 
     private void renderTabs() {
         pdfTab.setText("PDFs  ·  "+pdfs.size());
         photoTab.setText("Photos  ·  "+photos.size());
-        pdfTab.setTextColor(selectedTab==0?ACCENT:MUTED);
-        photoTab.setTextColor(selectedTab==1?ACCENT:MUTED);
-        pdfTab.setBackground(selectedTab==0?roundRect(ALT,dp(12)):roundRect(BG,dp(12)));
-        photoTab.setBackground(selectedTab==1?roundRect(ALT,dp(12)):roundRect(BG,dp(12)));
+        pdfTab.setTextColor(selectedTab==0?TEXT:MUTED);
+        photoTab.setTextColor(selectedTab==1?TEXT:MUTED);
+        pdfIndicator.setBackgroundColor(selectedTab==0?ACCENT:Color.TRANSPARENT);
+        photoIndicator.setBackgroundColor(selectedTab==1?ACCENT:Color.TRANSPARENT);
     }
 
     private void loadFiles() {
