@@ -77,7 +77,7 @@ def batch_convert(input_dir, output_dir, fmt="txt", recursive=False, ocr=True,
     iterator = root.rglob("*") if recursive else root.iterdir()
     files = []
     for path in iterator:
-        if not path.is_file() or path.suffix.lower() not in SUPPORTED:
+        if path.is_symlink() or not path.is_file() or path.suffix.lower() not in SUPPORTED:
             continue
         resolved = path.resolve()
         if resolved == output_root or output_root in resolved.parents:
