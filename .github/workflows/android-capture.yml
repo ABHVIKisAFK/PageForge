@@ -24,7 +24,7 @@ jobs:
         uses: android-actions/setup-android@v4
         with:
           packages: "platforms;android-35 build-tools;35.0.0"
-      - name: Download Inter font
+      - name: Download Manrope font
         shell: bash
         run: |
           mkdir -p android-capture/app/src/main/assets/fonts
