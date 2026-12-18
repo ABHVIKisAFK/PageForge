@@ -62,11 +62,14 @@ public class PillService extends Service {
         container.setOrientation(LinearLayout.HORIZONTAL);
         container.setGravity(Gravity.CENTER_VERTICAL);
         container.setPadding(dp(15), dp(9), dp(9), dp(9));
+        boolean dark = PageForgeStyle.dark(this);
         GradientDrawable background = new GradientDrawable();
-        background.setColors(new int[]{Color.rgb(244, 125, 48), Color.rgb(202, 73, 24)});
+        background.setColors(dark
+                ? new int[]{Color.rgb(105, 55, 31), Color.rgb(55, 35, 30)}
+                : new int[]{Color.rgb(244, 125, 48), Color.rgb(202, 73, 24)});
         background.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
         background.setCornerRadius(dp(30));
-        background.setStroke(dp(1), Color.rgb(255, 190, 139));
+        background.setStroke(dp(1), dark ? Color.rgb(145, 91, 62) : Color.rgb(255, 190, 139));
         container.setBackground(background);
         container.setElevation(dp(10));
 
@@ -79,12 +82,14 @@ public class PillService extends Service {
         container.addView(label);
 
         actionButton = new TextView(this);
-        actionButton.setTextColor(Color.rgb(166, 65, 23));
+        actionButton.setTextColor(PageForgeStyle.dark(this) ? Color.rgb(255, 224, 202) : Color.rgb(166, 65, 23));
         actionButton.setTextSize(13);
         actionButton.setTypeface(appFont(true));
         actionButton.setPadding(dp(16), dp(9), dp(16), dp(9));
         GradientDrawable actionBg = new GradientDrawable();
-        actionBg.setColors(new int[]{Color.rgb(255, 249, 242), Color.rgb(255, 226, 202)});
+        actionBg.setColors(PageForgeStyle.dark(this)
+                ? new int[]{Color.rgb(67, 48, 42), Color.rgb(48, 38, 35)}
+                : new int[]{Color.rgb(255, 249, 242), Color.rgb(255, 226, 202)});
         actionBg.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
         actionBg.setCornerRadius(dp(24));
         actionButton.setBackground(actionBg);
@@ -159,13 +164,14 @@ public class PillService extends Service {
             actionButton.setContentDescription(capturing
                     ? "Stop PageForge capture" : "Start PageForge capture");
             GradientDrawable bg = new GradientDrawable();
-            bg.setColors(capturing
-                    ? new int[]{Color.rgb(255, 225, 207), Color.rgb(255, 205, 177)}
-                    : new int[]{Color.rgb(255, 249, 242), Color.rgb(255, 226, 202)});
+            boolean dark = PageForgeStyle.dark(this);
+            bg.setColors(dark
+                    ? (capturing ? new int[]{Color.rgb(93, 55, 43), Color.rgb(65, 40, 35)} : new int[]{Color.rgb(67, 48, 42), Color.rgb(48, 38, 35)})
+                    : (capturing ? new int[]{Color.rgb(255, 225, 207), Color.rgb(255, 205, 177)} : new int[]{Color.rgb(255, 249, 242), Color.rgb(255, 226, 202)}));
             bg.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
             bg.setCornerRadius(dp(24));
             actionButton.setBackground(bg);
-            actionButton.setTextColor(Color.rgb(166, 65, 23));
+            actionButton.setTextColor(PageForgeStyle.dark(this) ? Color.rgb(255, 224, 202) : Color.rgb(166, 65, 23));
         }
         NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (manager != null) manager.notify(NOTIFICATION_ID, buildNotification());
@@ -196,12 +202,7 @@ public class PillService extends Service {
     }
 
     private Typeface appFont(boolean bold) {
-        try {
-            return Typeface.create(Typeface.createFromAsset(getAssets(), "fonts/hubhead.otf"),
-                    bold ? Typeface.BOLD : Typeface.NORMAL);
-        } catch (RuntimeException missingFont) {
-            return Typeface.create("sans-serif", bold ? Typeface.BOLD : Typeface.NORMAL);
-        }
+        return PageForgeStyle.typeface(this, bold ? Typeface.BOLD : Typeface.NORMAL);
     }
 
     private int dp(int value) {
