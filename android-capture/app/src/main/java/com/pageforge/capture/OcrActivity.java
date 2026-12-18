@@ -3,6 +3,8 @@ package com.pageforge.capture;
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.util.Base64;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -27,6 +29,15 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.io.ByteArrayOutputStream;
+import java.io.OutputStream;
+import java.io.InputStream;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import org.json.JSONObject;
 
 public class OcrActivity extends Activity {
     private static final int PICK_DOCUMENT = 7301;
@@ -48,7 +59,7 @@ public class OcrActivity extends Activity {
         root.addView(eyebrow);
         TextView title = text("Turn pages into text.",28,0xff30251d,true);
         LinearLayout.LayoutParams tp=wrap(); tp.topMargin=dp(8); root.addView(title,tp);
-        TextView intro=text("Import a PDF or image. PageForge reads it on this device and keeps page labels for the AI Reader.",14,0xff7e6c5e,false);
+        TextView intro=text("Import a PDF or image. AI-assisted OCR handles handwriting and scanned pages when connected, with page labels preserved for the AI Reader.",14,0xff7e6c5e,false);
         LinearLayout.LayoutParams ip=wrap(); ip.topMargin=dp(7); ip.bottomMargin=dp(16); root.addView(intro,ip);
         LinearLayout sourceCard=card();
         source=text("No document selected.",13,0xff7e6c5e,false);
@@ -89,7 +100,7 @@ public class OcrActivity extends Activity {
             try { getContentResolver().takePersistableUriPermission(selected,Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch(Exception ignored) {}
             String name=selected.getLastPathSegment();
             source.setText(name==null?"Document selected":name);
-            status.setText("Ready to extract. Processing stays on this device.");
+            status.setText("Ready. AI OCR uses your configured Worker for handwriting and difficult pages. Local OCR is the fallback.");
             askButton.setEnabled(false);
         }
     }
@@ -98,11 +109,13 @@ public class OcrActivity extends Activity {
         if(running)return;
         if(selected==null){Toast.makeText(this,"Choose a PDF or image first.",Toast.LENGTH_SHORT).show();return;}
         running=true;runButton.setEnabled(false);runButton.setText("Reading…");askButton.setEnabled(false);
-        status.setText("Extracting text locally. Large PDFs may take a little while.");
+        status.setText("AI handwriting OCR will run automatically when your Worker URL is saved. Local OCR is the fallback.");
         Uri input=selected;
         worker.execute(()->{
             TextRecognizer recognizer=TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
             StringBuilder all=new StringBuilder();
+            String endpoint=getSharedPreferences("pageforge",MODE_PRIVATE).getString("ai_endpoint","").trim().replaceAll("/+$","");
+            boolean aiEnabled=endpoint.startsWith("https://");
             try {
                 String type=getContentResolver().getType(input);
                 if("application/pdf".equals(type) || input.toString().toLowerCase().endsWith(".pdf")) {
@@ -112,31 +125,71 @@ public class OcrActivity extends Activity {
                         int count=Math.min(pdf.getPageCount(),40);
                         for(int n=0;n<count;n++){
                             try(PdfRenderer.Page page=pdf.openPage(n)){
-                                float scale=Math.min(2.0f,150f/72f);
+                                float scale=Math.min(2.4f,180f/72f);
                                 Bitmap bitmap=Bitmap.createBitmap(Math.max(1,(int)(page.getWidth()*scale)),Math.max(1,(int)(page.getHeight()*scale)),Bitmap.Config.ARGB_8888);
                                 bitmap.eraseColor(Color.WHITE);
                                 page.render(bitmap,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
-                                Text text=Tasks.await(recognizer.process(InputImage.fromBitmap(bitmap,0)));
-                                all.append("[Page ").append(n+1).append("]\n").append(text.getText()).append("\n\n");
+                                String pageText=aiEnabled?requestAiOcr(endpoint,bitmap):null;
+                                if(pageText==null||pageText.trim().isEmpty()){
+                                    Text local=Tasks.await(recognizer.process(InputImage.fromBitmap(bitmap,0)));
+                                    pageText=local.getText();
+                                }
+                                all.append("[Page ").append(n+1).append("]\n").append(pageText).append("\n\n");
                                 bitmap.recycle();
                                 final int progress=n+1, total=count;
-                                main.post(()->status.setText("Reading page "+progress+" of "+total+"…"));
+                                main.post(()->status.setText((aiEnabled?"AI OCR · ":"Local OCR · ")+"Reading page "+progress+" of "+total+"…"));
                             }
                         }
                         if(pdf.getPageCount()>40)all.append("\n[Only the first 40 pages were processed. Split the PDF to process the rest.]");
                     }
                 } else {
-                    Text text=Tasks.await(recognizer.process(InputImage.fromFilePath(this,input)));
-                    all.append("[Page 1]\n").append(text.getText());
+                    Bitmap bitmap;
+                    try(InputStream in=getContentResolver().openInputStream(input)){bitmap=BitmapFactory.decodeStream(in);}
+                    if(bitmap==null)throw new IllegalStateException("Could not decode the selected image.");
+                    String pageText=aiEnabled?requestAiOcr(endpoint,bitmap):null;
+                    if(pageText==null||pageText.trim().isEmpty()){
+                        Text local=Tasks.await(recognizer.process(InputImage.fromBitmap(bitmap,0)));
+                        pageText=local.getText();
+                    }
+                    all.append("[Page 1]\n").append(pageText);
+                    bitmap.recycle();
                 }
                 String extracted=all.toString().trim();
                 if(extracted.isEmpty())throw new IllegalStateException("No readable text found. Try a clearer scan or image.");
                 getSharedPreferences("pageforge",MODE_PRIVATE).edit().putString("last_ocr_text",extracted).apply();
-                main.post(()->{result.setText(extracted);status.setText("Extraction complete. Text saved locally for the AI Reader.");runButton.setText("Extract again");runButton.setEnabled(true);askButton.setEnabled(true);running=false;});
+                main.post(()->{result.setText(extracted);status.setText("Extraction complete using "+(aiEnabled?"AI-assisted OCR with local fallback.":"local OCR. Connect the AI Worker in Settings for handwriting recognition.")+" Text saved locally.");runButton.setText("Extract again");runButton.setEnabled(true);askButton.setEnabled(true);running=false;});
             } catch(Exception e) {
                 main.post(()->{status.setText("OCR failed: "+(e.getMessage()==null?"Unknown error":e.getMessage()));runButton.setText("Try again");runButton.setEnabled(true);running=false;});
             } finally { recognizer.close(); }
         });
+    }
+
+
+    private String requestAiOcr(String endpoint,Bitmap bitmap){
+        HttpURLConnection connection=null;
+        try {
+            Bitmap scaled=bitmap;
+            int max=1800;
+            if(bitmap.getWidth()>max||bitmap.getHeight()>max){
+                float factor=Math.min(max/(float)bitmap.getWidth(),max/(float)bitmap.getHeight());
+                scaled=Bitmap.createScaledBitmap(bitmap,Math.max(1,Math.round(bitmap.getWidth()*factor)),Math.max(1,Math.round(bitmap.getHeight()*factor)),true);
+            }
+            ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+            scaled.compress(Bitmap.CompressFormat.JPEG,82,bytes);
+            if(scaled!=bitmap)scaled.recycle();
+            String encoded=Base64.encodeToString(bytes.toByteArray(),Base64.NO_WRAP);
+            JSONObject body=new JSONObject();body.put("image","data:image/jpeg;base64,"+encoded);body.put("mimeType","image/jpeg");
+            connection=(HttpURLConnection)new URL(endpoint+"/v1/ocr").openConnection();
+            connection.setRequestMethod("POST");connection.setConnectTimeout(20000);connection.setReadTimeout(90000);connection.setDoOutput(true);
+            connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
+            try(OutputStream out=connection.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}
+            int code=connection.getResponseCode();InputStream stream=code>=200&&code<300?connection.getInputStream():connection.getErrorStream();
+            if(stream==null)return null;
+            StringBuilder raw=new StringBuilder();try(BufferedReader reader=new BufferedReader(new InputStreamReader(stream,StandardCharsets.UTF_8))){String line;while((line=reader.readLine())!=null)raw.append(line);}
+            if(code<200||code>=300){android.util.Log.w("PageForgeOCR","AI OCR unavailable ("+code+"): "+raw);return null;}
+            return new JSONObject(raw.toString()).optString("text",null);
+        } catch(Exception error){android.util.Log.w("PageForgeOCR","AI OCR failed; using on-device OCR.",error);return null;}
+        finally{if(connection!=null)connection.disconnect();}
     }
 
     @Override protected void onDestroy(){super.onDestroy();worker.shutdownNow();}

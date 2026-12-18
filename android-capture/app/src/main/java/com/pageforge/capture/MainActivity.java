@@ -18,6 +18,7 @@ import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -55,7 +56,13 @@ public class MainActivity extends Activity {
         root.addView(nav,new LinearLayout.LayoutParams(-1,dp(58)));
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1f));
         setContentView(root);
-        showTab(0);
+        if(state!=null) selectedTab=state.getInt("selected_tab",0);
+        showTab(selectedTab);
+    }
+
+    @Override protected void onSaveInstanceState(Bundle outState) {
+        outState.putInt("selected_tab",selectedTab);
+        super.onSaveInstanceState(outState);
     }
 
     private void showTab(int tab) {
@@ -89,7 +96,7 @@ public class MainActivity extends Activity {
     private void buildCapture() {
         addEyebrow("WORKSPACE  /  CAPTURE");
         addTitle("Viewer capture");
-        addBody("Use the built-in scrolling controls with a document you are authorised to reproduce. Custom gesture recording is no longer part of the main workflow.");
+        addBody("Use the built-in scrolling controls with a document you are authorised to reproduce. Map a swipe once, then choose Default or My mapped scroll each time you extract.");
         LinearLayout c=card();
         c.addView(label("PERMISSION CHECK"));
         authorizationCheck=new CheckBox(this);
@@ -98,7 +105,8 @@ public class MainActivity extends Activity {
         authorizationCheck.setButtonTintList(ColorStateList.valueOf(ACCENT));
         c.addView(authorizationCheck);
         content.addView(c,params(0,14));
-        addCard("AUTO-SCROLL ACCESS","Enable PageForge's accessibility service for the built-in automatic scrolling controls.","Accessibility settings",()->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        addCard("SCROLL MAPPER","Record and save a custom swipe pattern. You can choose it before each extraction.","Open scroll mapper",()->startActivity(new Intent(this,GestureRecorderActivity.class)));
+        addCard("AUTO-SCROLL ACCESS","Enable PageForge's accessibility service for automatic scrolling.","Accessibility settings",()->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         addCard("FLOATING CONTROLS","Enable the extraction controls after confirming permission.","Enable extraction tool",()->enablePill());
         statusText=body("Capture status and permission guidance will appear here.");
         content.addView(statusText,params(0,12));
@@ -107,7 +115,7 @@ public class MainActivity extends Activity {
     private void buildOcr() {
         addEyebrow("WORKSPACE  /  OCR");
         addTitle("Extract readable text.");
-        addBody("Import a PDF or image and run on-device OCR. Extracted text stays on your phone and can be sent to the AI Reader when you choose.");
+        addBody("Import a PDF or image. PageForge uses Groq vision OCR for handwriting and difficult scans when connected, with on-device OCR as a fallback.");
         addCard("OCR DOCUMENTS", "Recognise printed text in PDF pages and images. Handwriting may need manual correction.", "Open OCR workspace", () -> startActivity(new Intent(this,OcrActivity.class)));
         addCard("PDF CONVERTER", "The original page-to-image converter remains available.", "Open converter", () -> startActivity(new Intent(this,PdfSnapPageActivity.class)));
     }
@@ -143,11 +151,21 @@ public class MainActivity extends Activity {
             recreate();
         });
         addCard("FONT FAMILY", "Current font: "+PageForgeStyle.fontFamilyLabel(this)+". Cycle between sans, serif and monospace.", "Change font", () -> { PageForgeStyle.cycleFontFamily(this); recreate(); });
-        addCard("FONT SIZE", "Current text scale: "+Math.round(fontScale()*100)+"%. Choose a comfortable reading size.", "Increase text size", () -> {
-            float next=fontScale()>=1.25f?0.9f:fontScale()+0.1f;
-            getSharedPreferences("pageforge",MODE_PRIVATE).edit().putFloat("font_scale",next).apply();
-            recreate();
+        LinearLayout fontCard=card();
+        fontCard.addView(label("TEXT SIZE"));
+        TextView sizeValue=body("Text scale: "+Math.round(fontScale()*100)+"%");
+        fontCard.addView(sizeValue,params(0,8));
+        SeekBar sizeSlider=new SeekBar(this);
+        sizeSlider.setMax(80); sizeSlider.setProgress(Math.max(0,Math.min(80,Math.round((fontScale()-0.8f)*100))));
+        sizeSlider.setProgressTintList(ColorStateList.valueOf(ACCENT));
+        sizeSlider.setThumbTintList(ColorStateList.valueOf(ACCENT));
+        fontCard.addView(sizeSlider,new LinearLayout.LayoutParams(-1,dp(42)));
+        sizeSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            public void onProgressChanged(SeekBar seekBar,int progress,boolean fromUser){float scale=0.8f+progress/100f;sizeValue.setText("Text scale: "+Math.round(scale*100)+"%");if(fromUser)getSharedPreferences("pageforge",MODE_PRIVATE).edit().putFloat("font_scale",scale).apply();}
+            public void onStartTrackingTouch(SeekBar seekBar){}
+            public void onStopTrackingTouch(SeekBar seekBar){recreate();}
         });
+        content.addView(fontCard,params(0,14));
         addCard("RESET DISPLAY", "Return the app to its default font size and light appearance.", "Reset appearance", () -> {
             getSharedPreferences("pageforge",MODE_PRIVATE).edit().putBoolean("dark_mode",false).putFloat("font_scale",1.0f).putString("font_family","sans-serif").apply();
             recreate();

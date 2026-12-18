@@ -47,6 +47,7 @@ public class CaptureService extends Service {
     public static final String EXTRA_RESULT_CODE = "capture_result_code";
     public static final String EXTRA_RESULT_DATA = "capture_result_data";
     public static final String EXTRA_INTERVAL_MS = "capture_interval_ms";
+    public static final String EXTRA_SCROLL_MODE = "capture_scroll_mode";
     public static final String ACTION_STOP = "com.pageforge.capture.STOP";
 
     private static final String TAG = "PageForgeCapture";
@@ -72,6 +73,7 @@ public class CaptureService extends Service {
     private String sessionFolder;
     private boolean stopping;
     private boolean autoScrollActive;
+    private boolean useMappedScroll;
     private int autoScrollStartAttempts;
     private final Runnable autoScrollStartRunnable = this::tryStartAutoScroll;
 
@@ -105,6 +107,7 @@ public class CaptureService extends Service {
         }
 
         intervalMs = Math.max(1500, intent.getLongExtra(EXTRA_INTERVAL_MS, 1500));
+        useMappedScroll = "mapped".equals(intent.getStringExtra(EXTRA_SCROLL_MODE));
         sessionFolder = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
         createNotificationChannel();
         startForeground(NOTIFICATION_ID, buildNotification());
@@ -136,7 +139,7 @@ public class CaptureService extends Service {
     private void tryStartAutoScroll() {
         if (stopping || projection == null || captureHandler == null) return;
         autoScrollStartAttempts++;
-        boolean started = AutoScrollAccessibilityService.startAutoScroll();
+        boolean started = AutoScrollAccessibilityService.startAutoScroll(useMappedScroll);
         if (started) {
             autoScrollActive = true;
             Log.i(TAG, "Automatic downward scrolling scheduled after " + autoScrollStartAttempts + " attempt(s).");
