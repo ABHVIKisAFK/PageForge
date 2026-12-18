@@ -188,7 +188,7 @@ public class OcrActivity extends Activity {
             String encoded=Base64.encodeToString(bytes.toByteArray(),Base64.NO_WRAP);
             JSONObject body=new JSONObject();body.put("image","data:image/jpeg;base64,"+encoded);body.put("mimeType","image/jpeg");
             connection=(HttpURLConnection)new URL(PageForgeApi.OCR_URL).openConnection();
-            connection.setRequestMethod("POST");connection.setConnectTimeout(20000);connection.setReadTimeout(90000);connection.setDoOutput(true);
+            connection.setRequestMethod("POST");connection.setConnectTimeout(20000);connection.setReadTimeout(65000);connection.setDoOutput(true);
             connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
             try(OutputStream out=connection.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}
             int code=connection.getResponseCode();InputStream stream=code>=200&&code<300?connection.getInputStream():connection.getErrorStream();
