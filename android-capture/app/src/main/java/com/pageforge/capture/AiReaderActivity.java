@@ -52,7 +52,7 @@ public class AiReaderActivity extends Activity {
         endpoint.setPadding(dp(12),dp(8),dp(12),dp(8));endpoint.setBackground(round(Color.WHITE,dp(12)));
         root.addView(endpoint,withBottom(10));
         Button save=button("Save AI connection",false);root.addView(save,withBottom(10));
-        save.setOnClickListener(v->{String value=endpoint.getText().toString().trim();if(!value.startsWith("https://")){endpoint.setError("Use your HTTPS Worker URL");return;}getSharedPreferences("pageforge",MODE_PRIVATE).edit().putString("ai_endpoint",value.replaceAll("/+$","")).apply();Toast.makeText(this,"AI endpoint saved.",Toast.LENGTH_SHORT).show();});
+        save.setOnClickListener(v->{String value=endpoint.getText().toString().trim();if(!value.startsWith("https://")){endpoint.setError("Use your HTTPS AI server URL");return;}getSharedPreferences("pageforge",MODE_PRIVATE).edit().putString("ai_endpoint",value.replaceAll("/+$","")).apply();Toast.makeText(this,"AI endpoint saved.",Toast.LENGTH_SHORT).show();});
         ScrollView scroll=new ScrollView(this);messages=new LinearLayout(this);messages.setOrientation(1);scroll.addView(messages);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1f));
         question=new EditText(this);question.setHint("Ask something about this document…");question.setTextSize(14);question.setMinLines(2);question.setMaxLines(4);question.setGravity(Gravity.TOP);question.setBackground(round(Color.WHITE,dp(14)));question.setPadding(dp(13),dp(10),dp(13),dp(10));LinearLayout.LayoutParams qp=wrap();qp.topMargin=dp(10);root.addView(question,qp);
         send=button("Ask Groq",true);LinearLayout.LayoutParams bp=wrap();bp.topMargin=dp(8);root.addView(send,bp);send.setOnClickListener(v->submit());
@@ -75,7 +75,7 @@ public class AiReaderActivity extends Activity {
         worker.execute(()->{
             String answer;
             try{answer=request(base+"/v1/chat",q,context);}
-            catch(Exception e){answer="Request failed: "+(e.getMessage()==null?"Check your connection and Worker URL.":e.getMessage());}
+            catch(Exception e){answer="Request failed: "+(e.getMessage()==null?"Check your connection and AI server URL.":e.getMessage());}
             final String finalAnswer=answer;
             main.post(()->{int last=messages.getChildCount()-1;if(last>=0)messages.removeViewAt(last);addMessage("Groq",finalAnswer);busy=false;send.setEnabled(true);send.setText("Ask Groq");});
         });
