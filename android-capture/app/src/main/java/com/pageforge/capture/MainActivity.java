@@ -61,11 +61,8 @@ public class MainActivity extends Activity {
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1f));
         root.addView(nav,new LinearLayout.LayoutParams(-1,dp(64)));
         setContentView(root);
-        if (!getSharedPreferences(PREFS,MODE_PRIVATE).getBoolean("onboarding_complete",false)) {
-            showOnboarding(0);
-        } else {
-            showTab(0);
-        }
+        getSharedPreferences(PREFS,MODE_PRIVATE).edit().putBoolean("onboarding_complete",true).apply();
+        showTab(0);
     }
 
     private void showOnboarding(int step) {
@@ -99,11 +96,12 @@ public class MainActivity extends Activity {
         selectedTab=tab;
         nav.setVisibility(View.VISIBLE);
         content.removeAllViews();
-        content.setPadding(dp(20),dp(24),dp(20),dp(24));
+        content.setPadding(dp(20),dp(20),dp(20),dp(20));
         switch(tab) {
             case 0: buildHome(); break;
-            case 1: buildAi(); break;
-            case 2: buildSettings(); break;
+            case 1: buildOcr(); break;
+            case 2: buildAi(); break;
+            case 3: buildSettings(); break;
             default: buildHome(); selectedTab=0; break;
         }
         buildNav();
@@ -124,7 +122,7 @@ public class MainActivity extends Activity {
         TextView viewerDescription = body("Open and read a PDF stored on your device.");
         viewer.addView(viewerDescription,params(0,12));
         Button openPdf = button("Open a PDF",true);
-        viewer.addView(openPdf,new LinearLayout.LayoutParams(-1,dp(50)));
+        viewer.addView(openPdf,new LinearLayout.LayoutParams(-1,dp(48)));
         openPdf.setOnClickListener(v->chooseHomePdf());
         content.addView(viewer,params(0,16));
 
@@ -141,7 +139,7 @@ public class MainActivity extends Activity {
         extraction.addView(authorizationCheck,params(0,8));
 
         Button accessibility = button("Set up auto-scroll",false);
-        extraction.addView(accessibility,new LinearLayout.LayoutParams(-1,dp(46)));
+        extraction.addView(accessibility,new LinearLayout.LayoutParams(-1,dp(48)));
         accessibility.setOnClickListener(v->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
 
         Button enable = button("Enable extraction controls",true);
@@ -150,14 +148,8 @@ public class MainActivity extends Activity {
         extraction.addView(enable,enableParams);
         enable.setOnClickListener(v->enablePill());
 
-        Button ocr = button("Open text extraction",false);
-        LinearLayout.LayoutParams ocrParams=new LinearLayout.LayoutParams(-1,dp(46));
-        ocrParams.topMargin=dp(8);
-        extraction.addView(ocr,ocrParams);
-        ocr.setOnClickListener(v->startActivity(new Intent(this,OcrActivity.class)));
-
         Button converter = button("PDF page converter",false);
-        LinearLayout.LayoutParams converterParams=new LinearLayout.LayoutParams(-1,dp(46));
+        LinearLayout.LayoutParams converterParams=new LinearLayout.LayoutParams(-1,dp(48));
         converterParams.topMargin=dp(8);
         extraction.addView(converter,converterParams);
         converter.setOnClickListener(v->startActivity(new Intent(this,PdfSnapPageActivity.class)));
@@ -299,7 +291,7 @@ public class MainActivity extends Activity {
 
     private void buildNav() {
         nav.removeAllViews();
-        String[] labels={"Home","AI","Settings"};
+        String[] labels={"Home","OCR","AI","Settings"};
         for(int i=0;i<labels.length;i++) {
             final int target=i;
             TextView item=new TextView(this);
