@@ -24,7 +24,7 @@ The Android app is a standalone document workspace with five top-level tabs: Hom
 - **Home:** guided getting-started steps and shortcuts to each tool.
 - **Capture:** capture pages from a viewer you can access normally, with Android's screen-capture consent and built-in scrolling controls.
 - **OCR:** import PDFs or images and extract text locally on-device with ML Kit. On-device OCR uses the ML Kit Latin recognizer. The optional hosted AI OCR uses Groq vision for handwriting and textbook pages; accuracy varies and results should be checked.
-- **AI Reader:** ask questions about extracted document text using Groq. The app sends relevant page-labelled excerpts to a Cloudflare Worker you deploy. The Groq API key stays server-side and is never bundled in the APK.
+- **AI Reader:** ask questions about extracted document text using Groq. The app sends relevant page-labelled excerpts to the PageForge AI API hosted on Vercel. The Groq API key stays server-side and is never bundled in the APK.
 - **PDF converter:** render local PDF pages to images and optionally rebuild a visual PDF.
 - **Settings:** change light/dark appearance, text size, permissions, and open the GitHub repository.
 
@@ -142,7 +142,7 @@ Files are processed locally on your device. Use only documents you own or are au
 - **Installer cannot find a package:** run `termux-change-repo`, choose a working mirror, then rerun `bash install_termux.sh`.
 - **The search interface does not start:** run `cd ~/PageForge` and then `pageforge`.
 
-See [Troubleshooting](docs/TROUBLESHOOTING.md) and [Architecture](docs/ARCHITECTURE.md).
+See [Troubleshooting](docs/TROUBLESHOOTING.md), [Architecture](docs/ARCHITECTURE.md) and [Vercel AI setup](docs/VERCEL_AI_SETUP.md).
 
 
 ## Hosted AI setup
