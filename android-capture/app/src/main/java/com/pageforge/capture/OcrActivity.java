@@ -3,6 +3,7 @@ package com.pageforge.capture;
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -113,11 +114,13 @@ public class OcrActivity extends Activity {
                         int count=Math.min(pdf.getPageCount(),40);
                         for(int n=0;n<count;n++){
                             try(PdfRenderer.Page page=pdf.openPage(n)){
-                                float scale=Math.min(2.0f,150f/72f);
+                                float scale=Math.min(240f/72f,Math.min(2600f/page.getWidth(),3400f/page.getHeight()));
                                 Bitmap bitmap=Bitmap.createBitmap(Math.max(1,(int)(page.getWidth()*scale)),Math.max(1,(int)(page.getHeight()*scale)),Bitmap.Config.ARGB_8888);
                                 bitmap.eraseColor(Color.WHITE);
                                 page.render(bitmap,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
-                                Text text=Tasks.await(recognizer.process(InputImage.fromBitmap(bitmap,0)));
+                                Bitmap enhanced=enhanceForOcr(bitmap);
+                                Text text=Tasks.await(recognizer.process(InputImage.fromBitmap(enhanced,0)));
+                                enhanced.recycle();
                                 all.append("[Page ").append(n+1).append("]\n").append(text.getText()).append("\n\n");
                                 bitmap.recycle();
                                 final int progress=n+1, total=count;
@@ -127,7 +130,12 @@ public class OcrActivity extends Activity {
                         if(pdf.getPageCount()>40)all.append("\n[Only the first 40 pages were processed. Split the PDF to process the rest.]");
                     }
                 } else {
-                    Text text=Tasks.await(recognizer.process(InputImage.fromFilePath(this,input)));
+                    Bitmap original=decodeImage(input);
+                    if(original==null)throw new IllegalStateException("Could not decode this image. Try PNG or JPEG.");
+                    Bitmap enhanced=enhanceForOcr(original);
+                    Text text=Tasks.await(recognizer.process(InputImage.fromBitmap(enhanced,0)));
+                    enhanced.recycle();
+                    original.recycle();
                     all.append("[Page 1]\n").append(text.getText());
                 }
                 String extracted=all.toString().trim();
@@ -138,6 +146,52 @@ public class OcrActivity extends Activity {
                 main.post(()->{status.setText("OCR failed: "+(e.getMessage()==null?"Unknown error":e.getMessage()));runButton.setText("Try again");runButton.setEnabled(true);running=false;});
             } finally { recognizer.close(); }
         });
+    }
+
+    private Bitmap decodeImage(Uri uri) throws Exception {
+        BitmapFactory.Options bounds=new BitmapFactory.Options();
+        bounds.inJustDecodeBounds=true;
+        try(java.io.InputStream in=getContentResolver().openInputStream(uri)){
+            if(in==null)return null;
+            BitmapFactory.decodeStream(in,null,bounds);
+        }
+        if(bounds.outWidth<=0||bounds.outHeight<=0)return null;
+        int sample=1;
+        while(bounds.outWidth/sample>2800||bounds.outHeight/sample>3600)sample*=2;
+        BitmapFactory.Options options=new BitmapFactory.Options();
+        options.inSampleSize=sample;
+        options.inPreferredConfig=Bitmap.Config.ARGB_8888;
+        try(java.io.InputStream in=getContentResolver().openInputStream(uri)){
+            return in==null?null:BitmapFactory.decodeStream(in,null,options);
+        }
+    }
+
+    // Normalises paper/background contrast without hard-thresholding thin pen strokes.
+    private Bitmap enhanceForOcr(Bitmap source) {
+        int width=source.getWidth(),height=source.getHeight();
+        int[] pixels=new int[width*height];
+        source.getPixels(pixels,0,width,0,0,width,height);
+        int[] histogram=new int[256];
+        for(int color:pixels){
+            int gray=(int)(0.299*Color.red(color)+0.587*Color.green(color)+0.114*Color.blue(color));
+            histogram[Math.max(0,Math.min(255,gray))]++;
+        }
+        int total=pixels.length, lowTarget=(int)(total*0.02), highTarget=(int)(total*0.98);
+        int cumulative=0,low=0,high=255;
+        for(int i=0;i<256;i++){cumulative+=histogram[i];if(cumulative>=lowTarget){low=i;break;}}
+        cumulative=0;
+        for(int i=0;i<256;i++){cumulative+=histogram[i];if(cumulative>=highTarget){high=i;break;}}
+        if(high-low<24){low=0;high=255;}
+        float range=Math.max(1,high-low);
+        for(int i=0;i<pixels.length;i++){
+            int color=pixels[i];
+            int gray=(int)(0.299*Color.red(color)+0.587*Color.green(color)+0.114*Color.blue(color));
+            int adjusted=Math.max(0,Math.min(255,Math.round((gray-low)*255f/range)));
+            pixels[i]=Color.rgb(adjusted,adjusted,adjusted);
+        }
+        Bitmap output=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);
+        output.setPixels(pixels,0,width,0,0,width,height);
+        return output;
     }
 
     @Override protected void onDestroy(){super.onDestroy();worker.shutdownNow();}
