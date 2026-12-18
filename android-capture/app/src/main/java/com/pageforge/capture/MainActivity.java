@@ -75,7 +75,7 @@ public class MainActivity extends Activity {
         TextView howTitle = text("A SIMPLE FLOW", 11, ACCENT, true);
         howTitle.setLetterSpacing(0.08f);
         stepsCard.addView(howTitle, matchWrap());
-        addStep(stepsCard, "01", "Capture from a viewer", "Use the floating controls and optional automatic scrolling for a document you can access normally.");
+        addStep(stepsCard, "01", "Capture from a viewer", "Use the floating controls and automatic scrolling for a viewer you can access normally. If it does not report scroll events, PageForge pauses instead of guessing that the document ended.");
         addStep(stepsCard, "02", "Convert a local PDF", "Render every page directly into ordered PNG or JPEG images without scrolling another app.");
         addStep(stepsCard, "03", "Keep both workflows independent", "A viewer capture issue never blocks the local PDF converter.");
         LinearLayout.LayoutParams stepsParams = matchWrap();
@@ -148,7 +148,7 @@ public class MainActivity extends Activity {
         content.addView(filesButton, filesParams);
 
         Button scrollPermissionButton = new Button(this);
-        scrollPermissionButton.setText("Enable automatic scrolling  →");
+        scrollPermissionButton.setText("Set up automatic scrolling  →");
         scrollPermissionButton.setAllCaps(false);
         scrollPermissionButton.setTextSize(14);
         scrollPermissionButton.setTextColor(TEXT);
@@ -156,7 +156,7 @@ public class MainActivity extends Activity {
         scrollPermissionButton.setBackground(gradientRound(new int[]{Color.WHITE, Color.rgb(250, 244, 238)}, dp(16)));
         scrollPermissionButton.setElevation(0);
         scrollPermissionButton.setOnClickListener(view -> {
-            setStatus("In Accessibility settings, enable PageForge Auto Scroll. It only sends scroll gestures.");
+            setStatus("In Accessibility settings, enable PageForge Auto Scroll. It sends ordinary scroll gestures and checks for Android scroll events.");
             startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
         });
         LinearLayout.LayoutParams scrollPermissionParams = matchWrap();
@@ -190,7 +190,7 @@ public class MainActivity extends Activity {
 
         statusDot = text("●", 12, ACCENT, true);
         statusCard.addView(statusDot, new LinearLayout.LayoutParams(dp(20), -2));
-        statusText = text("Ready when you are. Capture starts only after you tap Extract.", 13, MUTED, false);
+        statusText = text("Choose PDF conversion for a local file, or enable the capture controls for a viewer.", 13, MUTED, false);
         statusText.setLineSpacing(dp(3), 1f);
         statusCard.addView(statusText, new LinearLayout.LayoutParams(0, -2, 1f));
 
