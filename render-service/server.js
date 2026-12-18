@@ -21,7 +21,7 @@ function sendJson(response, status, payload) {
 function clientAddress(request) {
   const forwarded = request.headers["x-forwarded-for"];
   if (typeof forwarded === "string" && forwarded.trim()) {
-    return forwarded.split(",")[0].trim().slice(0, 128);
+    return forwarded.split(",").at(-1).trim().slice(0, 128);
   }
   return request.socket.remoteAddress || "unknown";
 }
