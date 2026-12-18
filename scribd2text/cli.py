@@ -12,6 +12,7 @@ from .engine.doctor import diagnose
 from .engine.page_import import read_page_export, PageImportError
 from .engine.visual import read_image_sequence, VisualSequenceError
 from .engine.html_import import read_saved_html, HTMLImportError
+from .engine.pdf_pages import export_pdf_pages, PDFPageRenderError
 from .exporters.txt import export_txt
 from .exporters.json_export import export_json
 from .exporters.docx import export_docx
@@ -38,6 +39,15 @@ def build_parser():
     extract.add_argument("-o", "--output")
     extract.add_argument("--no-ocr", action="store_true")
     extract.add_argument("--lang", default="eng")
+
+    pdf_images = sub.add_parser("pdf-to-images",
+        help="Render each page of a local PDF as an ordered PNG or JPEG image.")
+    pdf_images.add_argument("source")
+    pdf_images.add_argument("-o", "--output-dir")
+    pdf_images.add_argument("--format", choices=("png", "jpg", "jpeg"), default="png")
+    pdf_images.add_argument("--dpi", type=int, default=180, help="Render resolution (72–600 DPI).")
+    pdf_images.add_argument("--quality", type=int, default=90,
+        help="JPEG quality (1–100); applies only to JPG/JPEG output.")
 
     visual = sub.add_parser("visual", help="OCR an ordered folder of local page images.")
     visual_sub = visual.add_subparsers(dest="visual_command", required=True)
@@ -87,6 +97,14 @@ def main(argv=None):
         return run_search()
     args = build_parser().parse_args(argv)
     try:
+        if args.command == "pdf-to-images":
+            source = Path(args.source)
+            output_dir = Path(args.output_dir) if args.output_dir else _default_output(source, "pages")
+            files = export_pdf_pages(source, output_dir, args.format, args.dpi, args.quality)
+            print(f"Done: {output_dir.resolve()} | Pages rendered: {len(files)} | "
+                  f"Format: {args.format.upper()} | DPI: {args.dpi}")
+            return 0
+
         if args.command == "images-to-pdf":
             folder = Path(args.source)
             if not folder.is_dir():
@@ -171,7 +189,7 @@ def main(argv=None):
             if temporary_directory is not None:
                 temporary_directory.cleanup()
     except (IngestionError, PageImportError, VisualSequenceError, HTMLImportError,
-            OSError, ValueError, RuntimeError) as exc:
+            PDFPageRenderError, OSError, ValueError, RuntimeError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
