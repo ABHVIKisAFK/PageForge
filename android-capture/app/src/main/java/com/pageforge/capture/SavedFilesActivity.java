@@ -119,8 +119,8 @@ public class SavedFilesActivity extends Activity {
                 MediaStore.MediaColumns.MIME_TYPE+"=? AND "+MediaStore.MediaColumns.RELATIVE_PATH+" LIKE ?",
                 new String[]{"application/pdf","Documents/PageForge/%"});
         photos=query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                MediaStore.Images.Media.MIME_TYPE+"=? AND "+MediaStore.MediaColumns.RELATIVE_PATH+" LIKE ?",
-                new String[]{"image/png","Pictures/PageForge/Captures/%"});
+                MediaStore.Images.Media.MIME_TYPE+" LIKE ? AND "+MediaStore.MediaColumns.RELATIVE_PATH+" LIKE ?",
+                new String[]{"image/%","Pictures/PageForge/%"});
         summary.setText(pdfs.size()+" PDFs  ·  "+photos.size()+" captured photos");
         renderTabs();
         renderList();
@@ -137,8 +137,8 @@ public class SavedFilesActivity extends Activity {
         if(entries.isEmpty()) {
             LinearLayout empty=card();
             TextView message=text(selectedTab==0
-                    ?"No PDFs saved yet. Stop a capture session to create one."
-                    :"No captured photos yet. Start an authorised capture session to save pages.",
+                    ?"No PDFs saved yet. Finish a capture session or create a visual PDF from the converter."
+                    :"No page images saved yet. Capture a viewer or convert a local PDF into images.",
                     14,MUTED,false);
             message.setLineSpacing(dp(4),1f);
             empty.addView(message,wrap());
@@ -191,8 +191,9 @@ public class SavedFilesActivity extends Activity {
     }
 
     private String mime(Entry e) {
-        return e.name.toLowerCase(java.util.Locale.ROOT).endsWith(".pdf")
-                ?"application/pdf":"image/png";
+        String lower = e.name.toLowerCase(java.util.Locale.ROOT);
+        if (lower.endsWith(".pdf")) return "application/pdf";
+        return lower.endsWith(".jpg") || lower.endsWith(".jpeg") ? "image/jpeg" : "image/png";
     }
     private void openFile(Entry e) {
         Intent i=new Intent(Intent.ACTION_VIEW); i.setDataAndType(e.uri,mime(e));
