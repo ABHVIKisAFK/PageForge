@@ -60,8 +60,8 @@ public class MainActivity extends Activity {
         switch(tab) {
             case 0: buildHome(); break;
             case 1: buildCapture(); break;
-            case 2: buildConvert(); break;
-            case 3: buildFiles(); break;
+            case 2: buildOcr(); break;
+            case 3: buildAi(); break;
             case 4: buildSettings(); break;
         }
         buildNav();
@@ -72,8 +72,10 @@ public class MainActivity extends Activity {
         addTitle("Everything in\none place.");
         addBody("Choose a workspace below. Each tool has its own focused screen, so the app stays tidy.");
         addCard("CAPTURE", "Capture pages from a viewer you can access normally. Configure scrolling and your own gesture profile.", "Open capture", () -> showTab(1));
-        addCard("PDF CONVERTER", "Turn a local PDF into ordered page images, or rebuild a visual PDF.", "Open converter", () -> showTab(2));
-        addCard("YOUR LIBRARY", "Find captured pages and converted files in one place.", "Open saved files", () -> showTab(3));
+        addCard("OCR WORKSPACE", "Extract readable text from PDFs and images, then use it in the AI Reader.", "Open OCR", () -> showTab(2));
+        addCard("AI READER", "Ask questions about your imported document and get answers with page references.", "Open AI Reader", () -> showTab(3));
+        addCard("PDF CONVERTER", "Turn a local PDF into ordered page images, or rebuild a visual PDF.", "Open converter", () -> startActivity(new Intent(this,PdfSnapPageActivity.class)));
+        addCard("YOUR LIBRARY", "Find captured pages and converted files in one place.", "Open saved files", () -> startActivity(new Intent(this,SavedFilesActivity.class)));
         TextView note=body("PageForge keeps processing local to your device. It does not bypass secure-screen protection or access restrictions.");
         note.setPadding(dp(4),dp(12),dp(4),0); content.addView(note);
     }
@@ -97,7 +99,7 @@ public class MainActivity extends Activity {
         content.addView(statusText,params(0,12));
     }
 
-    private void buildConvert() {
+    private void buildOcr() {\n        addEyebrow("WORKSPACE  /  OCR");\n        addTitle("Extract readable text.");\n        addBody("Import a PDF or image and run on-device OCR. Extracted text stays on your phone and can be sent to the AI Reader when you choose.");\n        addCard("OCR DOCUMENTS", "Recognise printed text in PDF pages and images. Handwriting may need manual correction.", "Open OCR workspace", () -> startActivity(new Intent(this,OcrActivity.class)));\n        addCard("PDF CONVERTER", "The original page-to-image converter remains available.", "Open converter", () -> startActivity(new Intent(this,PdfSnapPageActivity.class)));\n    }\n\n    private void buildAi() {\n        addEyebrow("WORKSPACE  /  AI READER");\n        addTitle("Ask your document.");\n        addBody("Use Groq to ask questions about text extracted in the OCR workspace. Answers are grounded in the selected document excerpts.");\n        addCard("GROQ AI", "Connect your deployed Cloudflare Worker URL. The Groq API key stays on the server, never inside the APK.", "Open AI Reader", () -> startActivity(new Intent(this,AiReaderActivity.class)));\n    }\n\n    private void buildConvert() {
         addEyebrow("WORKSPACE  /  CONVERT");
         addTitle("PDF snap-page");
         addBody("Import a PDF stored on your device. Render pages as images and optionally rebuild them into a visual PDF.");
@@ -122,12 +124,12 @@ public class MainActivity extends Activity {
             Intent i=new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:"+getPackageName()));
             startActivity(i);
         });
-        addBody("Captured pages are saved in Pictures/PageForge/Captures. Finished PDFs go to Documents/PageForge.");
+        addCard("AI CONNECTION", "Set the Cloudflare Worker URL and open the Groq document assistant.", "Configure AI", () -> startActivity(new Intent(this,AiReaderActivity.class)));\n        addCard("GITHUB", "View the PageForge source code and release notes.", "Open repository", () -> { Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/ABHVIKisAFK/PageForge")); startActivity(i); });\n        addBody("Captured pages are saved in Pictures/PageForge/Captures. Finished PDFs go to Documents/PageForge.");
     }
 
     private void buildNav() {
         nav.removeAllViews();
-        String[] labels={"Home","Capture","Convert","Files","Settings"};
+        String[] labels={"Home","Capture","OCR","AI","Settings"};
         for(int i=0;i<labels.length;i++) {
             final int target=i;
             TextView item=new TextView(this);
