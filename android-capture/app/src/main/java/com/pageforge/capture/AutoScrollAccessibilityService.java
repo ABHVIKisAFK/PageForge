@@ -34,7 +34,8 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean scrolling;
-    private boolean useMappedGesture;\n    private String scrollMode = "default";
+    private boolean useMappedGesture;
+    private String scrollMode = "default";
     private boolean gestureInFlight;
     private boolean checkingScroll;
     private boolean scrollEventSeen;
@@ -59,7 +60,8 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
         service.handler.removeCallbacks(service.scrollRunnable);
         service.handler.removeCallbacks(service.settleRunnable);
         service.scrolling = true;
-        service.scrollMode = mode == null ? "default" : mode;\n        service.useMappedGesture = "mapped".equals(service.scrollMode);
+        service.scrollMode = mode == null ? "default" : mode;
+        service.useMappedGesture = "mapped".equals(service.scrollMode);
         service.gestureInFlight = false;
         service.checkingScroll = false;
         service.consecutiveNoScrolls = 0;
@@ -125,7 +127,12 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
         }
 
         Path path = new Path();
-        long gestureDuration = SWIPE_DURATION_MS;\n        float swipeStart = 0.82f;\n        float swipeEnd = 0.18f;\n        if ("scroll1".equals(scrollMode)) { swipeStart = 0.74f; swipeEnd = 0.26f; gestureDuration = 420L; }\n        else if ("scroll2".equals(scrollMode)) { swipeStart = 0.82f; swipeEnd = 0.18f; gestureDuration = 650L; }\n        else if ("scroll3".equals(scrollMode)) { swipeStart = 0.92f; swipeEnd = 0.08f; gestureDuration = 900L; }
+        long gestureDuration = SWIPE_DURATION_MS;
+        float swipeStart = 0.82f;
+        float swipeEnd = 0.18f;
+        if ("scroll1".equals(scrollMode)) { swipeStart = 0.74f; swipeEnd = 0.26f; gestureDuration = 420L; }
+        else if ("scroll2".equals(scrollMode)) { swipeStart = 0.82f; swipeEnd = 0.18f; gestureDuration = 650L; }
+        else if ("scroll3".equals(scrollMode)) { swipeStart = 0.92f; swipeEnd = 0.08f; gestureDuration = 900L; }
         String savedPoints = useMappedGesture ? getSharedPreferences("pageforge", MODE_PRIVATE)
                 .getString("gesture_points", "") : "";
         long savedDuration = getSharedPreferences("pageforge", MODE_PRIVATE)
