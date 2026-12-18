@@ -4,7 +4,7 @@ PageForge's Android app uses the built-in production address:
 
 `https://pageforge-ai-api.vercel.app`
 
-The backend is a small Vercel Node.js API. It keeps `GROQ_API_KEY` on the server and exposes:
+The backend is a small Vercel Node.js API. It keeps `GROK_API_KEY` on the server and exposes:
 
 - `GET /api/health`
 - `POST /api/v1/ocr`
@@ -15,7 +15,7 @@ The backend is a small Vercel Node.js API. It keeps `GROQ_API_KEY` on the server
 1. Sign in to Vercel and choose **Add New → Project**.
 2. Import `ABHVIKisAFK/PageForge` from GitHub.
 3. Name the Vercel project exactly `pageforge-ai-api`.
-4. In **Project Settings → Environment Variables**, add `GROQ_API_KEY` and paste the Groq key. Set it for Production and Preview if you want both environments to work.
+4. In **Project Settings → Environment Variables**, add `GROK_API_KEY` and paste the Groq key. Set it for Production and Preview if you want both environments to work.
 5. Optionally add `OCR_MODEL=qwen/qwen3.8-27b` and `GROQ_MODEL=openai/gpt-oss-20b`. These are already the defaults.
 6. Deploy. The Android app is already configured for the production domain; no endpoint needs to be pasted into PageForge.
 
