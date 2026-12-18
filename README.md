@@ -23,12 +23,12 @@ The Android app is a standalone document workspace with five top-level tabs: Hom
 
 - **Home:** guided getting-started steps and shortcuts to each tool.
 - **Capture:** capture pages from a viewer you can access normally, with Android's screen-capture consent and built-in scrolling controls.
-- **OCR:** import PDFs or images and extract text locally on-device with ML Kit. OCR currently uses its Latin recognizer; handwriting and non-Latin scripts may need correction or are not supported reliably.
+- **OCR:** import PDFs or images and extract text locally on-device with ML Kit. On-device OCR uses the ML Kit Latin recognizer. The optional hosted AI OCR uses Groq vision for handwriting and textbook pages; accuracy varies and results should be checked.
 - **AI Reader:** ask questions about extracted document text using Groq. The app sends relevant page-labelled excerpts to a Cloudflare Worker you deploy. The Groq API key stays server-side and is never bundled in the APK.
 - **PDF converter:** render local PDF pages to images and optionally rebuild a visual PDF.
 - **Settings:** change light/dark appearance, text size, permissions, and open the GitHub repository.
 
-The OCR workflow works offline. The AI Reader requires internet access and your deployed Worker URL. The Android app does not require Termux or a separate Python installation.
+The OCR workflow works offline. The AI Reader and AI-assisted OCR require internet access and the hosted PageForge AI service. On-device OCR remains available as a fallback. The Android app does not require Termux or a separate Python installation.
 
 Build the debug APK from the repository root:
 
@@ -143,3 +143,17 @@ Files are processed locally on your device. Use only documents you own or are au
 - **The search interface does not start:** run `cd ~/PageForge` and then `pageforge`.
 
 See [Troubleshooting](docs/TROUBLESHOOTING.md) and [Architecture](docs/ARCHITECTURE.md).
+
+
+## Hosted AI setup
+
+PageForge's AI backend is a Vercel serverless API. It exposes `/api/v1/ocr`, `/api/v1/chat` and `/api/health`. The Android app uses the built-in PageForge API address, so users do not paste endpoint URLs.
+
+To deploy the backend once:
+
+1. Import this GitHub repository into Vercel and set the project name to `pageforge-ai-api`.
+2. In Vercel Project Settings → Environment Variables, add `GROQ_API_KEY` using the existing Groq API key. Keep it server-side; never add it to Android source or app settings.
+3. Add `OCR_MODEL=qwen/qwen3.8-27b` and `GROQ_MODEL=openai/gpt-oss-20b` if you want to override the defaults.
+4. Deploy the project. Vercel automatically redeploys when the connected branch is updated.
+
+The app expects the project's production URL to be `https://pageforge-ai-api.vercel.app`. If Vercel assigns a different project URL, update `PageForgeApi.BASE_URL` before building the APK. The hosted API uses best-effort per-instance request throttling; it is not a substitute for a dedicated shared rate-limit service.
