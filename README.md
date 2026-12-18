@@ -6,7 +6,10 @@ PageForge includes a native Android app for viewer capture and direct PDF page c
 
 ## What it can do
 
-- Capture visible pages from an authorised viewer using Android MediaProjection, with optional accessibility-based automatic scrolling.\n- Split an existing local PDF into ordered PNG or JPEG page images in the Android app.\n- Optionally rebuild the rendered images into a visual PDF.\n- Combine multiple page images into one PDF while preserving their original appearance.
+- Capture visible pages from an authorised viewer using Android MediaProjection, with optional accessibility-based automatic scrolling.
+- Split an existing local PDF into ordered PNG or JPEG page images in the Android app.
+- Optionally rebuild the rendered images into a visual PDF.
+- Combine multiple page images into one PDF while preserving their original appearance.
 - OCR images and scanned PDFs into searchable PDFs, Word documents, text files or JSON.
 - Extract existing text from ordinary PDFs.
 - Search your phone's shared storage for PDFs and images from the terminal.
@@ -16,10 +19,16 @@ PageForge includes a native Android app for viewer capture and direct PDF page c
 
 ## Native Android app
 
-The Android app has two separate workflows:
+The Android app is a standalone document workspace with five top-level tabs: Home, Capture, OCR, AI and Settings.
 
-- **Viewer capture:** capture an app you can already access normally. Android asks for screen-capture consent. Automatic scrolling checks for `TYPE_VIEW_SCROLLED`; if a viewer does not report events, PageForge pauses and does not assume the document ended.
-- **PDF snap-page:** select a PDF already on the device, render pages to PNG/JPEG, choose resolution and JPEG quality, and optionally create a visual PDF.
+- **Home:** guided getting-started steps and shortcuts to each tool.
+- **Capture:** capture pages from a viewer you can access normally, with Android's screen-capture consent and built-in scrolling controls.
+- **OCR:** import PDFs or images and extract text locally on-device with ML Kit. OCR currently uses its Latin recognizer; handwriting and non-Latin scripts may need correction or are not supported reliably.
+- **AI Reader:** ask questions about extracted document text using Groq. The app sends relevant page-labelled excerpts to a Cloudflare Worker you deploy. The Groq API key stays server-side and is never bundled in the APK.
+- **PDF converter:** render local PDF pages to images and optionally rebuild a visual PDF.
+- **Settings:** change light/dark appearance, text size, permissions, and open the GitHub repository.
+
+The OCR workflow works offline. The AI Reader requires internet access and your deployed Worker URL. The Android app does not require Termux or a separate Python installation.
 
 Build the debug APK from the repository root:
 
