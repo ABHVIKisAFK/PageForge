@@ -67,7 +67,7 @@ jobs:
           for CLASS in \
             'Lcom/pageforge/capture/CaptureService;' \
             'Lcom/pageforge/capture/AutoScrollAccessibilityService;' \
-            'Lcom/pageforge/capture/PdfSnapPageActivity;'
+            'Lcom/pageforge/capture/PdfSnapPageActivity;' \\\n            'Lcom/pageforge/capture/OcrActivity;' \\\n            'Lcom/pageforge/capture/AiReaderActivity;' \\\n            'Lcom/pageforge/capture/PageForgeStyle;'
           do
             FOUND=false
             while IFS= read -r DEX; do
