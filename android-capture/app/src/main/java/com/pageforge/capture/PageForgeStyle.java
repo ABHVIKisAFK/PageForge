@@ -20,10 +20,18 @@ final class PageForgeStyle {
     static String fontFamily(Context c) {
         return c.getSharedPreferences("pageforge",Context.MODE_PRIVATE).getString("font_family","hubhead");
     }
-    static Typeface typeface(Context c, int style) {\n        String family=fontFamily(c);\n        if ("hubhead".equals(family)) {\n            try { return Typeface.create(Typeface.createFromAsset(c.getAssets(), "fonts/hubhead.otf"), style); }\n            catch (RuntimeException missing) { return Typeface.create("sans-serif", style); }\n        }\n        return Typeface.create(family,style);\n    }
+    static Typeface typeface(Context c, int style) {
+        String family=fontFamily(c);
+        if ("hubhead".equals(family)) {
+            try { return Typeface.create(Typeface.createFromAsset(c.getAssets(), "fonts/hubhead.otf"), style); }
+            catch (RuntimeException missing) { return Typeface.create("sans-serif", style); }
+        }
+        return Typeface.create(family,style);
+    }
     static String fontFamilyLabel(Context c) {
         String family=fontFamily(c);
-        if ("hubhead".equals(family)) return "Hubhead";\n        if ("serif".equals(family)) return "Serif";
+        if ("hubhead".equals(family)) return "Hubhead";
+        if ("serif".equals(family)) return "Serif";
         if ("monospace".equals(family)) return "Monospace";
         return "Sans";
     }
