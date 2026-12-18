@@ -4,6 +4,7 @@ import os
 import re
 
 from .engine.ingestion import IMAGE_SUFFIXES, read_image, read_pdf
+from .engine.pdf_pages import export_pdf_pages
 from .exporters.docx import export_docx
 from .exporters.json_export import export_json
 from .exporters.original_pdf import export_original_pdf
@@ -79,6 +80,20 @@ def _output_dir():
     return folder
 
 
+def _convert_pdf_pages(path, image_format):
+    default_dpi = 180
+    raw_dpi = input(f"Image resolution in DPI [{default_dpi}]: ").strip()
+    dpi = int(raw_dpi) if raw_dpi else default_dpi
+    quality = 90
+    if image_format in {"jpg", "jpeg"}:
+        raw_quality = input("JPEG quality (1–100) [90]: ").strip()
+        quality = int(raw_quality) if raw_quality else 90
+    output = _output_dir() / f"{path.stem}_pages"
+    files = export_pdf_pages(path, output, image_format, dpi, quality)
+    print(f"\nSaved {len(files)} page image(s) to: {output}")
+    return files
+
+
 def _convert(path):
     print("\nChoose output format:")
     if path.suffix.lower() in IMAGE_SUFFIXES:
@@ -93,12 +108,24 @@ def _convert(path):
         print("  2. Word document")
         print("  3. text file")
         print("  4. JSON")
-        options = {"1": "pdf", "2": "docx", "3": "txt", "4": "json"}
+        print("  5. split into PNG page images")
+        print("  6. split into JPEG page images")
+        print("  7. split into PNG pages and combine back into a visual PDF")
+        options = {"1": "pdf", "2": "docx", "3": "txt", "4": "json",
+                   "5": "page-png", "6": "page-jpg", "7": "page-pdf"}
 
     choice = input("Format [1]: ").strip() or "1"
     fmt = options.get(choice)
     if not fmt:
         print("That format choice is not valid.")
+        return
+    if fmt in {"page-png", "page-jpg", "page-pdf"}:
+        image_format = "jpg" if fmt == "page-jpg" else "png"
+        files = _convert_pdf_pages(path, image_format)
+        if fmt == "page-pdf":
+            output = _output_dir() / f"{path.stem}_visual.pdf"
+            export_original_pdf(files, output)
+            print(f"Combined visual PDF saved: {output}")
         return
     if fmt == "image-pdf":
         output = _output_dir() / f"{path.stem}.pdf"
