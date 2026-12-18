@@ -10,7 +10,7 @@ PageForge includes a native Android app for viewer capture and direct PDF page c
 - Split an existing local PDF into ordered PNG or JPEG page images in the Android app.
 - Optionally rebuild the rendered images into a visual PDF.
 - Combine multiple page images into one PDF while preserving their original appearance.
-- OCR images and scanned PDFs into searchable PDFs, Word documents, text files or JSON.
+- OCR images and scanned PDFs into searchable PDFs, Word documents, text files or JSON. The Android app improves scanned-page contrast locally and offers opt-in cloud vision OCR for handwriting.
 - Extract existing text from ordinary PDFs.
 - Search your phone's shared storage for PDFs and images from the terminal.
 - Batch-convert folders of local files.
