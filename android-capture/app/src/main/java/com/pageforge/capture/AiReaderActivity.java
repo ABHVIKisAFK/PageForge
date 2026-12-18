@@ -68,6 +68,7 @@ public class AiReaderActivity extends Activity {
             String value=endpointInput.getText().toString().trim().replaceAll("/+$","");
             if(!value.startsWith("https://")){endpointInput.setError("Enter your HTTPS Worker URL");return;}
             getSharedPreferences("pageforge",MODE_PRIVATE).edit().putString("ai_endpoint",value).apply();
+            if(!documentText.isEmpty())send.setEnabled(true);
             Toast.makeText(this,"AI service URL saved.",Toast.LENGTH_SHORT).show();
         });
         testConnection.setOnClickListener(v->testConnection());
@@ -104,7 +105,8 @@ public class AiReaderActivity extends Activity {
                     try(BufferedReader reader=new BufferedReader(new InputStreamReader(c.getInputStream(),StandardCharsets.UTF_8))){
                         StringBuilder response=new StringBuilder();String line;while((line=reader.readLine())!=null)response.append(line);
                         JSONObject data=new JSONObject(response.toString());
-                        message=data.optBoolean("ok",false)?"Connection successful. PageForge AI service is reachable.":"Service responded, but health check was not successful.";
+                        message=!data.optBoolean("ok",false)?"Health check failed.":!data.optBoolean("aiConfigured",false)?"Worker is online, but GROQ_API_KEY or GROQ_MODEL is missing.": "Connection successful. PageForge AI is configured.";
+                        if(data.optBoolean("aiConfigured",false)&&!data.optBoolean("visionConfigured",false))message+=" Enhanced handwriting OCR is not configured.";
                     }
                 }else message="Worker returned HTTP "+code+". Check deployment and Worker configuration.";
             }catch(Exception error){message="Could not reach the Worker. Check the URL, deployment and internet connection.";}
