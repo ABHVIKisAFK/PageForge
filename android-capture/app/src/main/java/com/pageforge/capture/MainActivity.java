@@ -71,76 +71,24 @@ public class MainActivity extends Activity {
     private void showOnboarding(int step) {
         onboarding=true;
         content.removeAllViews();
-        nav.setVisibility(View.VISIBLE);
+        nav.setVisibility(View.GONE);
         content.setPadding(dp(24),dp(30),dp(24),dp(30));
-        String[] titles={"Welcome to PageForge","Capture pages","Extract text with OCR","Ask your document with AI","Make it yours"};
-        String[] details={
-            "Your document workspace is ready. This short walkthrough shows you where everything lives before you start using the app.",
-            "Tap the Capture tab at the bottom. Enable the required Android permissions, open a document you are allowed to reproduce, then use the floating Extract and Stop controls.",
-            "Tap the OCR tab. Choose a PDF or image, then press Extract text. Recognition runs locally on your device. Your extracted text is saved for the AI Reader.",
-            "Tap the AI tab after OCR finishes. PageForge uses its built-in Groq-powered service. You do not need to enter your own AI provider key.",
-            "Open Settings to switch light/dark mode, import your own .ttf or .otf font, and adjust text size. After changing a setting, PageForge returns to Home."
-        };
-        String[] arrows={"↓","↓ Capture","↓ OCR","↓ AI","↓ Settings"};
-        addEyebrow("PAGEFORGE  /  QUICK TOUR");
-        TextView progress=body("GETTING STARTED     "+(step+1)+" OF "+titles.length);
-        progress.setTextColor(ACCENT);
-        progress.setTypeface(PageForgeStyle.typeface(this,Typeface.BOLD));
-        content.addView(progress,params(0,22));
-        TextView arrow=new TextView(this);
-        arrow.setText(step==0?"PF":arrows[step]);
-        arrow.setTextSize(step==0?34:27);
-        arrow.setTextColor(ACCENT);
-        arrow.setTypeface(PageForgeStyle.typeface(this,Typeface.BOLD));
-        content.addView(arrow,params(0,12));
-        addTitle(titles[step]);
-        addBody(details[step]);
-        if(step==0) addCard("FILE EXPLORER","Browse your saved PDFs and captured page images before starting. You can open or share files from this library.","Open file explorer",()->startActivity(new Intent(this,SavedFilesActivity.class)));
-        LinearLayout preview=card();
-        preview.addView(label(step==0?"YOUR WORKSPACE":step==4?"PERSONALISE PAGEFORGE":"WHERE TO GO NEXT"));
-        TextView map=body(step==0?"Home  →  Capture  →  OCR  →  AI  →  Settings":step==4?"Settings  →  Appearance / Font / Text size":"Look for the highlighted "+(step==1?"Capture":step==2?"OCR":step==3?"AI":"Settings")+" tab in the bottom navigation.");
-        map.setTextColor(textColor());
-        map.setTextSize(font(16));
-        map.setTypeface(PageForgeStyle.typeface(this,Typeface.BOLD));
-        preview.addView(map,params(10,0));
-        content.addView(preview,params(0,22));
-        StringBuilder progressDots=new StringBuilder(); for(int i=0;i<titles.length;i++) progressDots.append(i<=step?"● ":"○ "); TextView dots=body(progressDots.toString().trim());
-        dots.setTextColor(ACCENT);
-        content.addView(dots,params(0,18));
-        buildTourNav(Math.min(step,4));
-        Button next=button(step==titles.length-1?"Finish and open PageForge":"Continue",true);
-        content.addView(next,new LinearLayout.LayoutParams(-1,dp(52)));
-        next.setOnClickListener(v->{
-            if(step<titles.length-1) showOnboarding(step+1);
-            else {
-                getSharedPreferences(PREFS,MODE_PRIVATE).edit().putBoolean("onboarding_complete",true).apply();
-                nav.setVisibility(View.VISIBLE);
-                onboarding=false;
-                showTab(0);
-            }
+        TextView brand = new TextView(this);
+        brand.setText("PageForge");
+        brand.setTextSize(font(32));
+        brand.setTextColor(textColor());
+        brand.setGravity(Gravity.CENTER);
+        brand.setTypeface(PageForgeStyle.typeface(this,Typeface.BOLD));
+        content.addView(brand,new LinearLayout.LayoutParams(-1,dp(66)));
+        TextView intro = body("Your PDF viewer and document extraction workspace are ready.");
+        intro.setGravity(Gravity.CENTER);
+        content.addView(intro,params(0,24));
+        Button open = button("Open PageForge",true);
+        content.addView(open,new LinearLayout.LayoutParams(-1,dp(52)));
+        open.setOnClickListener(v->{
+            getSharedPreferences(PREFS,MODE_PRIVATE).edit().putBoolean("onboarding_complete",true).apply();
+            showTab(0);
         });
-        if(step>0){
-            Button back=button("Back",false);
-            content.addView(back,params(0,8));
-            back.setOnClickListener(v->showOnboarding(step-1));
-        }
-    }
-
-    private void buildTourNav(int highlighted) {
-        nav.removeAllViews();
-        String[] labels={"Home","Capture","OCR","AI","Settings"};
-        for(int i=0;i<labels.length;i++){
-            final int target=i;
-            TextView item=new TextView(this);
-            item.setText(labels[i]);
-            item.setTextSize(font(11));
-            item.setGravity(Gravity.CENTER);
-            item.setTypeface(PageForgeStyle.typeface(this,i==highlighted?Typeface.BOLD:Typeface.NORMAL));
-            item.setTextColor(i==highlighted?ACCENT:mutedColor());
-            item.setBackground(round(i==highlighted?(darkMode()?Color.rgb(75,48,35):Color.rgb(255,230,211)):Color.TRANSPARENT,dp(13)));
-            item.setOnClickListener(v->showOnboarding(target));
-            nav.addView(item,new LinearLayout.LayoutParams(0,-1,1f));
-        }
     }
 
     private void showTab(int tab) {
@@ -154,10 +102,9 @@ public class MainActivity extends Activity {
         content.setPadding(dp(20),dp(24),dp(20),dp(24));
         switch(tab) {
             case 0: buildHome(); break;
-            case 1: buildCapture(); break;
-            case 2: buildOcr(); break;
-            case 3: buildAi(); break;
-            case 4: buildSettings(); break;
+            case 1: buildAi(); break;
+            case 2: buildSettings(); break;
+            default: buildHome(); selectedTab=0; break;
         }
         buildNav();
     }
@@ -172,35 +119,52 @@ public class MainActivity extends Activity {
         brand.setLetterSpacing(-.02f);
         content.addView(brand, new LinearLayout.LayoutParams(-1, dp(54)));
 
-        TextView subtitle = body("Your document workspace");
-        subtitle.setGravity(Gravity.CENTER);
-        content.addView(subtitle, params(0, 24));
-
-        LinearLayout steps = card();
-        steps.addView(label("THE PAGEFORGE WORKFLOW"));
-        String[] items = {
-                "01   Open a PDF in the viewer",
-                "02   Capture pages you are authorised to reproduce",
-                "03   Extract readable text with on-device OCR",
-                "04   Ask questions in the AI Reader"
-        };
-        for (String item : items) {
-            TextView step = body(item);
-            step.setTextColor(textColor());
-            step.setTypeface(PageForgeStyle.typeface(this, Typeface.BOLD));
-            step.setTextSize(font(14));
-            steps.addView(step, params(0, 13));
-        }
-        content.addView(steps, params(0, 18));
-
         LinearLayout viewer = card();
         viewer.addView(label("PDF VIEWER"));
-        TextView description = body("Choose a PDF stored on your device and open it in your installed PDF viewer.");
-        viewer.addView(description, params(0, 12));
-        Button open = button("Open a PDF", true);
-        viewer.addView(open, new LinearLayout.LayoutParams(-1, dp(50)));
-        open.setOnClickListener(v -> chooseHomePdf());
-        content.addView(viewer, params(0, 14));
+        TextView viewerDescription = body("Open and read a PDF stored on your device.");
+        viewer.addView(viewerDescription,params(0,12));
+        Button openPdf = button("Open a PDF",true);
+        viewer.addView(openPdf,new LinearLayout.LayoutParams(-1,dp(50)));
+        openPdf.setOnClickListener(v->chooseHomePdf());
+        content.addView(viewer,params(0,16));
+
+        LinearLayout extraction = card();
+        extraction.addView(label("EXTRACTING PROCESS"));
+        TextView extractionDescription = body("Capture authorised document pages, then extract their text on your device.");
+        extraction.addView(extractionDescription,params(0,12));
+
+        authorizationCheck = new CheckBox(this);
+        authorizationCheck.setText("I own this document or have permission to reproduce it.");
+        authorizationCheck.setTextColor(textColor());
+        authorizationCheck.setTextSize(font(13));
+        authorizationCheck.setButtonTintList(ColorStateList.valueOf(ACCENT));
+        extraction.addView(authorizationCheck,params(0,8));
+
+        Button accessibility = button("Set up auto-scroll",false);
+        extraction.addView(accessibility,new LinearLayout.LayoutParams(-1,dp(46)));
+        accessibility.setOnClickListener(v->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+
+        Button enable = button("Enable extraction controls",true);
+        LinearLayout.LayoutParams enableParams=new LinearLayout.LayoutParams(-1,dp(48));
+        enableParams.topMargin=dp(9);
+        extraction.addView(enable,enableParams);
+        enable.setOnClickListener(v->enablePill());
+
+        Button ocr = button("Open text extraction",false);
+        LinearLayout.LayoutParams ocrParams=new LinearLayout.LayoutParams(-1,dp(46));
+        ocrParams.topMargin=dp(8);
+        extraction.addView(ocr,ocrParams);
+        ocr.setOnClickListener(v->startActivity(new Intent(this,OcrActivity.class)));
+
+        Button converter = button("PDF page converter",false);
+        LinearLayout.LayoutParams converterParams=new LinearLayout.LayoutParams(-1,dp(46));
+        converterParams.topMargin=dp(8);
+        extraction.addView(converter,converterParams);
+        converter.setOnClickListener(v->startActivity(new Intent(this,PdfSnapPageActivity.class)));
+
+        statusText=body("The extraction controls appear after the required permissions are enabled.");
+        extraction.addView(statusText,params(10,0));
+        content.addView(extraction,params(0,16));
     }
 
     private void chooseHomePdf() {
@@ -335,7 +299,7 @@ public class MainActivity extends Activity {
 
     private void buildNav() {
         nav.removeAllViews();
-        String[] labels={"Home","Capture","OCR","AI","Settings"};
+        String[] labels={"Home","AI","Settings"};
         for(int i=0;i<labels.length;i++) {
             final int target=i;
             TextView item=new TextView(this);
