@@ -117,46 +117,69 @@ public class MainActivity extends Activity {
         brand.setLetterSpacing(-.02f);
         content.addView(brand, new LinearLayout.LayoutParams(-1, dp(54)));
 
+        TextView welcome = body("Your documents, ready to read or extract.");
+        welcome.setGravity(Gravity.CENTER);
+        content.addView(welcome, params(0, 18));
+
+        LinearLayout workspaces = new LinearLayout(this);
+        workspaces.setOrientation(LinearLayout.HORIZONTAL);
+        workspaces.setGravity(Gravity.TOP);
+
         LinearLayout viewer = card();
+        viewer.setMinimumHeight(dp(252));
         viewer.addView(label("PDF VIEWER"));
-        TextView viewerDescription = body("Open and read a PDF stored on your device.");
-        viewer.addView(viewerDescription,params(0,12));
-        Button openPdf = button("Open a PDF",true);
-        viewer.addView(openPdf,new LinearLayout.LayoutParams(-1,dp(48)));
-        openPdf.setOnClickListener(v->chooseHomePdf());
-        content.addView(viewer,params(0,16));
+        TextView viewerDescription = body("Open a PDF and read it page by page.");
+        viewerDescription.setTextSize(font(12));
+        viewer.addView(viewerDescription, params(0, 14));
+        Button openPdf = button("Open PDF", true);
+        viewer.addView(openPdf, new LinearLayout.LayoutParams(-1, dp(44)));
+        openPdf.setOnClickListener(v -> chooseHomePdf());
+        Button converter = button("Convert pages", false);
+        LinearLayout.LayoutParams converterParams = new LinearLayout.LayoutParams(-1, dp(42));
+        converterParams.topMargin = dp(8);
+        viewer.addView(converter, converterParams);
+        converter.setOnClickListener(v -> startActivity(new Intent(this, PdfSnapPageActivity.class)));
 
         LinearLayout extraction = card();
-        extraction.addView(label("EXTRACTING PROCESS"));
-        TextView extractionDescription = body("Capture authorised document pages, then extract their text on your device.");
-        extraction.addView(extractionDescription,params(0,12));
+        extraction.setMinimumHeight(dp(252));
+        extraction.addView(label("EXTRACTION"));
+        TextView extractionDescription = body("Capture pages you are allowed to reproduce.");
+        extractionDescription.setTextSize(font(12));
+        extraction.addView(extractionDescription, params(0, 8));
 
         authorizationCheck = new CheckBox(this);
-        authorizationCheck.setText("I own this document or have permission to reproduce it.");
+        authorizationCheck.setText("I have permission to reproduce this document.");
         authorizationCheck.setTextColor(textColor());
-        authorizationCheck.setTextSize(font(13));
+        authorizationCheck.setTextSize(font(11));
+        authorizationCheck.setPadding(0, 0, 0, dp(4));
         authorizationCheck.setButtonTintList(ColorStateList.valueOf(ACCENT));
-        extraction.addView(authorizationCheck,params(0,8));
+        extraction.addView(authorizationCheck, params(0, 5));
 
-        Button accessibility = button("Set up auto-scroll",false);
-        extraction.addView(accessibility,new LinearLayout.LayoutParams(-1,dp(48)));
-        accessibility.setOnClickListener(v->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        Button accessibility = button("Set up auto-scroll", false);
+        extraction.addView(accessibility, new LinearLayout.LayoutParams(-1, dp(42)));
+        accessibility.setTextSize(font(12));
+        accessibility.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
 
-        Button enable = button("Enable extraction controls",true);
-        LinearLayout.LayoutParams enableParams=new LinearLayout.LayoutParams(-1,dp(48));
-        enableParams.topMargin=dp(9);
-        extraction.addView(enable,enableParams);
-        enable.setOnClickListener(v->enablePill());
+        Button enable = button("Start extraction", true);
+        LinearLayout.LayoutParams enableParams = new LinearLayout.LayoutParams(-1, dp(44));
+        enableParams.topMargin = dp(8);
+        extraction.addView(enable, enableParams);
+        enable.setTextSize(font(12));
+        enable.setOnClickListener(v -> enablePill());
 
-        Button converter = button("PDF page converter",false);
-        LinearLayout.LayoutParams converterParams=new LinearLayout.LayoutParams(-1,dp(48));
-        converterParams.topMargin=dp(8);
-        extraction.addView(converter,converterParams);
-        converter.setOnClickListener(v->startActivity(new Intent(this,PdfSnapPageActivity.class)));
+        LinearLayout.LayoutParams viewerParams = new LinearLayout.LayoutParams(0, -2, 1f);
+        viewerParams.rightMargin = dp(7);
+        LinearLayout.LayoutParams extractionParams = new LinearLayout.LayoutParams(0, -2, 1f);
+        extractionParams.leftMargin = dp(7);
+        workspaces.addView(viewer, viewerParams);
+        workspaces.addView(extraction, extractionParams);
+        content.addView(workspaces, params(0, 14));
 
-        statusText=body("The extraction controls appear after the required permissions are enabled.");
-        extraction.addView(statusText,params(10,0));
-        content.addView(extraction,params(0,16));
+        statusText = body("Choose a workspace to get started. Captured pages and converted files stay in your library.");
+        content.addView(statusText, params(0, 12));
+
+        addCard("YOUR LIBRARY", "Browse PDFs, converted pages and saved captures.", "Open saved files",
+                () -> startActivity(new Intent(this, SavedFilesActivity.class)));
     }
 
     private void chooseHomePdf() {
