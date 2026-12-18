@@ -28,6 +28,7 @@ import java.io.OutputStream;
 public class MainActivity extends Activity {
     private static final int ACCENT = Color.rgb(230,103,37);
     private static final int PICK_FONT = 8401;
+    private static final int PICK_HOME_PDF = 8402;
     private static final String PREFS = "pageforge";
     private int bg(){return PageForgeStyle.background(this);}
     private int surface(){return PageForgeStyle.surface(this);}
@@ -159,18 +160,52 @@ public class MainActivity extends Activity {
     }
 
     private void buildHome() {
-        addEyebrow("PAGEFORGE  /  WORKSPACE");
-        addTitle("Everything in\none place.");
-        addBody("Your files come first. Browse saved PDFs and captured pages, then choose a workspace when you are ready.");
-        addCard("FILE EXPLORER","Browse, open, refresh and share your saved PDFs and captured page images.","Open file explorer",()->startActivity(new Intent(this,SavedFilesActivity.class)));
-        addCard("GET STARTED","Start with OCR, extract your document text, then ask questions in AI Reader.","Start with OCR",()->showTab(2));
-        addCard("CAPTURE","Capture visible pages from a viewer you can access normally, using Android's capture consent and PageForge controls.","Open capture",()->showTab(1));
-        addCard("OCR WORKSPACE","Extract readable text from PDFs and images locally on your device.","Open OCR",()->showTab(2));
-        addCard("AI READER","Ask questions about the latest OCR result using PageForge's Groq-powered assistant.","Open AI Reader",()->showTab(3));
-        addCard("PDF CONVERTER","Turn a local PDF into ordered page images, or rebuild a visual PDF.","Open converter",()->startActivity(new Intent(this,PdfSnapPageActivity.class)));
-        addCard("YOUR LIBRARY","Find captured pages and converted files in one place.","Open saved files",()->startActivity(new Intent(this,SavedFilesActivity.class)));
-        TextView note=body("PageForge keeps OCR processing local. AI requests send selected extracted text to PageForge's hosted AI service.");
-        note.setPadding(dp(4),dp(12),dp(4),0); content.addView(note);
+        TextView brand = new TextView(this);
+        brand.setText("PageForge");
+        brand.setTextSize(font(30));
+        brand.setTextColor(textColor());
+        brand.setGravity(Gravity.CENTER);
+        brand.setTypeface(PageForgeStyle.typeface(this, Typeface.BOLD));
+        brand.setLetterSpacing(-.02f);
+        content.addView(brand, new LinearLayout.LayoutParams(-1, dp(54)));
+
+        TextView subtitle = body("Your document workspace");
+        subtitle.setGravity(Gravity.CENTER);
+        content.addView(subtitle, params(0, 24));
+
+        LinearLayout steps = card();
+        steps.addView(label("THE PAGEFORGE WORKFLOW"));
+        String[] items = {
+                "01   Open a PDF in the viewer",
+                "02   Capture pages you are authorised to reproduce",
+                "03   Extract readable text with on-device OCR",
+                "04   Ask questions in the AI Reader"
+        };
+        for (String item : items) {
+            TextView step = body(item);
+            step.setTextColor(textColor());
+            step.setTypeface(PageForgeStyle.typeface(this, Typeface.BOLD));
+            step.setTextSize(font(14));
+            steps.addView(step, params(0, 13));
+        }
+        content.addView(steps, params(0, 18));
+
+        LinearLayout viewer = card();
+        viewer.addView(label("PDF VIEWER"));
+        TextView description = body("Choose a PDF stored on your device and open it in your installed PDF viewer.");
+        viewer.addView(description, params(0, 12));
+        Button open = button("Open a PDF", true);
+        viewer.addView(open, new LinearLayout.LayoutParams(-1, dp(50)));
+        open.setOnClickListener(v -> chooseHomePdf());
+        content.addView(viewer, params(0, 14));
+    }
+
+    private void chooseHomePdf() {
+        Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        picker.addCategory(Intent.CATEGORY_OPENABLE);
+        picker.setType("application/pdf");
+        picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(picker, PICK_HOME_PDF);
     }
 
     private void buildCapture() {
@@ -241,6 +276,16 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
         super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode==PICK_HOME_PDF && resultCode==RESULT_OK && data!=null && data.getData()!=null){
+            Uri pdf = data.getData();
+            try { getContentResolver().takePersistableUriPermission(pdf, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch(Exception ignored) {}
+            Intent viewer = new Intent(Intent.ACTION_VIEW);
+            viewer.setDataAndType(pdf, "application/pdf");
+            viewer.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            try { startActivity(viewer); }
+            catch(Exception e) { Toast.makeText(this, "No PDF viewer is installed. Install a trusted PDF reader and try again.", Toast.LENGTH_LONG).show(); }
+            return;
+        }
         if(requestCode==PICK_FONT && resultCode==RESULT_OK && data!=null && data.getData()!=null){
             Uri uri=data.getData();
             String name=fontDisplayName(uri);
