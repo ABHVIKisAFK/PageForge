@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: pageforge-ai
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: render-service
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-20b
