@@ -26,7 +26,7 @@ The 0.3.0 app adds two document workspaces:
 - **OCR:** import a PDF or image through Android's document picker. ML Kit recognises text locally on the device and labels PDF pages as `[Page N]`. The current recognizer is for Latin text. Handwriting quality varies; check and correct the extracted text when accuracy matters. PDFs are limited to the first 40 pages per OCR run.
 - **AI Reader:** ask questions about the latest OCR result. PageForge selects relevant page-labelled excerpts and sends them to your configured Render-hosted PageForge AI server, which calls Groq. The answer is instructed to cite page labels and say when the supplied excerpts do not contain the answer.
 
-OCR itself works offline. AI requires an internet connection and a deployed Worker. The Groq API key belongs in the Render-hosted PageForge AI server secret store, never in the Android app or repository. See [the Render deployment guide](../render-service/README.md).
+OCR itself works offline. AI requires an internet connection and a deployed Render service. The Groq API key belongs in the Render-hosted PageForge AI server secret store, never in the Android app or repository. See [the Render deployment guide](../render-service/README.md).
 
 The five top-level tabs are Home, Capture, OCR, AI and Settings. Settings includes light/dark appearance, text-size preferences, Android permission shortcuts and a GitHub repository link. The display preferences are shared by the Home, OCR and AI screens.
 
