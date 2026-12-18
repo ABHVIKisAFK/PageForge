@@ -18,8 +18,6 @@ android {
 
     signingConfigs {
         release {
-            // The release key is supplied only by the release workflow.
-            // Never commit a keystore or passwords to this repository.
             if (releaseKeystorePath) {
                 storeFile file(releaseKeystorePath)
                 storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
@@ -30,14 +28,10 @@ android {
     }
 
     buildTypes {
-        debug {
-            // Debug builds remain suitable for CI and local development only.
-        }
+        debug {}
         release {
             minifyEnabled false
-            if (releaseKeystorePath) {
-                signingConfig signingConfigs.release
-            }
+            if (releaseKeystorePath) signingConfig signingConfigs.release
         }
     }
 
@@ -50,19 +44,3 @@ android {
 dependencies {
     implementation "com.google.mlkit:text-recognition:16.0.1"
 }
-
-// Restore the bundled Hubhead font from its line-wrapped text-safe source.
-def hubheadSource = file("src/main/assets/fonts/hubhead.otf.base64")
-def hubheadOutput = file("$buildDir/generated/hubhead-assets/fonts/hubhead.otf")
-android.sourceSets.main.assets.srcDir("$buildDir/generated/hubhead-assets")
-tasks.register("generateHubheadFont") {
-    inputs.file(hubheadSource)
-    outputs.file(hubheadOutput)
-    doLast {
-        if (!hubheadSource.exists()) throw new GradleException("Hubhead font source is missing.")
-        hubheadOutput.parentFile.mkdirs()
-        // MIME decoder accepts the line breaks in the checked-in Base64 asset.
-        hubheadOutput.bytes = java.util.Base64.getMimeDecoder().decode(hubheadSource.getText("UTF-8"))
-    }
-}
-tasks.named("preBuild").configure { dependsOn("generateHubheadFont") }
