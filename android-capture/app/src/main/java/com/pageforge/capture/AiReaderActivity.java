@@ -352,7 +352,7 @@ public class AiReaderActivity extends Activity {
 
     @Override protected void onDestroy() {
         super.onDestroy();
-        worker.shutdownNow();
-        LocalLlmEngine.close();
+        worker.execute(LocalLlmEngine::close);
+        worker.shutdown();
     }
 }
