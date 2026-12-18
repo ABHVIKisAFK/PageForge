@@ -29,11 +29,11 @@ public class AiReaderActivity extends Activity {
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final Handler main=new Handler(Looper.getMainLooper());
     private LinearLayout messages;
-    private EditText question;
-    private Button send;
+    private EditText question, endpointInput;
+    private Button send, testConnection;
     private String documentText="";
     private boolean busy=false;
-    private final String endpoint=BuildConfig.PAGEFORGE_AI_URL.trim().replaceAll("/+$","");
+    private String endpoint(){String saved=getSharedPreferences("pageforge",MODE_PRIVATE).getString("ai_endpoint","").trim();String value=saved.isEmpty()?BuildConfig.PAGEFORGE_AI_URL.trim():saved;return value.replaceAll("/+$","");}
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);PageForgeStyle.applyBars(this);
         documentText=getSharedPreferences("pageforge",MODE_PRIVATE).getString("last_ocr_text","");
@@ -44,24 +44,76 @@ public class AiReaderActivity extends Activity {
         LinearLayout.LayoutParams dp=wrap();dp.topMargin=dp(5);dp.bottomMargin=dp(6);root.addView(doc,dp);
         TextView privacy=text("PageForge AI is powered by Groq. You use the shared PageForge-hosted service and do not need to add an AI provider key. When you ask a question, relevant extracted text is sent over HTTPS to that service.",12,0xff7e6c5e,false);
         LinearLayout.LayoutParams pp=wrap();pp.bottomMargin=dp(10);root.addView(privacy,pp);
+        endpointInput=new EditText(this);
+        endpointInput.setSingleLine(true);
+        endpointInput.setTextSize(PageForgeStyle.font(this,12));
+        endpointInput.setTextColor(PageForgeStyle.primaryText(this));
+        endpointInput.setHintTextColor(PageForgeStyle.mutedText(this));
+        endpointInput.setHint("PageForge AI Worker URL (https://...)");
+        endpointInput.setBackground(round(PageForgeStyle.surface(this),dp(12)));
+        endpointInput.setPadding(dp(12),dp(9),dp(12),dp(9));
+        String savedEndpoint=getSharedPreferences("pageforge",MODE_PRIVATE).getString("ai_endpoint","");
+        endpointInput.setText(savedEndpoint.isEmpty()?BuildConfig.PAGEFORGE_AI_URL:savedEndpoint);
+        root.addView(endpointInput,withBottom(7));
+        LinearLayout connectionRow=new LinearLayout(this);
+        connectionRow.setOrientation(LinearLayout.HORIZONTAL);
+        Button saveEndpoint=button("Save URL",false);
+        testConnection=button("Test connection",false);
+        connectionRow.addView(saveEndpoint,new LinearLayout.LayoutParams(0,dp(44),1f));
+        LinearLayout.LayoutParams testParams=new LinearLayout.LayoutParams(0,dp(44),1f);
+        testParams.leftMargin=dp(8);
+        connectionRow.addView(testConnection,testParams);
+        root.addView(connectionRow,withBottom(10));
+        saveEndpoint.setOnClickListener(v->{
+            String value=endpointInput.getText().toString().trim().replaceAll("/+$","");
+            if(!value.startsWith("https://")){endpointInput.setError("Enter your HTTPS Worker URL");return;}
+            getSharedPreferences("pageforge",MODE_PRIVATE).edit().putString("ai_endpoint",value).apply();
+            Toast.makeText(this,"AI service URL saved.",Toast.LENGTH_SHORT).show();
+        });
+        testConnection.setOnClickListener(v->testConnection());
         ScrollView scroll=new ScrollView(this);messages=new LinearLayout(this);messages.setOrientation(1);scroll.addView(messages);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1f));
         question=new EditText(this);question.setHint("Ask something about this document…");question.setTextSize(PageForgeStyle.font(this,14));question.setTypeface(PageForgeStyle.typeface(this,Typeface.NORMAL));question.setMinLines(2);question.setMaxLines(4);question.setGravity(Gravity.TOP);question.setTextColor(PageForgeStyle.primaryText(this));question.setHintTextColor(PageForgeStyle.mutedText(this));question.setBackground(round(PageForgeStyle.surface(this),dp(14)));question.setPadding(dp(13),dp(10),dp(13),dp(10));LinearLayout.LayoutParams qp=wrap();qp.topMargin=dp(10);root.addView(question,qp);
         send=button("Ask PageForge AI",true);LinearLayout.LayoutParams bp=wrap();bp.topMargin=dp(8);root.addView(send,bp);send.setOnClickListener(v->submit());
         addMessage("PageForge","Answers are based on text extracted in the OCR tab. Page references are included when available.");
         if(documentText.isEmpty())send.setEnabled(false);
-        if(endpoint.isEmpty()){addMessage("Setup needed","The PageForge-hosted Groq service URL has not been configured in this build. Users will not be asked to provide their own AI key.");send.setEnabled(false);}
+        if(endpoint().isEmpty()){addMessage("Setup needed","Enter the HTTPS PageForge AI Worker URL above, then test the connection. The Groq key stays on the server.");send.setEnabled(false);}
         setContentView(root);
     }
     private void submit(){
         if(busy)return;String q=question.getText().toString().trim();
         if(documentText.isEmpty()){Toast.makeText(this,"Import a document in OCR first.",Toast.LENGTH_SHORT).show();return;}
         if(q.isEmpty()){question.setError("Enter a question");return;}
-        if(endpoint.isEmpty()){Toast.makeText(this,"PageForge AI service is not configured in this build yet.",Toast.LENGTH_LONG).show();return;}
+        String base=endpoint();
+        if(base.isEmpty()){endpointInput.setError("Enter the HTTPS Worker URL first");return;}
         String context=selectRelevantPages(documentText,q,22000);addMessage("You",q);question.setText("");addMessage("PageForge","Thinking…");
         busy=true;send.setEnabled(false);send.setText("Connecting…");
-        worker.execute(()->{String answer;try{answer=request(endpoint+"/v1/chat",q,context);}catch(Exception e){answer="Request failed: "+(e.getMessage()==null?"Check your connection and try again.":e.getMessage());}
+        worker.execute(()->{String answer;try{answer=request(base+"/v1/chat",q,context);}catch(Exception e){answer="Request failed: "+(e.getMessage()==null?"Check your connection and try again.":e.getMessage());}
             final String finalAnswer=answer;main.post(()->{int last=messages.getChildCount()-1;if(last>=0)messages.removeViewAt(last);addMessage("Groq",finalAnswer);busy=false;send.setEnabled(true);send.setText("Ask PageForge AI");});});
     }
+    private void testConnection(){
+        String base=endpointInput.getText().toString().trim().replaceAll("/+$","");
+        if(!base.startsWith("https://")){endpointInput.setError("Enter an HTTPS Worker URL");return;}
+        testConnection.setEnabled(false);testConnection.setText("Checking…");
+        worker.execute(()->{
+            String message;HttpURLConnection c=null;
+            try{
+                c=(HttpURLConnection)new URL(base+"/health").openConnection();
+                c.setRequestMethod("GET");c.setConnectTimeout(10000);c.setReadTimeout(15000);
+                int code=c.getResponseCode();
+                if(code>=200&&code<300){
+                    try(BufferedReader reader=new BufferedReader(new InputStreamReader(c.getInputStream(),StandardCharsets.UTF_8))){
+                        StringBuilder response=new StringBuilder();String line;while((line=reader.readLine())!=null)response.append(line);
+                        JSONObject data=new JSONObject(response.toString());
+                        message=data.optBoolean("ok",false)?"Connection successful. PageForge AI service is reachable.":"Service responded, but health check was not successful.";
+                    }
+                }else message="Worker returned HTTP "+code+". Check deployment and Worker configuration.";
+            }catch(Exception error){message="Could not reach the Worker. Check the URL, deployment and internet connection.";}
+            finally{if(c!=null)c.disconnect();}
+            final String result=message;
+            main.post(()->{testConnection.setEnabled(true);testConnection.setText("Test connection");addMessage("Connection test",result);});
+        });
+    }
+
     private String request(String url,String q,String context)throws Exception{
         HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
         try{c.setRequestMethod("POST");c.setConnectTimeout(15000);c.setReadTimeout(45000);c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json; charset=utf-8");
