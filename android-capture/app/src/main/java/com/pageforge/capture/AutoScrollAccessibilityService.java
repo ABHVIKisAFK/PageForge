@@ -25,6 +25,7 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean scrolling;
     private boolean gestureInFlight;
+    private boolean checkingScroll;
     private boolean scrollEventSeen;
     private long lastScrollEventAt;
     private int consecutiveNoScrolls;
@@ -46,6 +47,7 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
         service.handler.removeCallbacks(service.settleRunnable);
         service.scrolling = true;
         service.gestureInFlight = false;
+        service.checkingScroll = false;
         service.consecutiveNoScrolls = 0;
         service.handler.postDelayed(service.scrollRunnable, 500);
         return true;
@@ -56,6 +58,7 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
         if (service == null) return;
         service.scrolling = false;
         service.gestureInFlight = false;
+        service.checkingScroll = false;
         service.handler.removeCallbacks(service.scrollRunnable);
         service.handler.removeCallbacks(service.settleRunnable);
     }
@@ -114,6 +117,7 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
                 .build();
 
         scrollEventSeen = false;
+        checkingScroll = true;
         gestureInFlight = true;
         boolean accepted = dispatchGesture(gesture, new GestureResultCallback() {
             @Override
@@ -148,11 +152,13 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
                 return;
             }
             consecutiveNoScrolls = 0;
+            checkingScroll = false;
             Log.i(TAG, "Scroll event detected and view settled.");
             handler.post(scrollRunnable);
             return;
         }
 
+        checkingScroll = false;
         consecutiveNoScrolls++;
         Log.w(TAG, "No view-scroll event detected (" + consecutiveNoScrolls + "/2).");
         if (consecutiveNoScrolls >= 2) {
@@ -186,7 +192,7 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
         if (event != null && event.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED
-                && scrolling && gestureInFlight) {
+                && scrolling && checkingScroll) {
             scrollEventSeen = true;
             lastScrollEventAt = SystemClock.uptimeMillis();
         }
