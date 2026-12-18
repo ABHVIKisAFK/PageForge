@@ -98,7 +98,22 @@ public class MainActivity extends Activity {
         content.addView(statusText,params(0,12));
     }
 
-    private void buildOcr() {\n        addEyebrow("WORKSPACE  /  OCR");\n        addTitle("Extract readable text.");\n        addBody("Import a PDF or image and run on-device OCR. Extracted text stays on your phone and can be sent to the AI Reader when you choose.");\n        addCard("OCR DOCUMENTS", "Recognise printed text in PDF pages and images. Handwriting may need manual correction.", "Open OCR workspace", () -> startActivity(new Intent(this,OcrActivity.class)));\n        addCard("PDF CONVERTER", "The original page-to-image converter remains available.", "Open converter", () -> startActivity(new Intent(this,PdfSnapPageActivity.class)));\n    }\n\n    private void buildAi() {\n        addEyebrow("WORKSPACE  /  AI READER");\n        addTitle("Ask your document.");\n        addBody("Use Groq to ask questions about text extracted in the OCR workspace. Answers are grounded in the selected document excerpts.");\n        addCard("GROQ AI", "Connect your deployed Cloudflare Worker URL. The Groq API key stays on the server, never inside the APK.", "Open AI Reader", () -> startActivity(new Intent(this,AiReaderActivity.class)));\n    }\n\n    private void buildConvert() {
+    private void buildOcr() {
+        addEyebrow("WORKSPACE  /  OCR");
+        addTitle("Extract readable text.");
+        addBody("Import a PDF or image and run on-device OCR. Extracted text stays on your phone and can be sent to the AI Reader when you choose.");
+        addCard("OCR DOCUMENTS", "Recognise printed text in PDF pages and images. Handwriting may need manual correction.", "Open OCR workspace", () -> startActivity(new Intent(this,OcrActivity.class)));
+        addCard("PDF CONVERTER", "The original page-to-image converter remains available.", "Open converter", () -> startActivity(new Intent(this,PdfSnapPageActivity.class)));
+    }
+
+    private void buildAi() {
+        addEyebrow("WORKSPACE  /  AI READER");
+        addTitle("Ask your document.");
+        addBody("Use Groq to ask questions about text extracted in the OCR workspace. Answers are grounded in the selected document excerpts.");
+        addCard("GROQ AI", "Connect your deployed Cloudflare Worker URL. The Groq API key stays on the server, never inside the APK.", "Open AI Reader", () -> startActivity(new Intent(this,AiReaderActivity.class)));
+    }
+
+    private void buildConvert() {
         addEyebrow("WORKSPACE  /  CONVERT");
         addTitle("PDF snap-page");
         addBody("Import a PDF stored on your device. Render pages as images and optionally rebuild them into a visual PDF.");
