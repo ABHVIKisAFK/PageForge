@@ -94,7 +94,7 @@ public class MainActivity extends Activity {
         c.addView(label("PERMISSION CHECK"));
         authorizationCheck=new CheckBox(this);
         authorizationCheck.setText("I own this document or have permission to capture and reproduce it.");
-        authorizationCheck.setTextColor(TEXT); authorizationCheck.setTextSize(14);
+        authorizationCheck.setTextColor(textColor()); authorizationCheck.setTextSize(font(14));
         authorizationCheck.setButtonTintList(ColorStateList.valueOf(ACCENT));
         c.addView(authorizationCheck);
         content.addView(c,params(0,14));
