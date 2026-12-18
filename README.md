@@ -1,18 +1,33 @@
 # PageForge
 
-**A local-first document tool for turning images and PDFs into PDFs, editable documents and extracted text.**
+**A local-first document studio for PDF conversion, page capture and OCR.**
 
-PageForge runs directly in the Termux terminal on Android or in a desktop terminal. Its built-in search screen needs no browser, floating-window app, cloud account or AI API key. OCR runs locally using Tesseract.
+PageForge includes a native Android app for viewer capture and direct PDF page conversion, plus a Python/Termux and desktop toolkit for local document processing. Files stay on-device; OCR runs locally using Tesseract.
 
 ## What it can do
 
-- Combine multiple page images into one PDF while preserving their original appearance.
+- Capture visible pages from an authorised viewer using Android MediaProjection, with optional accessibility-based automatic scrolling.\n- Split an existing local PDF into ordered PNG or JPEG page images in the Android app.\n- Optionally rebuild the rendered images into a visual PDF.\n- Combine multiple page images into one PDF while preserving their original appearance.
 - OCR images and scanned PDFs into searchable PDFs, Word documents, text files or JSON.
 - Extract existing text from ordinary PDFs.
 - Search your phone's shared storage for PDFs and images from the terminal.
 - Batch-convert folders of local files.
 
 **Two PDF modes:** image-preserving PDF keeps the original page appearance but does not have selectable text. Searchable PDF runs OCR and creates selectable text.
+
+## Native Android app
+
+The Android app has two separate workflows:
+
+- **Viewer capture:** capture an app you can already access normally. Android asks for screen-capture consent. Automatic scrolling checks for `TYPE_VIEW_SCROLLED`; if a viewer does not report events, PageForge pauses and does not assume the document ended.
+- **PDF snap-page:** select a PDF already on the device, render pages to PNG/JPEG, choose resolution and JPEG quality, and optionally create a visual PDF.
+
+Build the debug APK from the repository root:
+
+```bash
+gradle -p android-capture assembleDebug
+```
+
+The APK is created at `android-capture/app/build/outputs/apk/debug/app-debug.apk`. See [Android app instructions](android-capture/README.md) for setup, permissions, storage locations and limitations.
 
 ## Install on Android (Termux)
 
