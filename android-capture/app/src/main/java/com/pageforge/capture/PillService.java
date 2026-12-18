@@ -159,6 +159,10 @@ public class PillService extends Service {
         return background;
     }
 
+    private void refreshPillTheme() {
+        updatePill();
+    }
+
     private void onPillAction() {
         if (capturing) {
             Intent stop = new Intent(this, CaptureService.class);
