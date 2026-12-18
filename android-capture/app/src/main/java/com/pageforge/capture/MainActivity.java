@@ -115,7 +115,7 @@ public class MainActivity extends Activity {
     private void buildOcr() {
         addEyebrow("WORKSPACE  /  OCR");
         addTitle("Extract readable text.");
-        addBody("Import a PDF or image and run on-device OCR. Extracted text stays on your phone and can be sent to the AI Reader when you choose.");
+        addBody("Import a PDF or image. PageForge uses Groq vision OCR for handwriting and difficult scans when connected, with on-device OCR as a fallback.");
         addCard("OCR DOCUMENTS", "Recognise printed text in PDF pages and images. Handwriting may need manual correction.", "Open OCR workspace", () -> startActivity(new Intent(this,OcrActivity.class)));
         addCard("PDF CONVERTER", "The original page-to-image converter remains available.", "Open converter", () -> startActivity(new Intent(this,PdfSnapPageActivity.class)));
     }
@@ -163,7 +163,7 @@ public class MainActivity extends Activity {
         sizeSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
             public void onProgressChanged(SeekBar seekBar,int progress,boolean fromUser){float scale=0.8f+progress/100f;sizeValue.setText("Text scale: "+Math.round(scale*100)+"%");if(fromUser)getSharedPreferences("pageforge",MODE_PRIVATE).edit().putFloat("font_scale",scale).apply();}
             public void onStartTrackingTouch(SeekBar seekBar){}
-            public void onStopTrackingTouch(SeekBar seekBar){showTab(4);}
+            public void onStopTrackingTouch(SeekBar seekBar){recreate();}
         });
         content.addView(fontCard,params(0,14));
         addCard("RESET DISPLAY", "Return the app to its default font size and light appearance.", "Reset appearance", () -> {
