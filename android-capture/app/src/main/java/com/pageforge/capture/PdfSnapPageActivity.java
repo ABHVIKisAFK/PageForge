@@ -130,7 +130,7 @@ public class PdfSnapPageActivity extends Activity {
         settings.addView(qualityHint, wrap());
         rebuildPdf = new CheckBox(this);
         rebuildPdf.setText("Also create a visual PDF from the images");
-        rebuildPdf.setTextColor(TEXT);
+        rebuildPdf.setTextColor(PageForgeStyle.primaryText(this));
         rebuildPdf.setTextSize(13);
         rebuildPdf.setButtonTintList(android.content.res.ColorStateList.valueOf(ACCENT));
         LinearLayout.LayoutParams rebuildParams = wrap();
@@ -141,7 +141,7 @@ public class PdfSnapPageActivity extends Activity {
         LinearLayout consent = card();
         permissionCheck = new CheckBox(this);
         permissionCheck.setText("I own this PDF or am authorised to reproduce its pages.");
-        permissionCheck.setTextColor(TEXT);
+        permissionCheck.setTextColor(PageForgeStyle.primaryText(this));
         permissionCheck.setTextSize(13);
         permissionCheck.setButtonTintList(android.content.res.ColorStateList.valueOf(ACCENT));
         consent.addView(permissionCheck, wrap());
