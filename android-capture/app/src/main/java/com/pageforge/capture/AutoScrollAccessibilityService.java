@@ -121,10 +121,39 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
         }
 
         Path path = new Path();
-        path.moveTo(startX, startY);
-        path.lineTo(endX, endY);
+        long gestureDuration = SWIPE_DURATION_MS;
+        String savedPoints = getSharedPreferences("pageforge", MODE_PRIVATE)
+                .getString("gesture_points", "");
+        long savedDuration = getSharedPreferences("pageforge", MODE_PRIVATE)
+                .getLong("gesture_duration", SWIPE_DURATION_MS);
+        boolean customGestureLoaded = false;
+        if (savedPoints != null && !savedPoints.trim().isEmpty()) {
+            try {
+                String[] pairs = savedPoints.split(";");
+                if (pairs.length >= 2 && pairs.length <= 500) {
+                    for (int i = 0; i < pairs.length; i++) {
+                        String[] xy = pairs[i].split(",");
+                        if (xy.length != 2) throw new IllegalArgumentException("Invalid gesture point");
+                        float nx = Math.max(0f, Math.min(1f, Float.parseFloat(xy[0])));
+                        float ny = Math.max(0f, Math.min(1f, Float.parseFloat(xy[1])));
+                        float x = nx * metrics.widthPixels;
+                        float y = ny * metrics.heightPixels;
+                        if (i == 0) path.moveTo(x, y); else path.lineTo(x, y);
+                    }
+                    gestureDuration = Math.max(100L, Math.min(2500L, savedDuration));
+                    customGestureLoaded = true;
+                }
+            } catch (RuntimeException invalidProfile) {
+                Log.w(TAG, "Saved gesture profile is invalid; using the default flick.", invalidProfile);
+                path.reset();
+            }
+        }
+        if (!customGestureLoaded) {
+            path.moveTo(startX, startY);
+            path.lineTo(endX, endY);
+        }
         GestureDescription gesture = new GestureDescription.Builder()
-                .addStroke(new GestureDescription.StrokeDescription(path, 0, SWIPE_DURATION_MS))
+                .addStroke(new GestureDescription.StrokeDescription(path, 0, gestureDuration))
                 .build();
 
         scrollEventSeen = false;
@@ -134,7 +163,7 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
             @Override
             public void onCompleted(GestureDescription description) {
                 gestureInFlight = false;
-                Log.i(TAG, "220ms fast flick completed; waiting for scroll movement to settle.");
+                Log.i(TAG, "Gesture completed; waiting for scroll movement to settle.");
                 handler.postDelayed(settleRunnable, SETTLE_MS);
             }
 
