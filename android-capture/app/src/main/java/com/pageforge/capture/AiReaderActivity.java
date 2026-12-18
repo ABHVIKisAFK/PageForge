@@ -1,6 +1,7 @@
 package com.pageforge.capture;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Bitmap;
 import android.os.ParcelFileDescriptor;
