@@ -94,6 +94,7 @@ public class MainActivity extends Activity {
         content.addView(arrow,params(0,12));
         addTitle(titles[step]);
         addBody(details[step]);
+        if(step==0) addCard("FILE EXPLORER","Browse your saved PDFs and captured page images before starting. You can open or share files from this library.","Open file explorer",()->startActivity(new Intent(this,SavedFilesActivity.class)));
         LinearLayout preview=card();
         preview.addView(label(step==0?"YOUR WORKSPACE":step==4?"PERSONALISE PAGEFORGE":"WHERE TO GO NEXT"));
         TextView map=body(step==0?"Home  →  Capture  →  OCR  →  AI  →  Settings":step==4?"Settings  →  Appearance / Font / Text size":"Look for the highlighted "+(step==1?"Capture":step==2?"OCR":step==3?"AI":"Settings")+" tab in the bottom navigation.");
@@ -160,7 +161,8 @@ public class MainActivity extends Activity {
     private void buildHome() {
         addEyebrow("PAGEFORGE  /  WORKSPACE");
         addTitle("Everything in\none place.");
-        addBody("Choose a workspace below. Each tool has its own focused screen, so the app stays tidy.");
+        addBody("Your files come first. Browse saved PDFs and captured pages, then choose a workspace when you are ready.");
+        addCard("FILE EXPLORER","Browse, open, refresh and share your saved PDFs and captured page images.","Open file explorer",()->startActivity(new Intent(this,SavedFilesActivity.class)));
         addCard("GET STARTED","Start with OCR, extract your document text, then ask questions in AI Reader.","Start with OCR",()->showTab(2));
         addCard("CAPTURE","Capture visible pages from a viewer you can access normally, using Android's capture consent and PageForge controls.","Open capture",()->showTab(1));
         addCard("OCR WORKSPACE","Extract readable text from PDFs and images locally on your device.","Open OCR",()->showTab(2));
