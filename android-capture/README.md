@@ -23,7 +23,7 @@ Captured PNGs are saved in `Pictures/PageForge/Captures/<session>/`. When you ta
 
 The 0.3.0 app adds two document workspaces:
 
-- **OCR:** import a PDF or image through Android's document picker. ML Kit recognises text locally on the device and labels PDF pages as `[Page N]`. The current recognizer is for Latin text. Handwriting quality varies; check and correct the extracted text when accuracy matters. PDFs are limited to the first 40 pages per OCR run.
+- **OCR:** import a PDF or image through Android's document picker. ML Kit recognises printed text locally on the device and labels PDF pages as `[Page N]`. Page rendering uses a higher resolution with grayscale and contrast normalisation to improve scanned and photographed book pages. For handwriting, users can explicitly enable **Enhanced handwriting OCR**, which sends each page image over HTTPS to the PageForge Groq vision service. This is optional and is not fully on-device. Review and correct extracted text when accuracy matters. PDFs are limited to the first 40 pages per OCR run.
 - **AI Reader:** ask questions about the latest OCR result. PageForge selects relevant page-labelled excerpts and sends them to your configured Cloudflare Worker, which calls Groq. The answer is instructed to cite page labels and say when the supplied excerpts do not contain the answer.
 
 OCR itself works offline. AI requires an internet connection and a deployed Worker. The Groq API key belongs in the Cloudflare Worker secret store, never in the Android app or repository. See [the Worker deployment guide](../cloudflare-worker/README.md).
