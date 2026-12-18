@@ -25,7 +25,7 @@ def test_viewer_upload_and_page_render(tmp_path, monkeypatch):
     response = client.post("/viewer", data={"pdf": (BytesIO(_pdf()), "sample.pdf")},
                            content_type="multipart/form-data", follow_redirects=True)
     assert response.status_code == 200
-    assert b"Reverse left/right" in response.data
+    assert b"Reverse wheel left/right" in response.data
     assert b"Page snap" in response.data
     assert b"touchend" not in response.data
     token = next(p.stem for p in tmp_path.glob("*.pdf"))
