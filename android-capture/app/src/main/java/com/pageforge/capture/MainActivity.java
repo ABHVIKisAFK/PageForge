@@ -22,8 +22,14 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 public class MainActivity extends Activity {
-    private static final int BG = Color.rgb(255,248,242), TEXT = Color.rgb(48,37,29);
-    private static final int MUTED = Color.rgb(126,108,94), ACCENT = Color.rgb(230,103,37);
+    private static final int ACCENT = Color.rgb(230,103,37);
+    private int bg(){return darkMode()?Color.rgb(25,25,27):Color.rgb(255,248,242);}
+    private int surface(){return darkMode()?Color.rgb(38,38,41):Color.WHITE;}
+    private int textColor(){return darkMode()?Color.rgb(245,240,235):Color.rgb(48,37,29);}
+    private int mutedColor(){return darkMode()?Color.rgb(190,180,170):Color.rgb(126,108,94);}
+    private boolean darkMode(){return getSharedPreferences("pageforge",MODE_PRIVATE).getBoolean("dark_mode",false);}
+    private float fontScale(){return getSharedPreferences("pageforge",MODE_PRIVATE).getFloat("font_scale",1.0f);}
+    private int font(int base){return Math.round(base*fontScale());}
     private LinearLayout root, content, nav;
     private CheckBox authorizationCheck;
     private TextView statusText;
@@ -31,24 +37,23 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().setStatusBarColor(BG);
-        getWindow().setNavigationBarColor(BG);
+        getWindow().setStatusBarColor(bg());
+        getWindow().setNavigationBarColor(bg());
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{Color.rgb(255,249,244),Color.rgb(255,241,229),Color.rgb(255,248,242)}));
+        root.setBackgroundColor(bg());
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.addView(content);
-        root.addView(scroll, new LinearLayout.LayoutParams(-1,0,1f));
         nav = new LinearLayout(this);
         nav.setOrientation(LinearLayout.HORIZONTAL);
         nav.setPadding(dp(8),dp(8),dp(8),dp(8));
-        nav.setBackgroundColor(Color.WHITE);
-        root.addView(nav,new LinearLayout.LayoutParams(-1,dp(66)));
+        nav.setBackgroundColor(surface());
+        root.addView(nav,new LinearLayout.LayoutParams(-1,dp(58)));
+        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1f));
         setContentView(root);
         showTab(0);
     }
@@ -60,8 +65,8 @@ public class MainActivity extends Activity {
         switch(tab) {
             case 0: buildHome(); break;
             case 1: buildCapture(); break;
-            case 2: buildConvert(); break;
-            case 3: buildFiles(); break;
+            case 2: buildOcr(); break;
+            case 3: buildAi(); break;
             case 4: buildSettings(); break;
         }
         buildNav();
@@ -71,9 +76,12 @@ public class MainActivity extends Activity {
         addEyebrow("PAGEFORGE  /  WORKSPACE");
         addTitle("Everything in\none place.");
         addBody("Choose a workspace below. Each tool has its own focused screen, so the app stays tidy.");
-        addCard("CAPTURE", "Capture pages from a viewer you can access normally. Configure scrolling and your own gesture profile.", "Open capture", () -> showTab(1));
-        addCard("PDF CONVERTER", "Turn a local PDF into ordered page images, or rebuild a visual PDF.", "Open converter", () -> showTab(2));
-        addCard("YOUR LIBRARY", "Find captured pages and converted files in one place.", "Open saved files", () -> showTab(3));
+        addCard("GET STARTED", "1. Choose OCR and import a PDF or image. 2. Extract text on your device. 3. Open AI Reader, connect Groq and ask questions with page references.", "Start with OCR", () -> showTab(2));
+        addCard("CAPTURE", "Capture pages from a viewer you can access normally. Use the built-in scrolling controls without setting up a custom gesture profile.", "Open capture", () -> showTab(1));
+        addCard("OCR WORKSPACE", "Extract readable text from PDFs and images, then use it in the AI Reader.", "Open OCR", () -> showTab(2));
+        addCard("AI READER", "Ask questions about your imported document and get answers with page references.", "Open AI Reader", () -> showTab(3));
+        addCard("PDF CONVERTER", "Turn a local PDF into ordered page images, or rebuild a visual PDF.", "Open converter", () -> startActivity(new Intent(this,PdfSnapPageActivity.class)));
+        addCard("YOUR LIBRARY", "Find captured pages and converted files in one place.", "Open saved files", () -> startActivity(new Intent(this,SavedFilesActivity.class)));
         TextView note=body("PageForge keeps processing local to your device. It does not bypass secure-screen protection or access restrictions.");
         note.setPadding(dp(4),dp(12),dp(4),0); content.addView(note);
     }
@@ -81,20 +89,34 @@ public class MainActivity extends Activity {
     private void buildCapture() {
         addEyebrow("WORKSPACE  /  CAPTURE");
         addTitle("Viewer capture");
-        addBody("Use the floating controls with a document you are authorised to reproduce.");
+        addBody("Use the built-in scrolling controls with a document you are authorised to reproduce. Custom gesture recording is no longer part of the main workflow.");
         LinearLayout c=card();
         c.addView(label("PERMISSION CHECK"));
         authorizationCheck=new CheckBox(this);
         authorizationCheck.setText("I own this document or have permission to capture and reproduce it.");
-        authorizationCheck.setTextColor(TEXT); authorizationCheck.setTextSize(14);
+        authorizationCheck.setTextColor(textColor()); authorizationCheck.setTextSize(font(14));
         authorizationCheck.setButtonTintList(ColorStateList.valueOf(ACCENT));
         c.addView(authorizationCheck);
         content.addView(c,params(0,14));
-        addCard("GESTURE PROFILE","Record a swipe in a separate test area. It will not touch or scroll your document.","Open gesture recorder",()->startActivity(new Intent(this,GestureRecorderActivity.class)));
-        addCard("AUTO-SCROLL ACCESS","Enable PageForge's accessibility service to replay the saved gesture in the foreground viewer.","Accessibility settings",()->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        addCard("AUTO-SCROLL ACCESS","Enable PageForge's accessibility service for the built-in automatic scrolling controls.","Accessibility settings",()->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         addCard("FLOATING CONTROLS","Enable the extraction controls after confirming permission.","Enable extraction tool",()->enablePill());
         statusText=body("Capture status and permission guidance will appear here.");
         content.addView(statusText,params(0,12));
+    }
+
+    private void buildOcr() {
+        addEyebrow("WORKSPACE  /  OCR");
+        addTitle("Extract readable text.");
+        addBody("Import a PDF or image and run on-device OCR. Extracted text stays on your phone and can be sent to the AI Reader when you choose.");
+        addCard("OCR DOCUMENTS", "Recognise printed text in PDF pages and images. Handwriting may need manual correction.", "Open OCR workspace", () -> startActivity(new Intent(this,OcrActivity.class)));
+        addCard("PDF CONVERTER", "The original page-to-image converter remains available.", "Open converter", () -> startActivity(new Intent(this,PdfSnapPageActivity.class)));
+    }
+
+    private void buildAi() {
+        addEyebrow("WORKSPACE  /  AI READER");
+        addTitle("Ask your document.");
+        addBody("Use Groq to ask questions about text extracted in the OCR workspace. Answers are grounded in the selected document excerpts.");
+        addCard("GROQ AI", "Connect your deployed Cloudflare Worker URL. The Groq API key stays on the server, never inside the APK.", "Open AI Reader", () -> startActivity(new Intent(this,AiReaderActivity.class)));
     }
 
     private void buildConvert() {
@@ -115,50 +137,65 @@ public class MainActivity extends Activity {
     private void buildSettings() {
         addEyebrow("PAGEFORGE  /  SETTINGS");
         addTitle("Preferences");
-        addBody("Manage the permissions and behaviour used by PageForge.");
+        addBody("Manage the permissions, appearance and behaviour used by PageForge.");
+        addCard("APPEARANCE", "Switch between the warm light theme and a low-glare dark theme.", darkMode()?"Use light theme":"Use dark theme", () -> {
+            getSharedPreferences("pageforge",MODE_PRIVATE).edit().putBoolean("dark_mode",!darkMode()).apply();
+            recreate();
+        });
+        addCard("FONT FAMILY", "Current font: "+PageForgeStyle.fontFamilyLabel(this)+". Cycle between sans, serif and monospace.", "Change font", () -> { PageForgeStyle.cycleFontFamily(this); recreate(); });
+        addCard("FONT SIZE", "Current text scale: "+Math.round(fontScale()*100)+"%. Choose a comfortable reading size.", "Increase text size", () -> {
+            float next=fontScale()>=1.25f?0.9f:fontScale()+0.1f;
+            getSharedPreferences("pageforge",MODE_PRIVATE).edit().putFloat("font_scale",next).apply();
+            recreate();
+        });
+        addCard("RESET DISPLAY", "Return the app to its default font size and light appearance.", "Reset appearance", () -> {
+            getSharedPreferences("pageforge",MODE_PRIVATE).edit().putBoolean("dark_mode",false).putFloat("font_scale",1.0f).putString("font_family","sans-serif").apply();
+            recreate();
+        });
         addCard("ACCESSIBILITY","Enable or disable the auto-scroll service in Android settings.","Accessibility settings",()->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
-        addCard("GESTURE RECORDER","Create, replay and save a custom swipe profile without opening a document.","Configure gesture",()->startActivity(new Intent(this,GestureRecorderActivity.class)));
         addCard("DISPLAY OVER OTHER APPS","Required for the floating capture controls.","Overlay permission",()->{
             Intent i=new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:"+getPackageName()));
             startActivity(i);
         });
+        addCard("AI CONNECTION", "Set the Cloudflare Worker URL and open the Groq document assistant.", "Configure AI", () -> startActivity(new Intent(this,AiReaderActivity.class)));
+        addCard("GITHUB", "View the PageForge source code and release notes.", "Open repository", () -> { Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/ABHVIKisAFK/PageForge")); startActivity(i); });
         addBody("Captured pages are saved in Pictures/PageForge/Captures. Finished PDFs go to Documents/PageForge.");
     }
 
     private void buildNav() {
         nav.removeAllViews();
-        String[] labels={"Home","Capture","Convert","Files","Settings"};
+        String[] labels={"Home","Capture","OCR","AI","Settings"};
         for(int i=0;i<labels.length;i++) {
             final int target=i;
             TextView item=new TextView(this);
             item.setText(labels[i]);
-            item.setTextSize(11);
+            item.setTextSize(font(11));
             item.setGravity(Gravity.CENTER);
-            item.setTypeface(Typeface.create("sans-serif",i==selectedTab?Typeface.BOLD:Typeface.NORMAL));
-            item.setTextColor(i==selectedTab?ACCENT:MUTED);
-            item.setBackground(round(i==selectedTab?Color.rgb(255,239,226):Color.TRANSPARENT,dp(13)));
+            item.setTypeface(PageForgeStyle.typeface(this,i==selectedTab?Typeface.BOLD:Typeface.NORMAL));
+            item.setTextColor(i==selectedTab?ACCENT:mutedColor());
+            item.setBackground(round(i==selectedTab?(darkMode()?Color.rgb(75,48,35):Color.rgb(255,239,226)):Color.TRANSPARENT,dp(13)));
             item.setOnClickListener(v->showTab(target));
             nav.addView(item,new LinearLayout.LayoutParams(0,-1,1f));
         }
     }
 
     private void addEyebrow(String s){ TextView v=label(s); v.setLetterSpacing(.08f); content.addView(v); }
-    private void addTitle(String s){ TextView v=new TextView(this); v.setText(s); v.setTextSize(29); v.setTextColor(TEXT); v.setTypeface(Typeface.create("sans-serif",Typeface.BOLD)); v.setLineSpacing(0,.98f); LinearLayout.LayoutParams p=params(0,8); content.addView(v,p); }
+    private void addTitle(String s){ TextView v=new TextView(this); v.setText(s); v.setTextSize(font(29)); v.setTextColor(textColor()); v.setTypeface(PageForgeStyle.typeface(this,Typeface.BOLD)); v.setLineSpacing(0,.98f); LinearLayout.LayoutParams p=params(0,8); content.addView(v,p); }
     private void addBody(String s){ TextView v=body(s); content.addView(v,params(0,16)); }
-    private TextView label(String s){ TextView v=new TextView(this); v.setText(s); v.setTextSize(11); v.setTextColor(ACCENT); v.setTypeface(Typeface.DEFAULT,Typeface.BOLD); return v; }
-    private TextView body(String s){ TextView v=new TextView(this); v.setText(s); v.setTextSize(14); v.setTextColor(MUTED); v.setLineSpacing(dp(3),1f); return v; }
+    private TextView label(String s){ TextView v=new TextView(this); v.setText(s); v.setTextSize(font(11)); v.setTextColor(ACCENT); v.setTypeface(PageForgeStyle.typeface(this,Typeface.BOLD)); return v; }
+    private TextView body(String s){ TextView v=new TextView(this); v.setText(s); v.setTextSize(font(14)); v.setTextColor(mutedColor()); v.setLineSpacing(dp(3),1f); return v; }
 
     private void addCard(String heading,String detail,String action,Runnable click) {
         LinearLayout c=card(); c.addView(label(heading));
         TextView d=body(detail); c.addView(d,params(0,12));
-        Button b=new Button(this); b.setText(action+"  →"); b.setAllCaps(false); b.setTextSize(14); b.setTextColor(Color.WHITE);
-        b.setTypeface(Typeface.DEFAULT,Typeface.BOLD); b.setBackground(round(Color.rgb(226,91,31),dp(14)));
+        Button b=new Button(this); b.setText(action+"  →"); b.setAllCaps(false); b.setTextSize(font(14)); b.setTextColor(Color.WHITE);
+        b.setTypeface(PageForgeStyle.typeface(this,Typeface.BOLD)); b.setBackground(round(Color.rgb(226,91,31),dp(14)));
         b.setOnClickListener(v->click.run()); c.addView(b,new LinearLayout.LayoutParams(-1,dp(48)));
         content.addView(c,params(0,14));
     }
 
-    private LinearLayout card(){ LinearLayout c=new LinearLayout(this); c.setOrientation(LinearLayout.VERTICAL); c.setPadding(dp(17),dp(17),dp(17),dp(17)); c.setBackground(round(Color.WHITE,dp(18))); return c; }
-    private GradientDrawable round(int color,int radius){ GradientDrawable d=new GradientDrawable(); d.setColor(color); d.setCornerRadius(radius); d.setStroke(dp(1),Color.rgb(245,232,220)); return d; }
+    private LinearLayout card(){ LinearLayout c=new LinearLayout(this); c.setOrientation(LinearLayout.VERTICAL); c.setPadding(dp(17),dp(17),dp(17),dp(17)); c.setBackground(round(surface(),dp(18))); return c; }
+    private GradientDrawable round(int color,int radius){ GradientDrawable d=new GradientDrawable(); d.setColor(color); d.setCornerRadius(radius); d.setStroke(dp(1),darkMode()?Color.rgb(65,58,53):Color.rgb(245,232,220)); return d; }
     private LinearLayout.LayoutParams params(int top,int bottom){ LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=dp(top); p.bottomMargin=dp(bottom); return p; }
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
 

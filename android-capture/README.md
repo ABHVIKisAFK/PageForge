@@ -1,9 +1,6 @@
 # PageForge for Android
 
-PageForge brings two independent page workflows into one Android app:
-
-1. **Automatic viewer capture** for a document you can already open and view normally.
-2. **PDF snap-page conversion** for a PDF file already stored on your device.
+PageForge 0.3.0 is a standalone Android document workspace with Home, Capture, OCR, AI and Settings tabs. It combines viewer capture, local PDF conversion, on-device OCR and a Groq-powered document assistant.
 
 Both workflows save locally. A failure in viewer capture does not affect the PDF converter.
 
@@ -21,6 +18,17 @@ The viewer workflow uses Android's official MediaProjection API and Accessibilit
 - Secure windows may appear blank or black. PageForge does not bypass secure-screen protections, DRM, subscriptions or other access controls.
 
 Captured PNGs are saved in `Pictures/PageForge/Captures/<session>/`. When you tap **Stop**, PageForge combines captured images in capture order into a visual PDF in `Documents/PageForge/`. If PDF creation fails, the original images remain available.
+
+## 2. OCR and AI Reader
+
+The 0.3.0 app adds two document workspaces:
+
+- **OCR:** import a PDF or image through Android's document picker. ML Kit recognises text locally on the device and labels PDF pages as `[Page N]`. The current recognizer is for Latin text. Handwriting quality varies; check and correct the extracted text when accuracy matters. PDFs are limited to the first 40 pages per OCR run.
+- **AI Reader:** ask questions about the latest OCR result. PageForge selects relevant page-labelled excerpts and sends them to your configured Cloudflare Worker, which calls Groq. The answer is instructed to cite page labels and say when the supplied excerpts do not contain the answer.
+
+OCR itself works offline. AI requires an internet connection and a deployed Worker. The Groq API key belongs in the Cloudflare Worker secret store, never in the Android app or repository. See [the Worker deployment guide](../cloudflare-worker/README.md).
+
+The five top-level tabs are Home, Capture, OCR, AI and Settings. Settings includes light/dark appearance, text-size preferences, Android permission shortcuts and a GitHub repository link. The display preferences are shared by the Home, OCR and AI screens.
 
 ## 2. PDF snap-page converter
 
