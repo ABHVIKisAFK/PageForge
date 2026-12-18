@@ -223,7 +223,7 @@ public class MainActivity extends Activity {
         super.onActivityResult(requestCode,resultCode,data);
         if(requestCode==PICK_FONT && resultCode==RESULT_OK && data!=null && data.getData()!=null){
             Uri uri=data.getData();
-            String name=uri.getLastPathSegment();
+            String name=fontDisplayName(uri);
             String lower=name==null?"":name.toLowerCase(java.util.Locale.ROOT);
             if(!lower.endsWith(".ttf")&&!lower.endsWith(".otf")){
                 Toast.makeText(this,"Choose a .ttf or .otf font file.",Toast.LENGTH_LONG).show();
@@ -244,6 +244,19 @@ public class MainActivity extends Activity {
             }
             returnHomeAfterSetting();
         }
+    }
+
+    private String fontDisplayName(Uri uri){
+        android.database.Cursor cursor=null;
+        try{
+            cursor=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null);
+            if(cursor!=null&&cursor.moveToFirst()){
+                int index=cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+                if(index>=0){String value=cursor.getString(index);if(value!=null&&!value.isEmpty())return value;}
+            }
+        }catch(Exception ignored){}finally{if(cursor!=null)cursor.close();}
+        String segment=uri.getLastPathSegment();
+        return segment==null?"":segment;
     }
 
     private void returnHomeAfterSetting(){
