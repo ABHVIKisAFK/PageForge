@@ -144,6 +144,9 @@ public class MainActivity extends Activity {
     }
 
     private void showTab(int tab) {
+        PageForgeStyle.applyBars(this);
+        root.setBackground(PageForgeStyle.backgroundDrawable(this));
+        nav.setBackground(round(surface(),dp(16)));
         onboarding=false;
         selectedTab=tab;
         nav.setVisibility(View.VISIBLE);
