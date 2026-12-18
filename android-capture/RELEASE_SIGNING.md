@@ -12,7 +12,7 @@ Use a trusted computer with Java's `keytool` installed. A parent/guardian can he
 keytool -genkeypair -v \
   -keystore pageforge-release.jks \
   -alias pageforge \
-  -keyalg RSA -keysize 4096 -validity 10000
+  -keyalg RSA -keysize 2048 -validity 10000
 ~~~
 
 Choose a strong, unique keystore password and key password. Keep an encrypted offline backup of the `.jks` file. Do not upload it to the repository.
