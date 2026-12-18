@@ -362,7 +362,7 @@ public class PdfSnapPageActivity extends Activity {
         button.setAllCaps(false);
         button.setTextSize(PageForgeStyle.font(this,14));
         button.setTypeface(PageForgeStyle.typeface(this, Typeface.BOLD));
-        button.setTextColor(primary ? Color.WHITE : Color.rgb(177,77,29));
+        button.setTextColor(primary ? Color.WHITE : (PageForgeStyle.dark(this) ? Color.rgb(255,196,157) : Color.rgb(177,77,29)));
         button.setBackground(gradientRound(primary
                 ? new int[]{Color.rgb(255,158,75), Color.rgb(224,83,27)}
                 : new int[]{PageForgeStyle.dark(this)?Color.rgb(67,48,38):Color.rgb(255,239,226), PageForgeStyle.dark(this)?Color.rgb(67,48,38):Color.rgb(255,226,203)}, dp(16)));
