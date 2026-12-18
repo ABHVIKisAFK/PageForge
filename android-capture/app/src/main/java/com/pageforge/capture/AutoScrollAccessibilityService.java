@@ -52,9 +52,13 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
         Log.i(TAG, "Accessibility scroll service connected.");
     }
 
-    public static boolean startAutoScroll() { return startAutoScroll(false); }
+    public static boolean startAutoScroll() { return startAutoScroll("default"); }
 
     public static boolean startAutoScroll(boolean mapped) {
+        return startAutoScroll(mapped ? "mapped" : "default");
+    }
+
+    public static boolean startAutoScroll(String mode) {
         AutoScrollAccessibilityService service = instance;
         if (service == null) return false;
         service.handler.removeCallbacks(service.scrollRunnable);
