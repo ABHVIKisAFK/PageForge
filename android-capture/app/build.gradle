@@ -2,24 +2,23 @@ plugins {
     id "com.android.application"
 }
 
-def releaseKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+def pageforgeAiUrl = (System.getenv("PAGEFORGE_AI_URL") ?: findProperty("pageforgeAiUrl") ?: "").toString()
 
 android {
     namespace "com.pageforge.capture"
     compileSdk 35
-
     defaultConfig {
         applicationId "com.pageforge.capture"
         minSdk 29
         targetSdk 34
-        versionCode 12
-        versionName "0.3.1"
+        versionCode 13
+        versionName "0.3.4"
+        buildConfigField "String", "PAGEFORGE_AI_URL", "\"${pageforgeAiUrl}\""
     }
-
+    buildFeatures { buildConfig true }
     signingConfigs {
         release {
-            // The release key is supplied only by the release workflow.
-            // Never commit a keystore or passwords to this repository.
+            def releaseKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
             if (releaseKeystorePath) {
                 storeFile file(releaseKeystorePath)
                 storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
@@ -28,25 +27,16 @@ android {
             }
         }
     }
-
     buildTypes {
-        debug {
-            // Debug builds remain suitable for CI and local development only.
-        }
+        debug { }
         release {
             minifyEnabled false
-            if (releaseKeystorePath) {
-                signingConfig signingConfigs.release
-            }
+            if (System.getenv("ANDROID_KEYSTORE_PATH")) signingConfig signingConfigs.release
         }
     }
-
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
 }
-
-dependencies {
-    implementation "com.google.mlkit:text-recognition:16.0.1"
-}
+dependencies { implementation "com.google.mlkit:text-recognition:16.0.1" }

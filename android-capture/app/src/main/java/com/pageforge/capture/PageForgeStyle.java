@@ -4,43 +4,58 @@ import android.app.Activity;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.os.Build;
+import android.graphics.drawable.GradientDrawable;
 import android.view.View;
+
+import java.io.File;
 
 final class PageForgeStyle {
     private PageForgeStyle() {}
-    static boolean dark(Context c) {
-        return c.getSharedPreferences("pageforge", Context.MODE_PRIVATE).getBoolean("dark_mode", false);
+    static boolean dark(Context c){return c.getSharedPreferences("pageforge",Context.MODE_PRIVATE).getBoolean("dark_mode",false);}
+    static int background(Context c){return dark(c)?Color.rgb(24,23,24):Color.rgb(255,249,244);}
+    static int surface(Context c){return dark(c)?Color.rgb(39,36,35):Color.WHITE;}
+    static int primaryText(Context c){return dark(c)?Color.rgb(248,241,235):Color.rgb(48,37,29);}
+    static int mutedText(Context c){return dark(c)?Color.rgb(195,181,169):Color.rgb(126,108,94);}
+    static int stroke(Context c){return dark(c)?Color.rgb(75,58,48):Color.rgb(242,228,216);}
+    static GradientDrawable backgroundDrawable(Context c){
+        int[] colors=dark(c)
+            ?new int[]{Color.rgb(31,28,29),Color.rgb(43,31,27),Color.rgb(25,24,25)}
+            :new int[]{Color.rgb(255,253,250),Color.rgb(255,244,234),Color.rgb(255,249,245)};
+        GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,colors);
+        d.setGradientType(GradientDrawable.LINEAR_GRADIENT);
+        return d;
     }
-    static int background(Context c) { return dark(c) ? Color.rgb(25,25,27) : Color.rgb(255,248,242); }
-    static int surface(Context c) { return dark(c) ? Color.rgb(38,38,41) : Color.WHITE; }
-    static int primaryText(Context c) { return dark(c) ? Color.rgb(245,240,235) : Color.rgb(48,37,29); }
-    static int mutedText(Context c) { return dark(c) ? Color.rgb(190,180,170) : Color.rgb(126,108,94); }
-    static int stroke(Context c) { return dark(c) ? Color.rgb(65,58,53) : Color.rgb(242,228,216); }
-    static String fontFamily(Context c) {
-        return c.getSharedPreferences("pageforge",Context.MODE_PRIVATE).getString("font_family","sans-serif");
+    static String fontFamily(Context c){return c.getSharedPreferences("pageforge",Context.MODE_PRIVATE).getString("font_family","sans-serif");}
+    static boolean hasCustomFont(Context c){
+        String path=c.getSharedPreferences("pageforge",Context.MODE_PRIVATE).getString("custom_font_path","");
+        return !path.isEmpty()&&new File(path).isFile();
     }
-    static Typeface typeface(Context c, int style) { return Typeface.create(fontFamily(c),style); }
-    static String fontFamilyLabel(Context c) {
+    static Typeface typeface(Context c,int style){
+        if(hasCustomFont(c)){
+            try{return Typeface.create(Typeface.createFromFile(new File(c.getSharedPreferences("pageforge",Context.MODE_PRIVATE).getString("custom_font_path",""))),style);}
+            catch(Exception ignored){}
+        }
+        return Typeface.create(fontFamily(c),style);
+    }
+    static String fontFamilyLabel(Context c){
+        if(hasCustomFont(c))return c.getSharedPreferences("pageforge",Context.MODE_PRIVATE).getString("custom_font_name","Custom font");
         String family=fontFamily(c);
-        if ("serif".equals(family)) return "Serif";
-        if ("monospace".equals(family)) return "Monospace";
+        if("serif".equals(family))return "Serif";
+        if("monospace".equals(family))return "Monospace";
         return "Sans";
     }
-    static void cycleFontFamily(Context c) {
-        String current=fontFamily(c);
-        String next="sans-serif".equals(current)?"serif":"serif".equals(current)?"monospace":"sans-serif";
-        c.getSharedPreferences("pageforge",Context.MODE_PRIVATE).edit().putString("font_family",next).apply();
+    static void clearCustomFont(Context c){
+        String path=c.getSharedPreferences("pageforge",Context.MODE_PRIVATE).getString("custom_font_path","");
+        if(!path.isEmpty())try{new File(path).delete();}catch(Exception ignored){}
+        c.getSharedPreferences("pageforge",Context.MODE_PRIVATE).edit().remove("custom_font_path").remove("custom_font_name").putString("font_family","sans-serif").apply();
     }
-    static int font(Context c, int base) {
-        float scale=c.getSharedPreferences("pageforge",Context.MODE_PRIVATE).getFloat("font_scale",1.0f);
-        return Math.round(base*Math.max(0.85f,Math.min(1.3f,scale)));
+    static int font(Context c,int base){
+        float scale=c.getSharedPreferences("pageforge",Context.MODE_PRIVATE).getFloat("font_scale",1f);
+        return Math.round(base*Math.max(.85f,Math.min(1.35f,scale)));
     }
-    static void applyBars(Activity a) {
-        int bg=background(a);
-        a.getWindow().setStatusBarColor(bg);
-        a.getWindow().setNavigationBarColor(bg);
-        int flags=dark(a)?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
-        a.getWindow().getDecorView().setSystemUiVisibility(flags);
+    static void applyBars(Activity a){
+        boolean isDark=dark(a);int bg=background(a);
+        a.getWindow().setStatusBarColor(bg);a.getWindow().setNavigationBarColor(bg);
+        a.getWindow().getDecorView().setSystemUiVisibility(isDark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
     }
 }
