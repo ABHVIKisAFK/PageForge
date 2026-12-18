@@ -50,3 +50,19 @@ android {
 dependencies {
     implementation "com.google.mlkit:text-recognition:16.0.1"
 }
+
+ 
+// Restore the bundled Hubhead font from its text-safe source before Android asset merging.
+def hubheadSource = file("src/main/assets/fonts/hubhead.otf.base64")
+def hubheadOutput = file("$buildDir/generated/hubhead-assets/fonts/hubhead.otf")
+android.sourceSets.main.assets.srcDir("$buildDir/generated/hubhead-assets")
+tasks.register("generateHubheadFont") {
+    inputs.file(hubheadSource)
+    outputs.file(hubheadOutput)
+    doLast {
+        if (!hubheadSource.exists()) throw new GradleException("Hubhead font source is missing.")
+        hubheadOutput.parentFile.mkdirs()
+        hubheadOutput.bytes = java.util.Base64.decoder.decode(hubheadSource.getText("UTF-8").trim())
+    }
+}
+tasks.named("preBuild").configure { dependsOn("generateHubheadFont") }
