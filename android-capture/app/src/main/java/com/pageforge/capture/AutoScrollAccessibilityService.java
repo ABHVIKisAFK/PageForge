@@ -5,21 +5,32 @@ import android.accessibilityservice.GestureDescription;
 import android.graphics.Path;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.DisplayMetrics;
 import android.util.Log;
+import android.view.Display;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 
 /**
- * Sends user-authorised scroll gestures to the currently foreground document app.
- * It does not inspect window contents or read text.
+ * Sends user-authorised scroll gestures to the foreground document app.
+ * Uses scroll events only to detect movement/settling; it never reads window content.
  */
 public class AutoScrollAccessibilityService extends AccessibilityService {
     private static final String TAG = "PageForgeAutoScroll";
+    private static final long SWIPE_DURATION_MS = 800;
+    private static final long SETTLE_MS = 250;
     private static volatile AutoScrollAccessibilityService instance;
+
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean scrolling;
-    private final Runnable scrollRunnable = this::dispatchDownSwipe;
+    private boolean gestureInFlight;
+    private boolean scrollEventSeen;
+    private long lastScrollEventAt;
+    private int consecutiveNoScrolls;
+
+    private final Runnable scrollRunnable = this::dispatchOrientedSwipe;
+    private final Runnable settleRunnable = this::checkScrollSettled;
 
     @Override
     protected void onServiceConnected() {
@@ -32,8 +43,11 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
         AutoScrollAccessibilityService service = instance;
         if (service == null) return false;
         service.handler.removeCallbacks(service.scrollRunnable);
+        service.handler.removeCallbacks(service.settleRunnable);
         service.scrolling = true;
-        service.handler.postDelayed(service.scrollRunnable, 1800);
+        service.gestureInFlight = false;
+        service.consecutiveNoScrolls = 0;
+        service.handler.postDelayed(service.scrollRunnable, 500);
         return true;
     }
 
@@ -41,82 +55,158 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
         AutoScrollAccessibilityService service = instance;
         if (service == null) return;
         service.scrolling = false;
+        service.gestureInFlight = false;
         service.handler.removeCallbacks(service.scrollRunnable);
+        service.handler.removeCallbacks(service.settleRunnable);
     }
 
-    private void dispatchDownSwipe() {
-        if (!scrolling) return;
+    @SuppressWarnings("deprecation")
+    private void dispatchOrientedSwipe() {
+        if (!scrolling || gestureInFlight) return;
 
-        DisplayMetrics metrics = new DisplayMetrics();
         WindowManager wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         if (wm == null) {
             scheduleRetry();
             return;
         }
-        wm.getDefaultDisplay().getRealMetrics(metrics);
-        float x = metrics.widthPixels * 0.5f;
-        float startY = metrics.heightPixels * 0.78f;
-        float endY = metrics.heightPixels * 0.32f;
+
+        Display display = wm.getDefaultDisplay();
+        DisplayMetrics metrics = new DisplayMetrics();
+        display.getRealMetrics(metrics);
+
+        float startX;
+        float startY;
+        float endX;
+        float endY;
+        int rotation = display.getRotation();
+
+        // Follow the device's current orientation:
+        // portrait=down, upside-down portrait=up, landscape=left/right.
+        switch (rotation) {
+            case SurfaceRotation.ROTATION_180:
+                startX = endX = metrics.widthPixels * 0.5f;
+                startY = metrics.heightPixels * 0.30f;
+                endY = metrics.heightPixels * 0.78f;
+                break;
+            case SurfaceRotation.ROTATION_90:
+                startY = endY = metrics.heightPixels * 0.5f;
+                startX = metrics.widthPixels * 0.78f;
+                endX = metrics.widthPixels * 0.30f;
+                break;
+            case SurfaceRotation.ROTATION_270:
+                startY = endY = metrics.heightPixels * 0.5f;
+                startX = metrics.widthPixels * 0.30f;
+                endX = metrics.widthPixels * 0.78f;
+                break;
+            case SurfaceRotation.ROTATION_0:
+            default:
+                startX = endX = metrics.widthPixels * 0.5f;
+                startY = metrics.heightPixels * 0.78f;
+                endY = metrics.heightPixels * 0.30f;
+                break;
+        }
 
         Path path = new Path();
-        path.moveTo(x, startY);
-        path.lineTo(x, endY);
-
-        GestureDescription.StrokeDescription stroke =
-                new GestureDescription.StrokeDescription(path, 0, 450);
+        path.moveTo(startX, startY);
+        path.lineTo(endX, endY);
         GestureDescription gesture = new GestureDescription.Builder()
-                .addStroke(stroke)
+                .addStroke(new GestureDescription.StrokeDescription(path, 0, SWIPE_DURATION_MS))
                 .build();
 
+        scrollEventSeen = false;
+        gestureInFlight = true;
         boolean accepted = dispatchGesture(gesture, new GestureResultCallback() {
             @Override
             public void onCompleted(GestureDescription description) {
-                Log.i(TAG, "Scroll gesture completed.");
-                if (scrolling) handler.postDelayed(scrollRunnable, 1400);
+                gestureInFlight = false;
+                Log.i(TAG, "800ms swipe completed; checking for scroll movement and settling.");
+                handler.postDelayed(settleRunnable, SETTLE_MS);
             }
 
             @Override
             public void onCancelled(GestureDescription description) {
-                Log.w(TAG, "Scroll gesture cancelled; retrying shortly.");
+                gestureInFlight = false;
+                Log.w(TAG, "Scroll gesture cancelled; retrying.");
                 scheduleRetry();
             }
         }, handler);
 
-        Log.i(TAG, "dispatchGesture accepted=" + accepted + ", display=" + metrics.widthPixels + "x" + metrics.heightPixels
-                + ", from=(" + x + "," + startY + ") to=(" + x + "," + endY + ")");
+        Log.i(TAG, "dispatchGesture accepted=" + accepted + ", rotation=" + rotation
+                + ", direction=" + directionForRotation(rotation));
         if (!accepted) {
-            Log.w(TAG, "Android did not accept the scroll gesture.");
+            gestureInFlight = false;
             scheduleRetry();
         }
     }
 
+    private void checkScrollSettled() {
+        if (!scrolling || gestureInFlight) return;
+        if (scrollEventSeen) {
+            long quietFor = SystemClock.uptimeMillis() - lastScrollEventAt;
+            if (quietFor < SETTLE_MS) {
+                handler.postDelayed(settleRunnable, SETTLE_MS - quietFor);
+                return;
+            }
+            consecutiveNoScrolls = 0;
+            Log.i(TAG, "Scroll event detected and view settled.");
+            handler.post(scrollRunnable);
+            return;
+        }
+
+        consecutiveNoScrolls++;
+        Log.w(TAG, "No view-scroll event detected (" + consecutiveNoScrolls + "/2).");
+        if (consecutiveNoScrolls >= 2) {
+            Log.i(TAG, "No further scroll movement detected; stopping auto-scroll at the end of the content.");
+            scrolling = false;
+            return;
+        }
+        handler.postDelayed(scrollRunnable, SETTLE_MS);
+    }
+
     private void scheduleRetry() {
-        if (scrolling) handler.postDelayed(scrollRunnable, 1800);
+        if (scrolling) handler.postDelayed(scrollRunnable, SETTLE_MS);
+    }
+
+    private String directionForRotation(int rotation) {
+        switch (rotation) {
+            case SurfaceRotation.ROTATION_180: return "up";
+            case SurfaceRotation.ROTATION_90: return "left";
+            case SurfaceRotation.ROTATION_270: return "right";
+            default: return "down";
+        }
+    }
+
+    private static final class SurfaceRotation {
+        static final int ROTATION_0 = 0;
+        static final int ROTATION_90 = 1;
+        static final int ROTATION_180 = 2;
+        static final int ROTATION_270 = 3;
     }
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
-        // Intentionally do not inspect accessibility event contents.
+        if (event != null && event.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED
+                && scrolling && gestureInFlight) {
+            scrollEventSeen = true;
+            lastScrollEventAt = SystemClock.uptimeMillis();
+        }
     }
 
     @Override
     public void onInterrupt() {
-        scrolling = false;
-        handler.removeCallbacks(scrollRunnable);
+        stopAutoScroll();
     }
 
     @Override
     public boolean onUnbind(android.content.Intent intent) {
-        scrolling = false;
-        handler.removeCallbacks(scrollRunnable);
+        stopAutoScroll();
         if (instance == this) instance = null;
         return super.onUnbind(intent);
     }
 
     @Override
     public void onDestroy() {
-        scrolling = false;
-        handler.removeCallbacks(scrollRunnable);
+        stopAutoScroll();
         if (instance == this) instance = null;
         super.onDestroy();
     }
