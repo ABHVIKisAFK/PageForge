@@ -10,6 +10,7 @@ import android.view.View;
 import java.io.File;
 
 final class PageForgeStyle {
+    private static Typeface hubhead;
     private PageForgeStyle() {}
     static boolean dark(Context c){return c.getSharedPreferences("pageforge",Context.MODE_PRIVATE).getBoolean("dark_mode",false);}
     static int background(Context c){return dark(c)?Color.rgb(24,23,24):Color.rgb(255,249,244);}
@@ -35,7 +36,12 @@ final class PageForgeStyle {
             try{return Typeface.create(Typeface.createFromFile(new File(c.getSharedPreferences("pageforge",Context.MODE_PRIVATE).getString("custom_font_path",""))),style);}
             catch(Exception ignored){}
         }
-        return Typeface.create(fontFamily(c),style);
+        try {
+            if (hubhead == null) hubhead = Typeface.createFromAsset(c.getAssets(), "fonts/hubhead.otf");
+            return Typeface.create(hubhead, style);
+        } catch (Exception ignored) {
+            return Typeface.create("sans-serif", style);
+        }
     }
     static String fontFamilyLabel(Context c){
         if(hasCustomFont(c))return c.getSharedPreferences("pageforge",Context.MODE_PRIVATE).getString("custom_font_name","Custom font");
