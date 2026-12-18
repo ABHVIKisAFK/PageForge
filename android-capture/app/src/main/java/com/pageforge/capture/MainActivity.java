@@ -94,7 +94,7 @@ public class MainActivity extends Activity {
         subtitle.setGravity(Gravity.CENTER);
         content.addView(subtitle,params(0,26));
 
-        addCard("PDF VIEWER", "Open a PDF stored on your device and read it inside PageForge.", "Open PDF viewer", () -> startActivity(new Intent(this,PdfSnapPageActivity.class)));
+        addCard("PDF VIEWER", "Open a PDF stored on your device and read it inside PageForge.", "Open PDF viewer", () -> startActivity(new Intent(this,PdfViewerActivity.class)));
         addCard("EXTRACTION MODE", "Capture pages from a viewer you can access normally, or use a saved scroll profile.", "Open extraction mode", () -> showTab(1));
     }
 
