@@ -70,7 +70,7 @@ public class SavedFilesActivity extends Activity {
             }
             @Override protected void onLayout(boolean c,int l,int t,int r,int b) {}
         };
-        divider.setBackgroundColor(Color.rgb(241,224,209));
+        divider.setBackgroundColor(PageForgeStyle.stroke(this));
         root.addView(divider,new LinearLayout.LayoutParams(-1,dp(1)));
 
         ScrollView scroll=new ScrollView(this);
@@ -104,8 +104,8 @@ public class SavedFilesActivity extends Activity {
     private void renderTabs() {
         pdfTab.setText("PDFs  ·  "+pdfs.size());
         photoTab.setText("Photos  ·  "+photos.size());
-        pdfTab.setTextColor(selectedTab==0?TEXT:MUTED);
-        photoTab.setTextColor(selectedTab==1?TEXT:MUTED);
+        pdfTab.setTextColor(selectedTab==0?PageForgeStyle.primaryText(this):PageForgeStyle.mutedText(this));
+        photoTab.setTextColor(selectedTab==1?PageForgeStyle.primaryText(this):PageForgeStyle.mutedText(this));
         pdfIndicator.setBackgroundColor(selectedTab==0?ACCENT:Color.TRANSPARENT);
         photoIndicator.setBackgroundColor(selectedTab==1?ACCENT:Color.TRANSPARENT);
     }
