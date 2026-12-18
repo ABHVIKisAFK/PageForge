@@ -1,4 +1,11 @@
-const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
+const JSON_HEADERS = {
+  "content-type": "application/json; charset=utf-8",
+  "access-control-allow-origin": "*",
+  "access-control-allow-methods": "GET, POST, OPTIONS",
+  "access-control-allow-headers": "content-type",
+  "x-content-type-options": "nosniff",
+  "cache-control": "no-store"
+};
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: JSON_HEADERS });
@@ -12,12 +19,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: {
-        "access-control-allow-origin": "*",
-        "access-control-allow-methods": "GET, POST, OPTIONS",
-        "access-control-allow-headers": "content-type",
-        "access-control-max-age": "86400"
-      }});
+      return new Response(null, { status: 204, headers: { ...JSON_HEADERS, "access-control-max-age": "86400" } });
     }
     if (url.pathname === "/health" && request.method === "GET") {
       return json({ ok: true, service: "pageforge-ai" });
@@ -31,10 +33,11 @@ export default {
     // Cloudflare Rate Limiting binding: limits each client IP before Groq is called.
     const ip = clientIp(request);
     if (env.AI_LIMITER) {
-      const key = new TextEncoder().encode(ip);
       const { success } = await env.AI_LIMITER.limit({ key: ip });
       if (!success) return json({ error: "Too many requests. Please wait a minute and try again." }, 429);
     }
+    const declaredLength = Number(request.headers.get("content-length") || 0);
+    if (declaredLength > 128000) return json({ error: "Request is too large." }, 413);
     let body;
     try { body = await request.json(); }
     catch { return json({ error: "Request body must be valid JSON." }, 400); }
