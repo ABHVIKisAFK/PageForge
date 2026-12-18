@@ -116,7 +116,7 @@ public class MainActivity extends Activity {
         addEyebrow("WORKSPACE  /  AI READER");
         addTitle("Ask your document.");
         addBody("Use Groq to ask questions about text extracted in the OCR workspace. Answers are grounded in the selected document excerpts.");
-        addCard("GROQ AI", "Connect your deployed Cloudflare Worker URL. The Groq API key stays on the server, never inside the APK.", "Open AI Reader", () -> startActivity(new Intent(this,AiReaderActivity.class)));
+        addCard("GROQ AI", "Connect your deployed PageForge AI server URL. The Groq API key stays on the server, never inside the APK.", "Open AI Reader", () -> startActivity(new Intent(this,AiReaderActivity.class)));
     }
 
     private void buildConvert() {
@@ -157,7 +157,7 @@ public class MainActivity extends Activity {
             Intent i=new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:"+getPackageName()));
             startActivity(i);
         });
-        addCard("AI CONNECTION", "Set the Cloudflare Worker URL and open the Groq document assistant.", "Configure AI", () -> startActivity(new Intent(this,AiReaderActivity.class)));
+        addCard("AI CONNECTION", "Set the PageForge AI server URL and open the Groq document assistant.", "Configure AI", () -> startActivity(new Intent(this,AiReaderActivity.class)));
         addCard("GITHUB", "View the PageForge source code and release notes.", "Open repository", () -> { Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/ABHVIKisAFK/PageForge")); startActivity(i); });
         addBody("Captured pages are saved in Pictures/PageForge/Captures. Finished PDFs go to Documents/PageForge.");
     }
