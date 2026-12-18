@@ -1,0 +1,32 @@
+name: PageForge Vercel AI API tests
+
+on:
+  push:
+    branches:
+      - "**"
+    paths:
+      - "api/**"
+      - "lib/ai.js"
+      - "tests/vercel-api.test.js"
+      - "package.json"
+      - ".github/workflows/vercel-ai-api.yml"
+  pull_request:
+    paths:
+      - "api/**"
+      - "lib/ai.js"
+      - "tests/vercel-api.test.js"
+      - "package.json"
+      - ".github/workflows/vercel-ai-api.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
