@@ -83,13 +83,13 @@ public class AiReaderActivity extends Activity {
 
     private String request(String url,String q,String context)throws Exception{
         HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
-        c.setRequestMethod("POST");c.setConnectTimeout(15000);c.setReadTimeout(45000);c.setDoOutput(true);
+        c.setRequestMethod("POST");c.setConnectTimeout(15000);c.setReadTimeout(90000);c.setDoOutput(true);
         c.setRequestProperty("Content-Type","application/json; charset=utf-8");
         JSONObject body=new JSONObject();body.put("question",q);body.put("documentText",context);
         try(OutputStream out=c.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}
         int code=c.getResponseCode();InputStream stream=code>=200&&code<300?c.getInputStream():c.getErrorStream();
         StringBuilder raw=new StringBuilder();try(BufferedReader r=new BufferedReader(new InputStreamReader(stream,StandardCharsets.UTF_8))){String line;while((line=r.readLine())!=null)raw.append(line);}
-        JSONObject data=new JSONObject(raw.toString());
+        JSONObject data;try{data=new JSONObject(raw.toString());}catch(Exception parseError){throw new Exception("The AI server may still be waking up. Wait a minute and try again.");}
         if(code<200||code>=300)throw new Exception(data.optString("error","AI service error ("+code+")"));
         c.disconnect();return data.optString("answer","No answer returned.");
     }
