@@ -53,8 +53,8 @@ object LocalLlmEngine {
     @Synchronized
     fun generate(prompt: String): String {
         val session = conversation ?: throw IllegalStateException("Load a local AI model first.")
-        val response = session.sendMessage(prompt).text
-        return response?.trim().orEmpty().ifBlank { "The model returned an empty response. Try a shorter question." }
+        val response = session.sendMessage(prompt).toString()
+        return response.trim().ifBlank { "The model returned an empty response. Try a shorter question." }
     }
 
     @JvmStatic
