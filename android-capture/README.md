@@ -66,6 +66,11 @@ android-capture/app/build/outputs/apk/debug/app-debug.apk
 
 The GitHub Actions workflow also builds the debug APK and uploads it as a workflow artifact.
 
+
+## Release signing and Play Protect
+
+The CI debug APK is for development/testing and may receive stronger warnings when sideloaded. Do not disable Play Protect. To create a stable signed release APK and a Play Store-ready Android App Bundle, follow [the release signing guide](RELEASE_SIGNING.md). A release signature does not guarantee that Play Protect will suppress warnings; Google Play internal testing is the preferred distribution route.
+
 ## Use
 
 ### Convert a local PDF
