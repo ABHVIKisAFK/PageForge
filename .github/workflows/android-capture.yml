@@ -1,0 +1,93 @@
+name: PageForge Android app
+
+on:
+  push:
+    branches:
+      - feature/android-mediaprojection-capture
+  pull_request:
+    paths:
+      - "android-capture/**"
+      - ".github/workflows/android-capture.yml"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: "platforms;android-35 build-tools;35.0.0"
+      - name: Verify custom Hubhead font
+        shell: bash
+        run: |
+          FONT="android-capture/app/src/main/assets/fonts/hubhead.otf"
+          test -s "$FONT"
+          test "$(stat -c%s "$FONT")" -gt 100000
+      - name: Build debug APK
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            echo "Gradle build attempt ${attempt}/3"
+            if gradle -p android-capture assembleDebug --no-daemon; then
+              exit 0
+            fi
+            if [ "${attempt}" -lt 3 ]; then
+              echo "Build failed; waiting 20 seconds before retry."
+              sleep 20
+            fi
+          done
+          exit 1
+      - name: Validate APK contents and signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="android-capture/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          APK_SIZE="$(stat -c%s "$APK")"
+          echo "Built APK size: ${APK_SIZE} bytes"
+          unzip -t "$APK"
+          APK_CONTENTS="$(unzip -Z1 "$APK")"
+          printf '%s\n' "$APK_CONTENTS" | grep -Fx 'assets/fonts/hubhead.otf' >/dev/null || {
+            echo "Hubhead font missing from APK"
+            exit 1
+          }
+
+          DEX_FILES="$(unzip -Z1 "$APK" | grep -E '^classes([0-9]+)?\.dex$' || true)"
+          test -n "$DEX_FILES"
+          echo "DEX files found:"
+          printf '%s\\n' "$DEX_FILES"
+
+          for CLASS in \
+            'Lcom/pageforge/capture/CaptureService;' \
+            'Lcom/pageforge/capture/AutoScrollAccessibilityService;' \
+            'Lcom/pageforge/capture/PdfSnapPageActivity;'
+          do
+            FOUND=false
+            while IFS= read -r DEX; do
+              if unzip -p "$APK" "$DEX" | strings | grep -F "$CLASS" >/dev/null; then
+                FOUND=true
+                break
+              fi
+            done <<< "$DEX_FILES"
+            if [ "$FOUND" != true ]; then
+              echo "Missing required class: $CLASS"
+              exit 1
+            fi
+          done
+
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          echo "APK validation passed: $(stat -c%s "$APK") bytes"
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: pageforge-capture-debug-apk
+          path: android-capture/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
