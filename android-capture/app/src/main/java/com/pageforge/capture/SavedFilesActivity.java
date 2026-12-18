@@ -34,13 +34,10 @@ public class SavedFilesActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().setStatusBarColor(BG);
-        getWindow().setNavigationBarColor(BG);
-        getWindow().getDecorView().setSystemUiVisibility(
-                View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        PageForgeStyle.applyBars(this);
         LinearLayout root=new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackground(gradient(new int[]{Color.rgb(255,249,244),Color.rgb(255,241,229),Color.rgb(255,248,242)}));
+        root.setBackground(PageForgeStyle.backgroundDrawable(this));
 
         LinearLayout header=new LinearLayout(this);
         header.setOrientation(LinearLayout.VERTICAL);
@@ -73,7 +70,7 @@ public class SavedFilesActivity extends Activity {
             }
             @Override protected void onLayout(boolean c,int l,int t,int r,int b) {}
         };
-        divider.setBackgroundColor(Color.rgb(241,224,209));
+        divider.setBackgroundColor(PageForgeStyle.stroke(this));
         root.addView(divider,new LinearLayout.LayoutParams(-1,dp(1)));
 
         ScrollView scroll=new ScrollView(this);
@@ -207,29 +204,24 @@ public class SavedFilesActivity extends Activity {
         startActivity(Intent.createChooser(i,"Share "+e.name));
     }
     private Button actionButton(String value) {
-        Button b=new Button(this); b.setText(value); b.setAllCaps(false); b.setTextSize(12);
-        b.setTextColor(Color.rgb(177,77,29)); b.setTypeface(appFont(true));
-        b.setBackground(gradientRound(new int[]{Color.rgb(255,239,226),Color.rgb(255,226,203)},dp(13))); return b;
+        Button b=new Button(this); b.setText(value); b.setAllCaps(false); b.setTextSize(PageForgeStyle.font(this,12));
+        b.setTextColor(PageForgeStyle.dark(this)?Color.rgb(255,190,145):Color.rgb(177,77,29)); b.setTypeface(appFont(true));
+        b.setBackground(gradientRound(new int[]{PageForgeStyle.dark(this)?Color.rgb(67,48,38):Color.rgb(255,239,226),PageForgeStyle.dark(this)?Color.rgb(67,48,38):Color.rgb(255,226,203)},dp(13))); return b;
     }
     private LinearLayout card() {
         LinearLayout b=new LinearLayout(this); b.setOrientation(LinearLayout.VERTICAL);
         b.setPadding(dp(17),dp(16),dp(17),dp(15));
-        GradientDrawable surface=gradientRound(new int[]{Color.WHITE,Color.rgb(255,252,249)},dp(17));
-        surface.setStroke(dp(1),Color.rgb(245,232,220));
+        GradientDrawable surface=gradientRound(new int[]{PageForgeStyle.surface(this),PageForgeStyle.surface(this)},dp(17));
+        surface.setStroke(dp(1),PageForgeStyle.stroke(this));
         b.setBackground(surface);
         return b;
     }
     private TextView text(String value,int size,int color,boolean bold) {
-        TextView t=new TextView(this); t.setText(value); t.setTextSize(size); t.setTextColor(color);
+        TextView t=new TextView(this); t.setText(value); t.setTextSize(PageForgeStyle.font(this,size)); t.setTextColor(color==TEXT?PageForgeStyle.primaryText(this):color==MUTED?PageForgeStyle.mutedText(this):color);
         t.setTypeface(appFont(bold)); return t;
     }
     private Typeface appFont(boolean bold) {
-        try {
-            return Typeface.create(Typeface.createFromAsset(getAssets(),"fonts/hubhead.otf"),
-                    bold ? Typeface.BOLD : Typeface.NORMAL);
-        } catch (RuntimeException missingFont) {
-            return Typeface.create("sans-serif", bold ? Typeface.BOLD : Typeface.NORMAL);
-        }
+        return PageForgeStyle.typeface(this,bold ? Typeface.BOLD : Typeface.NORMAL);
     }
     private GradientDrawable gradient(int[] colors) { return new GradientDrawable(GradientDrawable.Orientation.TL_BR,colors); }
     private GradientDrawable gradientRound(int[] colors,int radius) { GradientDrawable d=gradient(colors); d.setCornerRadius(radius); return d; }

@@ -3,7 +3,8 @@ name: PageForge Android app
 on:
   push:
     branches:
-      - feature/android-mediaprojection-capture
+      - main
+      - "feature/**"
   pull_request:
     paths:
       - "android-capture/**"
@@ -32,6 +33,8 @@ jobs:
           test "$(stat -c%s "$FONT")" -gt 100000
       - name: Build debug APK
         shell: bash
+        env:
+          PAGEFORGE_AI_URL: ${{ vars.PAGEFORGE_AI_URL }}
         run: |
           for attempt in 1 2 3; do
             echo "Gradle build attempt ${attempt}/3"

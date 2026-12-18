@@ -5,6 +5,9 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.IntentFilter;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
@@ -24,17 +27,25 @@ import android.widget.Toast;
 public class PillService extends Service {
     public static final String ACTION_CAPTURE_STARTED = "com.pageforge.capture.CAPTURE_STARTED";
     public static final String ACTION_CAPTURE_STOPPED = "com.pageforge.capture.CAPTURE_STOPPED";
+    public static final String ACTION_THEME_CHANGED = "com.pageforge.capture.THEME_CHANGED";
     private static final String CHANNEL_ID = "pageforge_pill";
     private static final int NOTIFICATION_ID = 7414;
     private WindowManager windowManager;
     private View pill;
     private TextView actionButton;
+    private TextView brandLabel;
+    private final BroadcastReceiver themeReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) { refreshPillTheme(); }
+    };
     private boolean capturing;
 
     @Override
     public void onCreate() {
         super.onCreate();
         createChannel();
+        IntentFilter themeFilter = new IntentFilter(ACTION_THEME_CHANGED);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(themeReceiver, themeFilter, Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(themeReceiver, themeFilter);
         startForeground(NOTIFICATION_ID, buildNotification());
         if (Settings.canDrawOverlays(this)) {
             showPill();
@@ -62,29 +73,27 @@ public class PillService extends Service {
         container.setOrientation(LinearLayout.HORIZONTAL);
         container.setGravity(Gravity.CENTER_VERTICAL);
         container.setPadding(dp(15), dp(9), dp(9), dp(9));
-        GradientDrawable background = new GradientDrawable();
-        background.setColors(new int[]{Color.rgb(244, 125, 48), Color.rgb(202, 73, 24)});
-        background.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
-        background.setCornerRadius(dp(30));
-        background.setStroke(dp(1), Color.rgb(255, 190, 139));
-        container.setBackground(background);
+        boolean dark = PageForgeStyle.dark(this);
+        container.setBackground(pillBackground());
         container.setElevation(dp(10));
 
-        TextView label = new TextView(this);
-        label.setText("PAGEFORGE");
-        label.setTextColor(Color.WHITE);
-        label.setTextSize(11);
-        label.setLetterSpacing(0.08f);
-        label.setTypeface(appFont(false));
-        container.addView(label);
+        brandLabel = new TextView(this);
+        brandLabel.setText("PAGEFORGE");
+        brandLabel.setTextColor(Color.WHITE);
+        brandLabel.setTextSize(PageForgeStyle.font(this,11));
+        brandLabel.setLetterSpacing(0.08f);
+        brandLabel.setTypeface(appFont(false));
+        container.addView(brandLabel);
 
         actionButton = new TextView(this);
-        actionButton.setTextColor(Color.rgb(166, 65, 23));
-        actionButton.setTextSize(13);
+        actionButton.setTextColor(PageForgeStyle.dark(this) ? Color.rgb(255, 224, 202) : Color.rgb(166, 65, 23));
+        actionButton.setTextSize(PageForgeStyle.font(this,13));
         actionButton.setTypeface(appFont(true));
         actionButton.setPadding(dp(16), dp(9), dp(16), dp(9));
         GradientDrawable actionBg = new GradientDrawable();
-        actionBg.setColors(new int[]{Color.rgb(255, 249, 242), Color.rgb(255, 226, 202)});
+        actionBg.setColors(PageForgeStyle.dark(this)
+                ? new int[]{Color.rgb(67, 48, 42), Color.rgb(48, 38, 35)}
+                : new int[]{Color.rgb(255, 249, 242), Color.rgb(255, 226, 202)});
         actionBg.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
         actionBg.setCornerRadius(dp(24));
         actionButton.setBackground(actionBg);
@@ -137,6 +146,23 @@ public class PillService extends Service {
         }
     }
 
+
+    private GradientDrawable pillBackground() {
+        boolean dark = PageForgeStyle.dark(this);
+        GradientDrawable background = new GradientDrawable();
+        background.setColors(dark
+                ? new int[]{Color.rgb(105, 55, 31), Color.rgb(55, 35, 30)}
+                : new int[]{Color.rgb(244, 125, 48), Color.rgb(202, 73, 24)});
+        background.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
+        background.setCornerRadius(dp(30));
+        background.setStroke(dp(1), dark ? Color.rgb(145, 91, 62) : Color.rgb(255, 190, 139));
+        return background;
+    }
+
+    private void refreshPillTheme() {
+        updatePill();
+    }
+
     private void onPillAction() {
         if (capturing) {
             Intent stop = new Intent(this, CaptureService.class);
@@ -154,18 +180,23 @@ public class PillService extends Service {
     }
 
     private void updatePill() {
+        if (pill instanceof LinearLayout) ((LinearLayout)pill).setBackground(pillBackground());
         if (actionButton != null) {
+            actionButton.setTypeface(appFont(true));
+            actionButton.setTextSize(PageForgeStyle.font(this,13));
+            if (brandLabel != null) { brandLabel.setTypeface(appFont(false)); brandLabel.setTextSize(PageForgeStyle.font(this,11)); }
             actionButton.setText(capturing ? "Stop" : "Extract");
             actionButton.setContentDescription(capturing
                     ? "Stop PageForge capture" : "Start PageForge capture");
             GradientDrawable bg = new GradientDrawable();
-            bg.setColors(capturing
-                    ? new int[]{Color.rgb(255, 225, 207), Color.rgb(255, 205, 177)}
-                    : new int[]{Color.rgb(255, 249, 242), Color.rgb(255, 226, 202)});
+            boolean dark = PageForgeStyle.dark(this);
+            bg.setColors(dark
+                    ? (capturing ? new int[]{Color.rgb(93, 55, 43), Color.rgb(65, 40, 35)} : new int[]{Color.rgb(67, 48, 42), Color.rgb(48, 38, 35)})
+                    : (capturing ? new int[]{Color.rgb(255, 225, 207), Color.rgb(255, 205, 177)} : new int[]{Color.rgb(255, 249, 242), Color.rgb(255, 226, 202)}));
             bg.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
             bg.setCornerRadius(dp(24));
             actionButton.setBackground(bg);
-            actionButton.setTextColor(Color.rgb(166, 65, 23));
+            actionButton.setTextColor(PageForgeStyle.dark(this) ? Color.rgb(255, 224, 202) : Color.rgb(166, 65, 23));
         }
         NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (manager != null) manager.notify(NOTIFICATION_ID, buildNotification());
@@ -196,12 +227,7 @@ public class PillService extends Service {
     }
 
     private Typeface appFont(boolean bold) {
-        try {
-            return Typeface.create(Typeface.createFromAsset(getAssets(), "fonts/hubhead.otf"),
-                    bold ? Typeface.BOLD : Typeface.NORMAL);
-        } catch (RuntimeException missingFont) {
-            return Typeface.create("sans-serif", bold ? Typeface.BOLD : Typeface.NORMAL);
-        }
+        return PageForgeStyle.typeface(this, bold ? Typeface.BOLD : Typeface.NORMAL);
     }
 
     private int dp(int value) {
@@ -210,6 +236,7 @@ public class PillService extends Service {
 
     @Override
     public void onDestroy() {
+        try { unregisterReceiver(themeReceiver); } catch (Exception ignored) {}
         if (pill != null && windowManager != null) {
             windowManager.removeView(pill);
             pill = null;
