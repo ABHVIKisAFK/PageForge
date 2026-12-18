@@ -107,7 +107,8 @@ public class CaptureService extends Service {
         }
 
         intervalMs = Math.max(1500, intent.getLongExtra(EXTRA_INTERVAL_MS, 1500));
-        selectedScrollMode = intent.getStringExtra(EXTRA_SCROLL_MODE);\n        if (selectedScrollMode == null) selectedScrollMode = "default";
+        selectedScrollMode = intent.getStringExtra(EXTRA_SCROLL_MODE);
+        if (selectedScrollMode == null) selectedScrollMode = "default";
         sessionFolder = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
         createNotificationChannel();
         startForeground(NOTIFICATION_ID, buildNotification());
