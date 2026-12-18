@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.util.Base64;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -15,6 +16,7 @@ import android.os.ParcelFileDescriptor;
 import android.graphics.pdf.PdfRenderer;
 import android.view.View;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -27,6 +29,14 @@ import com.google.mlkit.vision.text.TextRecognition;
 import com.google.mlkit.vision.text.TextRecognizer;
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 
+import java.io.ByteArrayOutputStream;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import org.json.JSONObject;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -36,6 +46,7 @@ public class OcrActivity extends Activity {
     private final Handler main = new Handler(Looper.getMainLooper());
     private TextView source, result, status;
     private Button runButton, askButton;
+    private CheckBox enhancedOcr;
     private Uri selected;
     private volatile boolean running;
 
@@ -60,7 +71,15 @@ public class OcrActivity extends Activity {
         root.addView(sourceCard,withBottom(12));
         runButton=button("Extract text",true); root.addView(runButton,withBottom(10));
         status=text("Supports PDFs and common image formats. Handwriting recognition varies with image quality and writing style.",12,0xff7e6c5e,false);
-        root.addView(status,withBottom(12));
+        root.addView(status,withBottom(8));
+        enhancedOcr=new CheckBox(this);
+        enhancedOcr.setText("Enhanced handwriting OCR (uses PageForge AI)");
+        enhancedOcr.setTextColor(PageForgeStyle.primaryText(this));
+        enhancedOcr.setTextSize(PageForgeStyle.font(this,13));
+        enhancedOcr.setButtonTintList(android.content.res.ColorStateList.valueOf(0xffe66725));
+        root.addView(enhancedOcr,withBottom(2));
+        TextView cloudNote=text("Optional: sends each page image over HTTPS to PageForge's Groq vision service. Leave unchecked for fully on-device OCR.",11,0xff7e6c5e,false);
+        root.addView(cloudNote,withBottom(10));
         ScrollView previewScroll=new ScrollView(this);
         LinearLayout preview=card();
         preview.addView(text("EXTRACTED TEXT",10,0xffe66725,true),wrap());
@@ -102,6 +121,7 @@ public class OcrActivity extends Activity {
         running=true;runButton.setEnabled(false);runButton.setText("Reading…");askButton.setEnabled(false);
         status.setText("Extracting text locally. Large PDFs may take a little while.");
         Uri input=selected;
+        final boolean useEnhanced=enhancedOcr.isChecked();
         worker.execute(()->{
             TextRecognizer recognizer=TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
             StringBuilder all=new StringBuilder();
@@ -119,9 +139,11 @@ public class OcrActivity extends Activity {
                                 bitmap.eraseColor(Color.WHITE);
                                 page.render(bitmap,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
                                 Bitmap enhanced=enhanceForOcr(bitmap);
-                                Text text=Tasks.await(recognizer.process(InputImage.fromBitmap(enhanced,0)));
+                                String pageText;
+                                if(useEnhanced) pageText=recognizeWithVision(enhanced,n+1);
+                                else pageText=Tasks.await(recognizer.process(InputImage.fromBitmap(enhanced,0))).getText();
                                 enhanced.recycle();
-                                all.append("[Page ").append(n+1).append("]\n").append(text.getText()).append("\n\n");
+                                all.append("[Page ").append(n+1).append("]\n").append(pageText).append("\n\n");
                                 bitmap.recycle();
                                 final int progress=n+1, total=count;
                                 main.post(()->status.setText("Reading page "+progress+" of "+total+"…"));
@@ -133,10 +155,12 @@ public class OcrActivity extends Activity {
                     Bitmap original=decodeImage(input);
                     if(original==null)throw new IllegalStateException("Could not decode this image. Try PNG or JPEG.");
                     Bitmap enhanced=enhanceForOcr(original);
-                    Text text=Tasks.await(recognizer.process(InputImage.fromBitmap(enhanced,0)));
+                    String pageText;
+                    if(useEnhanced) pageText=recognizeWithVision(enhanced,1);
+                    else pageText=Tasks.await(recognizer.process(InputImage.fromBitmap(enhanced,0))).getText();
                     enhanced.recycle();
                     original.recycle();
-                    all.append("[Page 1]\n").append(text.getText());
+                    all.append("[Page 1]\n").append(pageText);
                 }
                 String extracted=all.toString().trim();
                 if(extracted.isEmpty())throw new IllegalStateException("No readable text found. Try a clearer scan or image.");
@@ -164,6 +188,40 @@ public class OcrActivity extends Activity {
         try(java.io.InputStream in=getContentResolver().openInputStream(uri)){
             return in==null?null:BitmapFactory.decodeStream(in,null,options);
         }
+    }
+
+    private String recognizeWithVision(Bitmap bitmap,int pageNumber) throws Exception {
+        String saved=getSharedPreferences("pageforge",MODE_PRIVATE).getString("ai_endpoint","");
+        String endpoint=(saved.isEmpty()?BuildConfig.PAGEFORGE_AI_URL:saved).trim().replaceAll("/+$","");
+        if(!endpoint.startsWith("https://"))throw new IllegalStateException("Set the PageForge AI Worker URL in the AI tab before using enhanced OCR.");
+        ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+        bitmap.compress(Bitmap.CompressFormat.JPEG,76,bytes);
+        String dataUrl="data:image/jpeg;base64,"+Base64.encodeToString(bytes.toByteArray(),Base64.NO_WRAP);
+        HttpURLConnection connection=(HttpURLConnection)new URL(endpoint+"/v1/ocr").openConnection();
+        try{
+            connection.setRequestMethod("POST");
+            connection.setConnectTimeout(15000);
+            connection.setReadTimeout(90000);
+            connection.setDoOutput(true);
+            connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
+            JSONObject body=new JSONObject();
+            body.put("imageData",dataUrl);
+            body.put("pageNumber",pageNumber);
+            try(OutputStream output=connection.getOutputStream()){
+                output.write(body.toString().getBytes(StandardCharsets.UTF_8));
+            }
+            int code=connection.getResponseCode();
+            java.io.InputStream stream=code>=200&&code<300?connection.getInputStream():connection.getErrorStream();
+            StringBuilder response=new StringBuilder();
+            try(BufferedReader reader=new BufferedReader(new InputStreamReader(stream,StandardCharsets.UTF_8))){
+                String line;while((line=reader.readLine())!=null)response.append(line);
+            }
+            JSONObject result=new JSONObject(response.toString());
+            if(code<200||code>=300)throw new IllegalStateException(result.optString("error","Enhanced OCR failed (HTTP "+code+")."));
+            String text=result.optString("text","").trim();
+            if(text.isEmpty())throw new IllegalStateException("The enhanced OCR service returned no text.");
+            return text;
+        }finally{connection.disconnect();}
     }
 
     // Normalises paper/background contrast without hard-thresholding thin pen strokes.
