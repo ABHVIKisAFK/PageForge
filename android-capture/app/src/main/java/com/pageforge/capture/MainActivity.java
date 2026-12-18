@@ -142,6 +142,7 @@ public class MainActivity extends Activity {
             getSharedPreferences("pageforge",MODE_PRIVATE).edit().putBoolean("dark_mode",!darkMode()).apply();
             recreate();
         });
+        addCard("FONT FAMILY", "Current font: "+PageForgeStyle.fontFamilyLabel(this)+". Cycle between sans, serif and monospace.", "Change font", () -> { PageForgeStyle.cycleFontFamily(this); recreate(); });
         addCard("FONT SIZE", "Current text scale: "+Math.round(fontScale()*100)+"%. Choose a comfortable reading size.", "Increase text size", () -> {
             float next=fontScale()>=1.25f?0.9f:fontScale()+0.1f;
             getSharedPreferences("pageforge",MODE_PRIVATE).edit().putFloat("font_scale",next).apply();
@@ -170,7 +171,7 @@ public class MainActivity extends Activity {
             item.setText(labels[i]);
             item.setTextSize(font(11));
             item.setGravity(Gravity.CENTER);
-            item.setTypeface(Typeface.create("sans-serif",i==selectedTab?Typeface.BOLD:Typeface.NORMAL));
+            item.setTypeface(PageForgeStyle.typeface(this,i==selectedTab?Typeface.BOLD:Typeface.NORMAL));
             item.setTextColor(i==selectedTab?ACCENT:mutedColor());
             item.setBackground(round(i==selectedTab?(darkMode()?Color.rgb(75,48,35):Color.rgb(255,239,226)):Color.TRANSPARENT,dp(13)));
             item.setOnClickListener(v->showTab(target));
@@ -179,9 +180,9 @@ public class MainActivity extends Activity {
     }
 
     private void addEyebrow(String s){ TextView v=label(s); v.setLetterSpacing(.08f); content.addView(v); }
-    private void addTitle(String s){ TextView v=new TextView(this); v.setText(s); v.setTextSize(font(29)); v.setTextColor(textColor()); v.setTypeface(Typeface.create("sans-serif",Typeface.BOLD)); v.setLineSpacing(0,.98f); LinearLayout.LayoutParams p=params(0,8); content.addView(v,p); }
+    private void addTitle(String s){ TextView v=new TextView(this); v.setText(s); v.setTextSize(font(29)); v.setTextColor(textColor()); v.setTypeface(PageForgeStyle.typeface(this,Typeface.BOLD)); v.setLineSpacing(0,.98f); LinearLayout.LayoutParams p=params(0,8); content.addView(v,p); }
     private void addBody(String s){ TextView v=body(s); content.addView(v,params(0,16)); }
-    private TextView label(String s){ TextView v=new TextView(this); v.setText(s); v.setTextSize(font(11)); v.setTextColor(ACCENT); v.setTypeface(Typeface.DEFAULT,Typeface.BOLD); return v; }
+    private TextView label(String s){ TextView v=new TextView(this); v.setText(s); v.setTextSize(font(11)); v.setTextColor(ACCENT); v.setTypeface(PageForgeStyle.typeface(this,Typeface.BOLD)); return v; }
     private TextView body(String s){ TextView v=new TextView(this); v.setText(s); v.setTextSize(font(14)); v.setTextColor(mutedColor()); v.setLineSpacing(dp(3),1f); return v; }
 
     private void addCard(String heading,String detail,String action,Runnable click) {
