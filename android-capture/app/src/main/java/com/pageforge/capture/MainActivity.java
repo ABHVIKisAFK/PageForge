@@ -76,10 +76,10 @@ public class MainActivity extends Activity {
         addEyebrow("PAGEFORGE  /  WORKSPACE");
         addTitle("Everything in\none place.");
         addBody("Choose a workspace below. Each tool has its own focused screen, so the app stays tidy.");
-        addCard("GET STARTED", "1. Choose OCR and import a PDF or image. 2. Extract text on your device. 3. Open Local Reader to find matching passages with page references.", "Start with OCR", () -> showTab(2));
+        addCard("GET STARTED", "1. Choose OCR and import a document. 2. Extract text on your device. 3. Import a local model in Reader to ask questions and create study summaries.", "Start with OCR", () -> showTab(2));
         addCard("CAPTURE", "Capture pages from a viewer you can access normally. Use the built-in scrolling controls without setting up a custom gesture profile.", "Open capture", () -> showTab(1));
         addCard("OCR WORKSPACE", "Extract readable text from PDFs and images, then use it in Local Reader.", "Open OCR", () -> showTab(2));
-        addCard("LOCAL READER", "Find matching passages in your imported document with page references. Everything stays on-device.", "Open AI Reader", () -> showTab(3));
+        addCard("ON-DEVICE AI READER", "Ask questions, explain topics, summarise documents, extract key points and create study quizzes. Runs locally.", "Open Reader", () -> showTab(3));
         addCard("PDF CONVERTER", "Turn a local PDF into ordered page images, or rebuild a visual PDF.", "Open converter", () -> startActivity(new Intent(this,PdfSnapPageActivity.class)));
         addCard("YOUR LIBRARY", "Find captured pages and converted files in one place.", "Open saved files", () -> startActivity(new Intent(this,SavedFilesActivity.class)));
         TextView note=body("PageForge keeps processing local to your device. It does not bypass secure-screen protection or access restrictions.");
@@ -115,8 +115,8 @@ public class MainActivity extends Activity {
     private void buildAi() {
         addEyebrow("WORKSPACE  /  AI READER");
         addTitle("Ask your document.");
-        addBody("Search text extracted in the OCR workspace. Matching passages are ranked locally and shown with their original page references.");
-        addCard("LOCAL DOCUMENT SEARCH", "No account, API key, server or internet connection required. Your document stays on this device.", "Open Local Reader", () -> startActivity(new Intent(this,AiReaderActivity.class)));
+        addBody("Ask questions, explain topics, summarise chapters, extract key points and create study quizzes. The language model runs on your phone.");
+        addCard("PRIVATE ON-DEVICE AI", "Import a compatible LiteRT-LM model once. PageForge keeps the model, document and prompts on this device.", "Open AI Reader", () -> startActivity(new Intent(this,AiReaderActivity.class)));
     }
 
     private void buildConvert() {
@@ -157,7 +157,7 @@ public class MainActivity extends Activity {
             Intent i=new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:"+getPackageName()));
             startActivity(i);
         });
-        addCard("LOCAL READER", "The offline document passage finder. No remote AI connection is configured.", "Open Local Reader", () -> startActivity(new Intent(this,AiReaderActivity.class)));
+        addCard("ON-DEVICE AI", "Manage your imported local model and use document Q&A, summaries, explanations and study quizzes.", "Open AI Reader", () -> startActivity(new Intent(this,AiReaderActivity.class)));
         addCard("GITHUB", "View the PageForge source code and release notes.", "Open repository", () -> { Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/ABHVIKisAFK/PageForge")); startActivity(i); });
         addBody("Captured pages are saved in Pictures/PageForge/Captures. Finished PDFs go to Documents/PageForge.");
     }
