@@ -59,7 +59,7 @@ public class OcrActivity extends Activity {
         root.addView(eyebrow);
         TextView title = text("Turn pages into text.",28,0xff30251d,true);
         LinearLayout.LayoutParams tp=wrap(); tp.topMargin=dp(8); root.addView(title,tp);
-        TextView intro=text("Import a PDF or image. PageForge reads it on this device and keeps page labels for the AI Reader.",14,0xff7e6c5e,false);
+        TextView intro=text("Import a PDF or image. AI-assisted OCR handles handwriting and scanned pages when connected, with page labels preserved for the AI Reader.",14,0xff7e6c5e,false);
         LinearLayout.LayoutParams ip=wrap(); ip.topMargin=dp(7); ip.bottomMargin=dp(16); root.addView(intro,ip);
         LinearLayout sourceCard=card();
         source=text("No document selected.",13,0xff7e6c5e,false);
@@ -100,7 +100,7 @@ public class OcrActivity extends Activity {
             try { getContentResolver().takePersistableUriPermission(selected,Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch(Exception ignored) {}
             String name=selected.getLastPathSegment();
             source.setText(name==null?"Document selected":name);
-            status.setText("Ready to extract. Processing stays on this device.");
+            status.setText("Ready. AI OCR uses your configured Worker for handwriting and difficult pages. Local OCR is the fallback.");
             askButton.setEnabled(false);
         }
     }
@@ -109,7 +109,7 @@ public class OcrActivity extends Activity {
         if(running)return;
         if(selected==null){Toast.makeText(this,"Choose a PDF or image first.",Toast.LENGTH_SHORT).show();return;}
         running=true;runButton.setEnabled(false);runButton.setText("Reading…");askButton.setEnabled(false);
-        status.setText("Extracting text locally. Large PDFs may take a little while.");
+        status.setText("AI handwriting OCR will run automatically when your Worker URL is saved. Local OCR is the fallback.");
         Uri input=selected;
         worker.execute(()->{
             TextRecognizer recognizer=TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
