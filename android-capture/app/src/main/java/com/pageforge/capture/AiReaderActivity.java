@@ -45,9 +45,9 @@ public class AiReaderActivity extends Activity {
         TextView title=text("Ask your document.",27,0xff30251d,true);LinearLayout.LayoutParams tp=wrap();tp.topMargin=dp(7);root.addView(title,tp);
         TextView doc=text(documentText.isEmpty()?"No OCR text found. Import a PDF or image in the OCR tab first.":"Document loaded · "+documentText.length()+" characters",12,0xff7e6c5e,false);
         LinearLayout.LayoutParams dp=wrap();dp.topMargin=dp(5);dp.bottomMargin=dp(6);root.addView(doc,dp);
-        TextView privacy=text("Privacy: when you ask a question, relevant extracted page text is sent to your configured Cloudflare Worker and Groq. Do not send documents you need to keep entirely offline.",12,0xff7e6c5e,false);
+        TextView privacy=text("Privacy: when you ask a question, selected extracted page text is sent to your configured PageForge AI server, which forwards it to Groq. Do not send documents you need to keep entirely offline.",12,0xff7e6c5e,false);
         LinearLayout.LayoutParams privacyParams=wrap();privacyParams.bottomMargin=dp(10);root.addView(privacy,privacyParams);
-        endpoint=new EditText(this);endpoint.setSingleLine(true);endpoint.setTextSize(13);endpoint.setHint("Your Cloudflare Worker URL (https://...)");
+        endpoint=new EditText(this);endpoint.setSingleLine(true);endpoint.setTextSize(13);endpoint.setHint("Your PageForge AI backend URL (https://...)");
         endpoint.setText(getSharedPreferences("pageforge",MODE_PRIVATE).getString("ai_endpoint",""));
         endpoint.setPadding(dp(12),dp(8),dp(12),dp(8));endpoint.setBackground(round(Color.WHITE,dp(12)));
         root.addView(endpoint,withBottom(10));
@@ -67,7 +67,7 @@ public class AiReaderActivity extends Activity {
         String base=endpoint.getText().toString().trim().replaceAll("/+$","");
         if(documentText.isEmpty()){Toast.makeText(this,"Import a document in OCR first.",Toast.LENGTH_SHORT).show();return;}
         if(q.isEmpty()){question.setError("Enter a question");return;}
-        if(!base.startsWith("https://")){endpoint.setError("Enter and save your HTTPS Worker URL");return;}
+        if(!base.startsWith("https://")){endpoint.setError("Enter and save your HTTPS backend URL");return;}
         getSharedPreferences("pageforge",MODE_PRIVATE).edit().putString("ai_endpoint",base).apply();
         String context=selectRelevantPages(documentText,q,22000);
         addMessage("You",q);question.setText("");addMessage("PageForge","Thinking…");
