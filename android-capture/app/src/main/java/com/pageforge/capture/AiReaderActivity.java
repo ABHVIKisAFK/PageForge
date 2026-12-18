@@ -140,6 +140,7 @@ public class AiReaderActivity extends Activity {
     private TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(PageForgeStyle.font(this,size));t.setTextColor(color==0xff30251d?PageForgeStyle.primaryText(this):color==0xff7e6c5e?PageForgeStyle.mutedText(this):color);t.setTypeface(PageForgeStyle.typeface(this,bold?1:0));t.setLineSpacing(dp(3),1f);return t;}
     private GradientDrawable round(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(radius);d.setStroke(dp(1),PageForgeStyle.stroke(this));return d;}
     private LinearLayout.LayoutParams wrap(){return new LinearLayout.LayoutParams(-1,-2);}
+    private LinearLayout.LayoutParams withBottom(int margin){LinearLayout.LayoutParams p=wrap();p.bottomMargin=dp(margin);return p;}
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     @Override protected void onDestroy(){super.onDestroy();worker.shutdownNow();}
 }
