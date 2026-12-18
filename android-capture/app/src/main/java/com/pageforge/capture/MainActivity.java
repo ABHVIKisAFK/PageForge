@@ -70,7 +70,7 @@ public class MainActivity extends Activity {
     private void showOnboarding(int step) {
         onboarding=true;
         content.removeAllViews();
-        nav.setVisibility(View.GONE);
+        nav.setVisibility(View.VISIBLE);
         content.setPadding(dp(24),dp(30),dp(24),dp(30));
         String[] titles={"Welcome to PageForge","Capture pages","Extract text with OCR","Ask your document with AI","Make it yours"};
         String[] details={
@@ -105,6 +105,7 @@ public class MainActivity extends Activity {
         StringBuilder progressDots=new StringBuilder(); for(int i=0;i<titles.length;i++) progressDots.append(i<=step?"● ":"○ "); TextView dots=body(progressDots.toString().trim());
         dots.setTextColor(ACCENT);
         content.addView(dots,params(0,18));
+        buildTourNav(Math.min(step,4));
         Button next=button(step==titles.length-1?"Finish and open PageForge":"Continue",true);
         content.addView(next,new LinearLayout.LayoutParams(-1,dp(52)));
         next.setOnClickListener(v->{
@@ -120,6 +121,23 @@ public class MainActivity extends Activity {
             Button back=button("Back",false);
             content.addView(back,params(0,8));
             back.setOnClickListener(v->showOnboarding(step-1));
+        }
+    }
+
+    private void buildTourNav(int highlighted) {
+        nav.removeAllViews();
+        String[] labels={"Home","Capture","OCR","AI","Settings"};
+        for(int i=0;i<labels.length;i++){
+            final int target=i;
+            TextView item=new TextView(this);
+            item.setText(labels[i]);
+            item.setTextSize(font(11));
+            item.setGravity(Gravity.CENTER);
+            item.setTypeface(PageForgeStyle.typeface(this,i==highlighted?Typeface.BOLD:Typeface.NORMAL));
+            item.setTextColor(i==highlighted?ACCENT:mutedColor());
+            item.setBackground(round(i==highlighted?(darkMode()?Color.rgb(75,48,35):Color.rgb(255,230,211)):Color.TRANSPARENT,dp(13)));
+            item.setOnClickListener(v->showOnboarding(target));
+            nav.addView(item,new LinearLayout.LayoutParams(0,-1,1f));
         }
     }
 
