@@ -1,6 +1,12 @@
 package com.pageforge.capture;
 
 import android.accessibilityservice.AccessibilityService;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Intent;
+import android.os.Build;
 import android.accessibilityservice.GestureDescription;
 import android.graphics.Path;
 import android.os.Handler;
@@ -18,6 +24,8 @@ import android.view.accessibility.AccessibilityEvent;
  */
 public class AutoScrollAccessibilityService extends AccessibilityService {
     private static final String TAG = "PageForgeAutoScroll";
+    private static final String STATUS_CHANNEL = "pageforge_scroll_status";
+    private static final int STATUS_NOTIFICATION_ID = 7417;
     private static final long SWIPE_DURATION_MS = 800;
     private static final long SETTLE_MS = 250;
     private static volatile AutoScrollAccessibilityService instance;
@@ -162,8 +170,15 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
         consecutiveNoScrolls++;
         Log.w(TAG, "No view-scroll event detected (" + consecutiveNoScrolls + "/2).");
         if (consecutiveNoScrolls >= 2) {
-            Log.i(TAG, "No further scroll movement detected; stopping auto-scroll at the end of the content.");
+            // Missing accessibility events are not proof that the document reached its end.
+            // Some viewers scroll without emitting TYPE_VIEW_SCROLLED, so pause automation
+            // and let the user continue manually rather than reporting a false end-of-file.
             scrolling = false;
+            handler.removeCallbacks(scrollRunnable);
+            handler.removeCallbacks(settleRunnable);
+            Log.w(TAG, "Auto-scroll paused: viewer did not report TYPE_VIEW_SCROLLED. "
+                    + "End-of-document cannot be determined; manual scrolling remains available.");
+            notifyUnsupportedViewer();
             return;
         }
         handler.postDelayed(scrollRunnable, SETTLE_MS);
@@ -171,6 +186,37 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
 
     private void scheduleRetry() {
         if (scrolling) handler.postDelayed(scrollRunnable, SETTLE_MS);
+    }
+
+    private void notifyUnsupportedViewer() {
+        NotificationManager manager =
+                (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (manager == null) return;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel channel = new NotificationChannel(
+                    STATUS_CHANNEL, "PageForge scroll status", NotificationManager.IMPORTANCE_DEFAULT);
+            channel.setDescription("Reports when automatic scrolling cannot verify viewer movement.");
+            manager.createNotificationChannel(channel);
+        }
+        Intent openApp = new Intent(this, MainActivity.class);
+        PendingIntent pending = PendingIntent.getActivity(
+                this, 7417, openApp,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                ? new Notification.Builder(this, STATUS_CHANNEL)
+                : new Notification.Builder(this);
+        builder.setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setContentTitle("PageForge auto-scroll paused")
+                .setContentText("This viewer did not report scroll events. The document end is unknown; scroll manually or use PDF snap-page.")
+                .setStyle(new Notification.BigTextStyle().bigText(
+                        "This viewer did not report Android TYPE_VIEW_SCROLLED events. PageForge cannot tell whether the document ended, so automatic scrolling was paused. Continue manually or use the PDF snap-page converter."))
+                .setContentIntent(pending)
+                .setAutoCancel(true);
+        try {
+            manager.notify(STATUS_NOTIFICATION_ID, builder.build());
+        } catch (SecurityException denied) {
+            Log.w(TAG, "Notification permission unavailable for unsupported-viewer status.", denied);
+        }
     }
 
     private String directionForRotation(int rotation) {
