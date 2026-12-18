@@ -69,8 +69,8 @@ jobs:
             'Lcom/pageforge/capture/AutoScrollAccessibilityService;' \
             'Lcom/pageforge/capture/PdfSnapPageActivity;' \
             'Lcom/pageforge/capture/OcrActivity;' \
-            'Lcom/pageforge/capture/AiReaderActivity;' \\
-            'Lcom/pageforge/capture/LocalLlmEngine;' \\
+            'Lcom/pageforge/capture/AiReaderActivity;' \
+            'Lcom/pageforge/capture/LocalLlmEngine;' \
             'Lcom/pageforge/capture/LocalDocumentAssistant;' \
             'Lcom/pageforge/capture/PageForgeStyle;'
           do
