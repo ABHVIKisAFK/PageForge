@@ -48,7 +48,9 @@ public class MainActivity extends Activity {
         nav.setOrientation(LinearLayout.HORIZONTAL);
         nav.setPadding(dp(8),dp(8),dp(8),dp(8));
         nav.setBackgroundColor(Color.WHITE);
-        root.addView(nav,new LinearLayout.LayoutParams(-1,dp(58)));\n        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1f));\n        setContentView(root);
+        root.addView(nav,new LinearLayout.LayoutParams(-1,dp(58)));
+        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1f));
+        setContentView(root);
         showTab(0);
     }
 
@@ -121,7 +123,9 @@ public class MainActivity extends Activity {
             Intent i=new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:"+getPackageName()));
             startActivity(i);
         });
-        addCard("AI CONNECTION", "Set the Cloudflare Worker URL and open the Groq document assistant.", "Configure AI", () -> startActivity(new Intent(this,AiReaderActivity.class)));\n        addCard("GITHUB", "View the PageForge source code and release notes.", "Open repository", () -> { Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/ABHVIKisAFK/PageForge")); startActivity(i); });\n        addBody("Captured pages are saved in Pictures/PageForge/Captures. Finished PDFs go to Documents/PageForge.");
+        addCard("AI CONNECTION", "Set the Cloudflare Worker URL and open the Groq document assistant.", "Configure AI", () -> startActivity(new Intent(this,AiReaderActivity.class)));
+        addCard("GITHUB", "View the PageForge source code and release notes.", "Open repository", () -> { Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/ABHVIKisAFK/PageForge")); startActivity(i); });
+        addBody("Captured pages are saved in Pictures/PageForge/Captures. Finished PDFs go to Documents/PageForge.");
     }
 
     private void buildNav() {
