@@ -1,16 +1,46 @@
 plugins {
     id "com.android.application"
 }
+
+def releaseKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+
 android {
     namespace "com.pageforge.capture"
     compileSdk 35
+
     defaultConfig {
         applicationId "com.pageforge.capture"
         minSdk 29
         targetSdk 34
-        versionCode 11
-        versionName "0.3.0"
+        versionCode 12
+        versionName "0.3.1"
     }
+
+    signingConfigs {
+        release {
+            // The release key is supplied only by the release workflow.
+            // Never commit a keystore or passwords to this repository.
+            if (releaseKeystorePath) {
+                storeFile file(releaseKeystorePath)
+                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            // Debug builds remain suitable for CI and local development only.
+        }
+        release {
+            minifyEnabled false
+            if (releaseKeystorePath) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
