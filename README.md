@@ -28,7 +28,7 @@ The Android app is a standalone document workspace with five top-level tabs: Hom
 - **PDF converter:** render local PDF pages to images and optionally rebuild a visual PDF.
 - **Settings:** change light/dark appearance, text size, permissions, and open the GitHub repository.
 
-The OCR workflow works offline. The AI Reader requires internet access and your deployed Worker URL. The Android app does not require Termux or a separate Python installation.
+The OCR workflow works offline. The AI Reader requires internet access and your deployed Render AI server URL. The Android app does not require Termux or a separate Python installation.
 
 Build the debug APK from the repository root:
 
