@@ -66,7 +66,7 @@ public class OcrActivity extends Activity {
         LinearLayout.LayoutParams rp=wrap();rp.topMargin=dp(10);preview.addView(result,rp);
         previewScroll.addView(preview);
         root.addView(previewScroll,new LinearLayout.LayoutParams(-1,0,1f));
-        askButton=button("Ask AI about this document",true); askButton.setEnabled(false);
+        askButton=button("Ask PageForge",true); askButton.setEnabled(false);
         LinearLayout.LayoutParams ap=wrap();ap.topMargin=dp(12);root.addView(askButton,ap);
         askButton.setOnClickListener(v->startActivity(new Intent(this,AiReaderActivity.class)));
         runButton.setOnClickListener(v->startOcr());

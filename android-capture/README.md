@@ -1,111 +1,97 @@
 # PageForge for Android
 
-PageForge 0.3.0 is a standalone Android document workspace with Home, Capture, OCR, AI and Settings tabs. It combines viewer capture, local PDF conversion, on-device OCR and a Groq-powered document assistant.
+PageForge 0.3.3 is a standalone Android document workspace with Home, Capture, OCR, Reader and Settings tabs. It combines viewer capture, local PDF conversion, on-device OCR and an optional local language model.
 
-Both workflows save locally. A failure in viewer capture does not affect the PDF converter.
-
-## 1. Automatic viewer capture
+## 1. Viewer capture
 
 The viewer workflow uses Android's official MediaProjection API and AccessibilityService gesture dispatch.
 
 - Android shows its own screen-capture consent prompt before each capture session.
-- The floating PageForge pill has explicit **Extract** and **Stop** controls.
+- The floating PageForge pill has explicit Extract and Stop controls.
 - Capture does not start when the app opens or when the pill is enabled.
-- Automatic scrolling sends an 800 ms swipe, waits for the gesture to finish, then waits for the view to settle.
-- PageForge listens for Android `TYPE_VIEW_SCROLLED` events as evidence that the viewer reported movement.
-- If the viewer does not report scroll events after two attempts, automatic scrolling pauses and displays a notification. **Missing events are not treated as proof that the document ended.** Continue manually or use the PDF snap-page converter.
-- Identical captured frames are skipped.
+- Automatic scrolling sends a gesture and waits for the viewer to report scroll movement.
+- The AccessibilityService observes only window-state and scroll event types. It does not retrieve window content.
 - Secure windows may appear blank or black. PageForge does not bypass secure-screen protections, DRM, subscriptions or other access controls.
 
-Captured PNGs are saved in `Pictures/PageForge/Captures/<session>/`. When you tap **Stop**, PageForge combines captured images in capture order into a visual PDF in `Documents/PageForge/`. If PDF creation fails, the original images remain available.
+Captured PNGs are saved in `Pictures/PageForge/Captures/<session>/`. Tapping Stop combines captured images in order into a visual PDF in `Documents/PageForge/`.
 
-## 2. OCR and AI Reader
+## 2. OCR
 
-The 0.3.0 app adds two document workspaces:
+Import a PDF or image through Android's document picker. ML Kit recognises text locally and labels PDF pages as `[Page N]`. The current recognizer is for Latin text. Handwriting quality varies; verify important output. PDFs are limited to the first 40 pages per OCR run.
 
-- **OCR:** import a PDF or image through Android's document picker. ML Kit recognises text locally on the device and labels PDF pages as `[Page N]`. The current recognizer is for Latin text. Handwriting quality varies; check and correct the extracted text when accuracy matters. PDFs are limited to the first 40 pages per OCR run.
-- **AI Reader:** ask questions about the latest OCR result. PageForge selects relevant page-labelled excerpts and sends them to your configured Cloudflare Worker, which calls Groq. The answer is instructed to cite page labels and say when the supplied excerpts do not contain the answer.
+## 3. Local AI Reader
 
-OCR itself works offline. AI requires an internet connection and a deployed Worker. The Groq API key belongs in the Cloudflare Worker secret store, never in the Android app or repository. See [the Worker deployment guide](../cloudflare-worker/README.md).
+PageForge uses the LiteRT-LM Android runtime to run an imported `.litertlm` model locally.
 
-The five top-level tabs are Home, Capture, OCR, AI and Settings. Settings includes light/dark appearance, text-size preferences, Android permission shortcuts and a GitHub repository link. The display preferences are shared by the Home, OCR and AI screens.
+### Recommended model
 
-## 2. PDF snap-page converter
+- Model: [Qwen2-0.5B-Instruct LiteRT-LM](https://huggingface.co/litert-community/Qwen2-0.5B-Instruct)
+- File: `Qwen2_0.5B_Instruct.litertlm`
+- Download size: about 647 MB
+- Licence: Apache-2.0
 
-Use this when you already have the PDF on your device. It reads the selected PDF directly through Android's document picker and does not interact with another app.
+### Setup
 
-- Import a PDF using Android's file picker.
-- Render every PDF page into a separate PNG or JPEG.
-- Preserve source page order and page orientation.
-- Choose PNG or JPEG.
-- Choose 96, 144, 180, 240 or 300 DPI.
-- Set JPEG quality from 1 to 100.
-- Optionally create a visual PDF from the rendered images.
-- Render pages sequentially to keep memory use bounded.
-- If rendering fails, partial outputs from that job are removed.
+1. Download the model file from the model page above and save it to Downloads.
+2. Open PageForge and choose Reader.
+3. Tap **Import model** and select the downloaded `.litertlm` file.
+4. PageForge copies it to app-private storage and loads it on the CPU.
+5. Ask a question or use Summarise, Key points or Quiz me.
 
-Page images are saved in `Pictures/PageForge/Converted/<session>/`. The optional visual PDF is saved in `Documents/PageForge/Converted/`. The original PDF is not modified. The visual PDF preserves rendered appearance at the selected resolution; it does not retain the original PDF's vector objects or selectable text.
+The model is not packaged inside the APK. This avoids a very large app download. The model file is copied once and remains in app-private storage until the app is uninstalled or its data is cleared.
 
-## Saved files
+### AI behaviour and limits
 
-The in-app **Saved files** library lists PDFs in `Documents/PageForge/` and page images in `Pictures/PageForge/`, including both captured and converted pages. You can open or share each item.
+- Questions use matching OCR passages and page labels as context.
+- Summaries and key-point extraction use a bounded excerpt of the OCR text. Very long documents may need to be processed in sections.
+- Quiz generation creates questions and an answer key from the supplied text.
+- The model is small and may make mistakes. Verify factual answers against the cited page.
+- Without a model, the app still offers deterministic keyword-based passage search. It does not pretend that this fallback is generative AI.
 
-## Build
+No Groq, Cloudflare Worker, Render service, API key or remote inference request is configured. The app does not request Android's INTERNET permission for these features.
+
+## 4. PDF snap-page converter
+
+Use this when you already have the PDF on your device. It reads the selected PDF directly through Android's document picker.
+
+- Render pages to PNG or JPEG in source order.
+- Preserve page orientation.
+- Optionally create a visual PDF from rendered images.
+- Render sequentially to keep memory use bounded.
+- The original PDF is not modified. A visual PDF preserves appearance but not the original vector objects or selectable text.
+
+## 5. Play Protect and app permissions
+
+Do not disable Play Protect or skip a scan. Android may ask to scan an APK installed from outside Google Play; that is a normal safety check.
+
+PageForge uses sensitive Android capabilities for specific user-facing features:
+- MediaProjection for a screen-capture session after Android's consent prompt.
+- Accessibility only for user-requested scroll gestures and scroll-event observation. Window-content retrieval is disabled.
+- Overlay permission for the visible Extract/Stop floating control.
+- Notifications and foreground services to keep capture status visible and provide a Stop action.
+
+These permissions can still trigger additional warnings on some devices. No app change can guarantee that Play Protect will never show a warning. If a release is incorrectly classified, review Google's [developer guidance](https://developers.google.com/android/play-protect/warning-dev-guidance) and use its appeal process.
+
+## 6. Build
 
 From the repository root:
 
-~~~bash
+```bash
 gradle -p android-capture assembleDebug
-~~~
+```
 
-The APK is written to:
+APK output:
 
-~~~text
+```text
 android-capture/app/build/outputs/apk/debug/app-debug.apk
-~~~
+```
 
-The GitHub Actions workflow also builds the debug APK and uploads it as a workflow artifact.
+Release signing uses GitHub Actions secrets. Never commit a keystore or passwords.
 
-
-## Release signing and Play Protect
-
-The CI debug APK is for development/testing and may receive stronger warnings when sideloaded. Do not disable Play Protect. To create a stable signed release APK and a Play Store-ready Android App Bundle, follow [the release signing guide](RELEASE_SIGNING.md). A release signature does not guarantee that Play Protect will suppress warnings; Google Play internal testing is the preferred distribution route.
-
-## Use
-
-### Convert a local PDF
-
-1. Open PageForge.
-2. Tap **Convert an existing PDF**.
-3. Choose a PDF from Android's file picker.
-4. Select PNG or JPEG, resolution and JPEG quality.
-5. Optionally tick **Also create a visual PDF**.
-6. Confirm that you own the PDF or are authorised to reproduce it.
-7. Tap **Render page images**.
-8. Find the images in Pictures/PageForge/Converted and any combined PDF in Documents/PageForge/Converted.
-
-### Capture a viewer
-
-1. Open PageForge and confirm that you own the document or have permission to reproduce it.
-2. Tap **Set up automatic scrolling** and enable PageForge Auto Scroll in Android Accessibility settings.
-3. Tap **Enable extraction tool** and grant display-over-other-apps permission if requested.
-4. Open a document you can access normally.
-5. Tap **Extract** on the floating PageForge pill and accept Android's screen-capture prompt.
-6. PageForge captures visible pages and attempts automatic scrolling.
-7. If the viewer does not report scroll events, automatic scrolling pauses and tells you that the document end is unknown. Continue manually if appropriate.
-8. Tap **Stop** to combine captured pages into a PDF.
-
-## Permissions
-
-- **Screen capture:** Android's MediaProjection consent prompt, shown for each session.
-- **Display over other apps:** needed for the floating Extract/Stop controls.
-- **Accessibility:** used only to dispatch user-requested scroll gestures and observe scroll-event types. PageForge does not inspect or extract the other app's window content through Accessibility.
-- **Notifications:** used for capture controls and status messages.
-
-## Compatibility and limits
+## Compatibility
 
 - Android 10 (API 29) or newer.
+- A compatible `.litertlm` model file is required for generative AI.
+- CPU inference is used for broad compatibility; speed depends on hardware and available RAM.
 - Secure/blackout screens cannot be captured.
-- Password-protected PDFs that Android cannot open are not converted.
-- Very high-resolution pages can require substantial storage. Choose a lower DPI if the device runs low on memory or storage.
 - Only process documents you own or are authorised to reproduce.

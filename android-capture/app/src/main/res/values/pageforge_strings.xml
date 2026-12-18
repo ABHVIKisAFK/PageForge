@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="pageforge_accessibility_description">Sends automatic scroll gestures while PageForge capture is running. It does not read screen content.</string>
+    <string name="pageforge_accessibility_description">PageForge uses this service only while you run a capture session. It sends your requested scroll gestures and observes scroll and window-change event types to detect page movement. It cannot read screen text or window contents. It does not collect or transmit accessibility data.</string>
 </resources>

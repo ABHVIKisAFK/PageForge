@@ -1,34 +1,43 @@
 # PageForge
 
-**A local-first document studio for PDF conversion, page capture and OCR.**
+**A local-first document studio for PDF conversion, page capture, OCR and on-device AI.** PageForge processes documents on your phone or computer. The Android OCR and AI reader do not send document text to a remote service.
 
-PageForge includes a native Android app for viewer capture and direct PDF page conversion, plus a Python/Termux and desktop toolkit for local document processing. Files stay on-device; OCR runs locally using Tesseract.
-
-## What it can do
+## Features
 
 - Capture visible pages from an authorised viewer using Android MediaProjection, with optional accessibility-based automatic scrolling.
-- Split an existing local PDF into ordered PNG or JPEG page images in the Android app.
-- Optionally rebuild the rendered images into a visual PDF.
-- Combine multiple page images into one PDF while preserving their original appearance.
-- OCR images and scanned PDFs into searchable PDFs, Word documents, text files or JSON.
+- Split a local PDF into ordered PNG or JPEG page images in the Android app and optionally rebuild a visual PDF.
+- OCR PDFs and images into searchable PDFs, Word documents, text files or JSON.
 - Extract existing text from ordinary PDFs.
-- Search your phone's shared storage for PDFs and images from the terminal.
-- Batch-convert folders of local files.
+- Search shared storage and batch-convert folders with the Python/Termux toolkit.
+- Use the Android Local AI Reader for document Q&A, explanations, summaries, key points and study quizzes with a compatible local language model.
+- Fall back to a page-aware passage finder when no model is loaded.
 
-**Two PDF modes:** image-preserving PDF keeps the original page appearance but does not have selectable text. Searchable PDF runs OCR and creates selectable text.
+## Android app
 
-## Native Android app
+The native Android app has five tabs: Home, Capture, OCR, Reader and Settings.
 
-The Android app is a standalone document workspace with five top-level tabs: Home, Capture, OCR, AI and Settings.
+- **Capture:** user-started screen capture with Android's MediaProjection consent, floating Extract/Stop controls and optional automatic scrolling.
+- **OCR:** import PDFs or images and extract text locally with ML Kit. The current recognizer is for Latin text; handwriting and non-Latin scripts may need correction.
+- **Reader:** run a small language model locally through LiteRT-LM. Model files are imported by the user and stored in app-private storage. No cloud API key or server is used.
+- **PDF converter:** render local PDF pages to ordered images and optionally rebuild a visual PDF.
+- **Settings:** appearance, font, permissions and repository information.
 
-- **Home:** guided getting-started steps and shortcuts to each tool.
-- **Capture:** capture pages from a viewer you can access normally, with Android's screen-capture consent and built-in scrolling controls.
-- **OCR:** import PDFs or images and extract text locally on-device with ML Kit. OCR currently uses its Latin recognizer; handwriting and non-Latin scripts may need correction or are not supported reliably.
-- **AI Reader:** ask questions about extracted document text using Groq. The app sends relevant page-labelled excerpts to a Cloudflare Worker you deploy. The Groq API key stays server-side and is never bundled in the APK.
-- **PDF converter:** render local PDF pages to images and optionally rebuild a visual PDF.
-- **Settings:** change light/dark appearance, text size, permissions, and open the GitHub repository.
+### Enable on-device AI
 
-The OCR workflow works offline. The AI Reader requires internet access and your deployed Worker URL. The Android app does not require Termux or a separate Python installation.
+1. Download the Qwen2 0.5B Instruct LiteRT-LM model (about 647 MB) from the [official LiteRT Community model page](https://huggingface.co/litert-community/Qwen2-0.5B-Instruct). The model is Apache-2.0 licensed.
+2. Save the `.litertlm` file to Downloads.
+3. Open PageForge → Reader → **Import model** and select the file.
+4. PageForge copies it into app-private storage and loads it using the CPU backend.
+
+The model is not bundled in the APK, so the app download stays small. Importing the model is a one-time step. The app does not need the Android INTERNET permission for OCR or AI inference. The first model load can take several seconds and generation speed depends on the phone's CPU and available RAM.
+
+The AI reader supports:
+- document questions using retrieved OCR passages and page labels;
+- explanations grounded in supplied document excerpts;
+- summaries and key-point lists;
+- study quizzes with answer keys.
+
+The model is small, so responses can be less capable than a hosted large model. Long documents are supplied in excerpts or limited context windows. Check answers against the cited original pages.
 
 Build the debug APK from the repository root:
 
@@ -36,11 +45,11 @@ Build the debug APK from the repository root:
 gradle -p android-capture assembleDebug
 ```
 
-The APK is created at `android-capture/app/build/outputs/apk/debug/app-debug.apk`. See [Android app instructions](android-capture/README.md) for setup, permissions, storage locations and limitations.
+The APK is created at `android-capture/app/build/outputs/apk/debug/app-debug.apk`. See [Android app instructions](android-capture/README.md).
 
-## Install on Android (Termux)
+## Install the Python/Termux toolkit
 
-Use the current Termux app from a trusted source such as F-Droid or the official Termux GitHub releases. Open Termux and paste this whole block:
+Use the current Termux app from a trusted source such as F-Droid or the official Termux GitHub releases. In Termux:
 
 ```bash
 pkg update -y
@@ -49,37 +58,10 @@ git clone https://github.com/ABHVIKisAFK/PageForge.git
 cd PageForge
 termux-setup-storage
 bash install_termux.sh
-```
-
-If Android asks for storage permission, allow it so PageForge can find files in shared storage. The installer may take a few minutes.
-
-When it says installation is complete, start PageForge:
-
-```bash
 pageforge
 ```
 
-**That's the main interface.** A search prompt appears inside Termux. Type part of a PDF or image filename, choose a result, then choose the output format. No browser or extra app is needed.
-
-To start it again later, open Termux, go to the project folder and run:
-
-```bash
-cd ~/PageForge
-pageforge
-```
-
-If you installed it in a different folder, use that folder instead.
-
-## Optional: browser interface
-
-The terminal interface is the default and does not need a browser. If you prefer a local webpage, install the optional web component:
-
-```bash
-python -m pip install '.[web]'
-pageforge-web
-```
-
-Then open `http://127.0.0.1:8765` in a browser on the same device. This is optional; normal PageForge use does not require it.
+Generated files are saved in `~/storage/downloads/PageForge/`.
 
 ## Desktop installation
 
@@ -92,54 +74,38 @@ python -m pip install -e ".[ocr]"
 pageforge
 ```
 
-Install Tesseract separately using your operating system's package manager. Check OCR language packs with `tesseract --list-langs`. Common language codes include `eng` and `hin`.
-
 ## Command-line examples
 
-You can also run a command directly without opening the search screen:
-
 ```bash
-# Extract a PDF into a Word document
 pageforge extract ./document.pdf --format docx
-
-# Convert one image to text
 pageforge extract ./photo.jpg --format txt
-
-# Combine a folder of page images into a visual PDF (no OCR)
 pageforge images-to-pdf ./pages --output ./pages.pdf
-
-# OCR a folder of page images
 pageforge visual extract ./pages --format docx
-
-# Convert a folder of documents
 pageforge batch ./documents --format docx --recursive --resume
-
-# Check whether required components are installed
 pageforge doctor
 ```
 
-## Where files are saved
+## Security, permissions and Play Protect
 
-On Termux, generated files are saved in:
+PageForge does not disable, evade or interfere with Google Play Protect. Android may recommend a scan when an APK is installed from outside Google Play; allow the scan. A Play Protect warning cannot be reliably prevented by changing APK labels or signatures.
 
-`~/storage/downloads/PageForge/`
+The Android app uses:
+- **MediaProjection:** Android's own confirmation before each screen-capture session.
+- **Accessibility:** only to dispatch user-requested scroll gestures and observe scroll-event types. The service cannot retrieve window content.
+- **Display over other apps:** only for the visible floating capture controls.
+- **Notifications and foreground services:** to show capture status and provide a persistent Stop control.
 
-On desktop, use the output path you provide or the default `output` folder.
+The Android app does not request the INTERNET permission in this build. The local model is imported through Android's file picker. If Play Protect still flags a correctly built release, review the warning and dependency tree, then use Google's official [Play Protect developer guidance and appeal process](https://developers.google.com/android/play-protect/warning-dev-guidance).
 
-## Supported input files
-
-PDF, PNG, JPG/JPEG, TIFF, BMP and WebP. The terminal search screen looks for PDF and image files in the current folder, Termux shared storage and the Downloads folder.
-
-## Privacy and permissions
-
-Files are processed locally on your device. Use only documents you own or are authorised to reproduce. PageForge does not bypass DRM, subscriptions, secure-screen protections or access controls.
+Use only documents you own or are authorised to reproduce. PageForge does not bypass DRM, subscriptions, secure-screen protections or access controls.
 
 ## Troubleshooting
 
-- **No files appear in search:** run `termux-setup-storage`, grant Android storage permission, then restart Termux.
+- **No files appear in Termux search:** run `termux-setup-storage`, grant Android storage permission, then restart Termux.
 - **OCR output is blank:** run `pageforge doctor` and check that Tesseract and the correct language pack are installed.
 - **PDF has no selectable text:** choose searchable PDF instead of image-preserving PDF.
-- **Installer cannot find a package:** run `termux-change-repo`, choose a working mirror, then rerun `bash install_termux.sh`.
-- **The search interface does not start:** run `cd ~/PageForge` and then `pageforge`.
+- **Model import fails:** confirm the file ends in `.litertlm` and has fully downloaded.
+- **Model loads but responds slowly:** close other apps and use shorter questions. Local generation is CPU-intensive.
+- **No answer found:** try a more specific question or check the original page. AI answers can be wrong.
 
 See [Troubleshooting](docs/TROUBLESHOOTING.md) and [Architecture](docs/ARCHITECTURE.md).
