@@ -24,7 +24,7 @@ The Android app is a standalone document workspace with five top-level tabs: Hom
 - **Home:** guided getting-started steps and shortcuts to each tool.
 - **Capture:** capture pages from a viewer you can access normally, with Android's screen-capture consent and built-in scrolling controls.
 - **OCR:** import PDFs or images and extract text locally on-device with ML Kit. OCR currently uses its Latin recognizer; handwriting and non-Latin scripts may need correction or are not supported reliably.
-- **AI Reader:** ask questions about extracted document text using Groq. The app sends relevant page-labelled excerpts to a Cloudflare Worker you deploy. The Groq API key stays server-side and is never bundled in the APK.
+- **AI Reader:** ask questions about extracted document text using Groq. The app sends relevant page-labelled excerpts to a PageForge AI server you deploy on Render. The Groq API key stays server-side and is never bundled in the APK.
 - **PDF converter:** render local PDF pages to images and optionally rebuild a visual PDF.
 - **Settings:** change light/dark appearance, text size, permissions, and open the GitHub repository.
 
