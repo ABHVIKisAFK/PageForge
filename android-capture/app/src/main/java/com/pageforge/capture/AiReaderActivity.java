@@ -68,14 +68,16 @@ public class AiReaderActivity extends Activity {
 
     private void pickPdf(){
         Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);intent.addCategory(Intent.CATEGORY_OPENABLE);intent.setType("application/pdf");intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);startActivityForResult(intent,8401);
-    }\n
+    }
+
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
         super.onActivityResult(requestCode,resultCode,data);
         if(requestCode!=8401||resultCode!=RESULT_OK||data==null||data.getData()==null)return;
         android.net.Uri uri=data.getData();try{getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}
         send.setEnabled(false);documentStatus.setText("Reading PDF pages…");
         worker.execute(()->{TextRecognizer recognizer=TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);StringBuilder extracted=new StringBuilder();try(ParcelFileDescriptor fd=getContentResolver().openFileDescriptor(uri,"r");PdfRenderer pdf=fd==null?null:new PdfRenderer(fd)){if(pdf==null)throw new IllegalStateException("Could not open this PDF.");int total=Math.min(pdf.getPageCount(),40);for(int i=0;i<total;i++){try(PdfRenderer.Page page=pdf.openPage(i)){float scale=Math.min(2.0f,160f/72f);Bitmap bitmap=Bitmap.createBitmap(Math.max(1,(int)(page.getWidth()*scale)),Math.max(1,(int)(page.getHeight()*scale)),Bitmap.Config.ARGB_8888);bitmap.eraseColor(Color.WHITE);page.render(bitmap,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);String text=Tasks.await(recognizer.process(InputImage.fromBitmap(bitmap,0))).getText();bitmap.recycle();extracted.append("[Page ").append(i+1).append("]\\n").append(text).append("\\n\\n");final int progress=i+1;main.post(()->documentStatus.setText("Reading page "+progress+" of "+total+"…"));}}if(pdf.getPageCount()>40)extracted.append("[Only the first 40 pages were imported.]");String loaded=extracted.toString().trim();if(loaded.isEmpty())throw new IllegalStateException("No readable text was found in this PDF.");documentText=loaded;getSharedPreferences("pageforge",MODE_PRIVATE).edit().putString("last_ocr_text",loaded).apply();main.post(()->{documentStatus.setText("PDF loaded · "+loaded.length()+" characters");send.setEnabled(true);addMessage("PageForge","PDF imported directly from your device. Ask a question about it.");});}catch(Exception error){main.post(()->{documentStatus.setText("PDF import failed: "+(error.getMessage()==null?"Unknown error":error.getMessage()));send.setEnabled(!documentText.isEmpty());});}finally{recognizer.close();}});
-    }\n
+    }
+
     private void submit(){
         if(busy)return;
         String q=question.getText().toString().trim();
