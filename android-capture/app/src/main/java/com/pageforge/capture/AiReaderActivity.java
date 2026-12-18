@@ -38,10 +38,9 @@ public class AiReaderActivity extends Activity {
 
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
-        getWindow().setStatusBarColor(0xfffff8f2);getWindow().setNavigationBarColor(0xfffff8f2);
-        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        PageForgeStyle.applyBars(this);
         documentText=getSharedPreferences("pageforge",MODE_PRIVATE).getString("last_ocr_text","");
-        LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(16),dp(18),dp(16),dp(14));root.setBackgroundColor(0xfffff8f2);
+        LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(16),dp(18),dp(16),dp(14));root.setBackgroundColor(PageForgeStyle.background(this));
         TextView eyebrow=text("PAGEFORGE  /  AI READER",11,0xffe66725,true);root.addView(eyebrow);
         TextView title=text("Ask your document.",27,0xff30251d,true);LinearLayout.LayoutParams tp=wrap();tp.topMargin=dp(7);root.addView(title,tp);
         TextView doc=text(documentText.isEmpty()?"No OCR text found. Import a PDF or image in the OCR tab first.":"Document loaded · "+documentText.length()+" characters",12,0xff7e6c5e,false);
@@ -106,10 +105,10 @@ public class AiReaderActivity extends Activity {
         return out.length()==0?text.substring(0,Math.min(max,text.length())):out.toString();
     }
 
-    private void addMessage(String who,String value){LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(13),dp(11),dp(13),dp(11));card.setBackground(round(Color.WHITE,dp(15)));TextView name=text(who,11,0xffe66725,true);card.addView(name,wrap());TextView body=text(value,14,0xff30251d,false);LinearLayout.LayoutParams p=wrap();p.topMargin=dp(5);card.addView(body,p);LinearLayout.LayoutParams cp=wrap();cp.bottomMargin=dp(9);messages.addView(card,cp);}
-    private Button button(String s,boolean primary){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextSize(14);b.setTextColor(primary?Color.WHITE:0xffb14d1d);b.setBackground(round(primary?0xffe65b1f:0xffffead9,dp(14)));return b;}
-    private TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setTypeface(android.graphics.Typeface.create("sans-serif",bold?1:0));t.setLineSpacing(dp(3),1f);return t;}
-    private GradientDrawable round(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(radius);d.setStroke(dp(1),0xfff2e4d8);return d;}
+    private void addMessage(String who,String value){LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(13),dp(11),dp(13),dp(11));card.setBackground(round(PageForgeStyle.surface(this),dp(15)));TextView name=text(who,11,0xffe66725,true);card.addView(name,wrap());TextView body=text(value,14,0xff30251d,false);LinearLayout.LayoutParams p=wrap();p.topMargin=dp(5);card.addView(body,p);LinearLayout.LayoutParams cp=wrap();cp.bottomMargin=dp(9);messages.addView(card,cp);}
+    private Button button(String s,boolean primary){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextSize(PageForgeStyle.font(this,14));b.setTextColor(primary?Color.WHITE:0xffb14d1d);b.setBackground(round(primary?0xffe65b1f:0xffffead9,dp(14)));return b;}
+    private TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(PageForgeStyle.font(this,size));t.setTextColor(color==0xff30251d?PageForgeStyle.primaryText(this):color==0xff7e6c5e?PageForgeStyle.mutedText(this):color);t.setTypeface(android.graphics.Typeface.create("sans-serif",bold?1:0));t.setLineSpacing(dp(3),1f);return t;}
+    private GradientDrawable round(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(radius);d.setStroke(dp(1),PageForgeStyle.stroke(this));return d;}
     private LinearLayout.LayoutParams wrap(){return new LinearLayout.LayoutParams(-1,-2);}
     private LinearLayout.LayoutParams withBottom(int n){LinearLayout.LayoutParams p=wrap();p.bottomMargin=dp(n);return p;}
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
