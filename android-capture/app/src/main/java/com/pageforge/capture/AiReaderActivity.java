@@ -94,6 +94,7 @@ public class AiReaderActivity extends Activity {
     private void testConnection(){
         String base=endpointInput.getText().toString().trim().replaceAll("/+$","");
         if(!base.startsWith("https://")){endpointInput.setError("Enter an HTTPS Worker URL");return;}
+        getSharedPreferences("pageforge",MODE_PRIVATE).edit().putString("ai_endpoint",base).apply();
         testConnection.setEnabled(false);testConnection.setText("Checking…");
         worker.execute(()->{
             String message;HttpURLConnection c=null;
@@ -112,7 +113,7 @@ public class AiReaderActivity extends Activity {
             }catch(Exception error){message="Could not reach the Worker. Check the URL, deployment and internet connection.";}
             finally{if(c!=null)c.disconnect();}
             final String result=message;
-            main.post(()->{testConnection.setEnabled(true);testConnection.setText("Test connection");addMessage("Connection test",result);});
+            main.post(()->{testConnection.setEnabled(true);testConnection.setText("Test connection");addMessage("Connection test",result);if(result.startsWith("Connection successful")&&!documentText.isEmpty())send.setEnabled(true);});
         });
     }
 
