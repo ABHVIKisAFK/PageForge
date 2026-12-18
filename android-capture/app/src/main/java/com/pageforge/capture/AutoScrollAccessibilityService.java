@@ -26,8 +26,10 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
     private static final String TAG = "PageForgeAutoScroll";
     private static final String STATUS_CHANNEL = "pageforge_scroll_status";
     private static final int STATUS_NOTIFICATION_ID = 7417;
-    private static final long SWIPE_DURATION_MS = 800;
-    private static final long SETTLE_MS = 250;
+    private static final long SWIPE_DURATION_MS = 220;
+    private static final long SETTLE_MS = 450;
+    // Keep roughly one full flick per 1.5s capture interval so pages are not skipped.
+    private static final long NEXT_FLICK_GAP_MS = 850;
     private static volatile AutoScrollAccessibilityService instance;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -92,28 +94,29 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
         int rotation = display.getRotation();
 
         // Follow the device's current orientation:
+        // Use a broad 64%-screen flick path with a short 220ms finger-like gesture.
         // portrait=down, upside-down portrait=up, landscape=left/right.
         switch (rotation) {
             case SurfaceRotation.ROTATION_180:
                 startX = endX = metrics.widthPixels * 0.5f;
-                startY = metrics.heightPixels * 0.30f;
-                endY = metrics.heightPixels * 0.78f;
+                startY = metrics.heightPixels * 0.18f;
+                endY = metrics.heightPixels * 0.82f;
                 break;
             case SurfaceRotation.ROTATION_90:
                 startY = endY = metrics.heightPixels * 0.5f;
-                startX = metrics.widthPixels * 0.78f;
-                endX = metrics.widthPixels * 0.30f;
+                startX = metrics.widthPixels * 0.82f;
+                endX = metrics.widthPixels * 0.18f;
                 break;
             case SurfaceRotation.ROTATION_270:
                 startY = endY = metrics.heightPixels * 0.5f;
-                startX = metrics.widthPixels * 0.30f;
-                endX = metrics.widthPixels * 0.78f;
+                startX = metrics.widthPixels * 0.18f;
+                endX = metrics.widthPixels * 0.82f;
                 break;
             case SurfaceRotation.ROTATION_0:
             default:
                 startX = endX = metrics.widthPixels * 0.5f;
-                startY = metrics.heightPixels * 0.78f;
-                endY = metrics.heightPixels * 0.30f;
+                startY = metrics.heightPixels * 0.82f;
+                endY = metrics.heightPixels * 0.18f;
                 break;
         }
 
@@ -131,7 +134,7 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
             @Override
             public void onCompleted(GestureDescription description) {
                 gestureInFlight = false;
-                Log.i(TAG, "800ms swipe completed; checking for scroll movement and settling.");
+                Log.i(TAG, "220ms fast flick completed; waiting for scroll movement to settle.");
                 handler.postDelayed(settleRunnable, SETTLE_MS);
             }
 
@@ -162,7 +165,7 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
             consecutiveNoScrolls = 0;
             checkingScroll = false;
             Log.i(TAG, "Scroll event detected and view settled.");
-            handler.post(scrollRunnable);
+            handler.postDelayed(scrollRunnable, NEXT_FLICK_GAP_MS);
             return;
         }
 
