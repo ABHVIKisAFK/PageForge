@@ -70,7 +70,7 @@ public class SavedFilesActivity extends Activity {
             }
             @Override protected void onLayout(boolean c,int l,int t,int r,int b) {}
         };
-        divider.setBackgroundColor(Color.rgb(241,224,209));
+        divider.setBackgroundColor(PageForgeStyle.stroke(this));
         root.addView(divider,new LinearLayout.LayoutParams(-1,dp(1)));
 
         ScrollView scroll=new ScrollView(this);
@@ -204,7 +204,7 @@ public class SavedFilesActivity extends Activity {
         startActivity(Intent.createChooser(i,"Share "+e.name));
     }
     private Button actionButton(String value) {
-        Button b=new Button(this); b.setText(value); b.setAllCaps(false); b.setTextSize(12);
+        Button b=new Button(this); b.setText(value); b.setAllCaps(false); b.setTextSize(PageForgeStyle.font(this,12));
         b.setTextColor(PageForgeStyle.dark(this)?Color.rgb(255,190,145):Color.rgb(177,77,29)); b.setTypeface(appFont(true));
         b.setBackground(gradientRound(new int[]{PageForgeStyle.dark(this)?Color.rgb(67,48,38):Color.rgb(255,239,226),PageForgeStyle.dark(this)?Color.rgb(67,48,38):Color.rgb(255,226,203)},dp(13))); return b;
     }
