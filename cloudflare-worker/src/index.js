@@ -22,7 +22,7 @@ export default {
       return new Response(null, { status: 204, headers: { ...JSON_HEADERS, "access-control-max-age": "86400" } });
     }
     if (url.pathname === "/health" && request.method === "GET") {
-      return json({ ok: true, service: "pageforge-ai" });
+      return json({ ok: true, service: "pageforge-ai", aiConfigured: Boolean(env.GROQ_API_KEY && env.GROQ_MODEL), visionConfigured: Boolean(env.GROQ_API_KEY && env.GROQ_VISION_MODEL) });
     }
     if (url.pathname === "/v1/ocr" && request.method === "POST") {
       if (!env.GROQ_API_KEY || !env.GROQ_VISION_MODEL) {
