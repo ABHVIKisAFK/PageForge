@@ -19,6 +19,9 @@
             </intent-filter>
         </activity>
         <activity
+            android:name=".GestureRecorderActivity"
+            android:exported="false" />
+        <activity
             android:name=".PdfSnapPageActivity"
             android:exported="false" />
         <activity
