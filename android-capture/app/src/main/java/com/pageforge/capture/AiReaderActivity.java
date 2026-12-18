@@ -68,7 +68,7 @@ public class AiReaderActivity extends Activity {
         worker.execute(()->{
             String answer;
             try{answer=request(PageForgeApi.CHAT_URL,q,context);}
-            catch(Exception e){answer="Request failed: "+(e.getMessage()==null?"Check your connection and Worker URL.":e.getMessage());}
+            catch(Exception e){answer="Request failed: "+(e.getMessage()==null?"Check your internet connection and PageForge AI service.":e.getMessage());}
             final String finalAnswer=answer;
             main.post(()->{int last=messages.getChildCount()-1;if(last>=0)messages.removeViewAt(last);addMessage("Groq",finalAnswer);busy=false;send.setEnabled(true);send.setText("Ask Groq");});
         });
