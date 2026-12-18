@@ -1,0 +1,7 @@
+{
+  "version": 2,
+  "functions": {
+    "api/v1/ocr.js": { "maxDuration": 60 },
+    "api/v1/chat.js": { "maxDuration": 60 }
+  }
+}

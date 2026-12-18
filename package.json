@@ -1,5 +1,5 @@
 {
-  "name": "pageforge-ai-worker",
+  "name": "pageforge-ai-api",
   "private": true,
   "type": "module",
   "scripts": {

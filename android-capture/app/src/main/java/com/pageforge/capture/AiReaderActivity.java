@@ -31,7 +31,7 @@ public class AiReaderActivity extends Activity {
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final Handler main=new Handler(Looper.getMainLooper());
     private LinearLayout messages;
-    private EditText question,endpoint;
+    private EditText question;
     private Button send;
     private String documentText="";
     private boolean busy=false;
@@ -45,14 +45,9 @@ public class AiReaderActivity extends Activity {
         TextView title=text("Ask your document.",27,0xff30251d,true);LinearLayout.LayoutParams tp=wrap();tp.topMargin=dp(7);root.addView(title,tp);
         TextView doc=text(documentText.isEmpty()?"No OCR text found. Import a PDF or image in the OCR tab first.":"Document loaded · "+documentText.length()+" characters",12,0xff7e6c5e,false);
         LinearLayout.LayoutParams dp=wrap();dp.topMargin=dp(5);dp.bottomMargin=dp(6);root.addView(doc,dp);
-        TextView privacy=text("Privacy: when you ask a question, relevant extracted page text is sent to your configured Cloudflare Worker and Groq. Do not send documents you need to keep entirely offline.",12,0xff7e6c5e,false);
+        TextView privacy=text("Privacy: when you ask a question, extracted page text is sent securely to PageForge AI and Groq. Keep sensitive documents offline.",12,0xff7e6c5e,false);
         LinearLayout.LayoutParams privacyParams=wrap();privacyParams.bottomMargin=dp(10);root.addView(privacy,privacyParams);
-        endpoint=new EditText(this);endpoint.setSingleLine(true);endpoint.setTextSize(13);endpoint.setHint("Your Cloudflare Worker URL (https://...)");
-        endpoint.setText(getSharedPreferences("pageforge",MODE_PRIVATE).getString("ai_endpoint",""));
-        endpoint.setPadding(dp(12),dp(8),dp(12),dp(8));endpoint.setBackground(round(Color.WHITE,dp(12)));
-        root.addView(endpoint,withBottom(10));
-        Button save=button("Save AI connection",false);root.addView(save,withBottom(10));
-        save.setOnClickListener(v->{String value=endpoint.getText().toString().trim();if(!value.startsWith("https://")){endpoint.setError("Use your HTTPS Worker URL");return;}getSharedPreferences("pageforge",MODE_PRIVATE).edit().putString("ai_endpoint",value.replaceAll("/+$","")).apply();Toast.makeText(this,"AI endpoint saved.",Toast.LENGTH_SHORT).show();});
+        TextView connection=text("AI connection is built in. No URL or key setup is needed in the app.",12,0xff7e6c5e,false);root.addView(connection,withBottom(10));
         ScrollView scroll=new ScrollView(this);messages=new LinearLayout(this);messages.setOrientation(1);scroll.addView(messages);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1f));
         question=new EditText(this);question.setHint("Ask something about this document…");question.setTextSize(14);question.setMinLines(2);question.setMaxLines(4);question.setGravity(Gravity.TOP);question.setBackground(round(Color.WHITE,dp(14)));question.setPadding(dp(13),dp(10),dp(13),dp(10));LinearLayout.LayoutParams qp=wrap();qp.topMargin=dp(10);root.addView(question,qp);
         send=button("Ask Groq",true);LinearLayout.LayoutParams bp=wrap();bp.topMargin=dp(8);root.addView(send,bp);send.setOnClickListener(v->submit());
@@ -64,18 +59,16 @@ public class AiReaderActivity extends Activity {
     private void submit(){
         if(busy)return;
         String q=question.getText().toString().trim();
-        String base=endpoint.getText().toString().trim().replaceAll("/+$","");
+        
         if(documentText.isEmpty()){Toast.makeText(this,"Import a document in OCR first.",Toast.LENGTH_SHORT).show();return;}
         if(q.isEmpty()){question.setError("Enter a question");return;}
-        if(!base.startsWith("https://")){endpoint.setError("Enter and save your HTTPS Worker URL");return;}
-        getSharedPreferences("pageforge",MODE_PRIVATE).edit().putString("ai_endpoint",base).apply();
         String context=selectRelevantPages(documentText,q,22000);
         addMessage("You",q);question.setText("");addMessage("PageForge","Thinking…");
         busy=true;send.setEnabled(false);send.setText("Connecting…");
         worker.execute(()->{
             String answer;
-            try{answer=request(base+"/v1/chat",q,context);}
-            catch(Exception e){answer="Request failed: "+(e.getMessage()==null?"Check your connection and Worker URL.":e.getMessage());}
+            try{answer=request(PageForgeApi.CHAT_URL,q,context);}
+            catch(Exception e){answer="Request failed: "+(e.getMessage()==null?"Check your internet connection and PageForge AI service.":e.getMessage());}
             final String finalAnswer=answer;
             main.post(()->{int last=messages.getChildCount()-1;if(last>=0)messages.removeViewAt(last);addMessage("Groq",finalAnswer);busy=false;send.setEnabled(true);send.setText("Ask Groq");});
         });

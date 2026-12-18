@@ -7,3 +7,5 @@ downloads/
 output/
 *.log
 .pytest_cache/
+
+.vercel
