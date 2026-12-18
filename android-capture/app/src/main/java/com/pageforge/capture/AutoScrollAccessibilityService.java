@@ -28,6 +28,8 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
     private static final int STATUS_NOTIFICATION_ID = 7417;
     private static final long SWIPE_DURATION_MS = 220;
     private static final long SETTLE_MS = 450;
+    // Keep roughly one full flick per 1.5s capture interval so pages are not skipped.
+    private static final long NEXT_FLICK_GAP_MS = 850;
     private static volatile AutoScrollAccessibilityService instance;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -162,7 +164,7 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
             consecutiveNoScrolls = 0;
             checkingScroll = false;
             Log.i(TAG, "Scroll event detected and view settled.");
-            handler.post(scrollRunnable);
+            handler.postDelayed(scrollRunnable, NEXT_FLICK_GAP_MS);
             return;
         }
 
