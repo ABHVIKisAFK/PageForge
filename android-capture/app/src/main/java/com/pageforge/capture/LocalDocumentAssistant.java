@@ -53,7 +53,7 @@ final class LocalDocumentAssistant {
         Collections.sort(ranked,Comparator.comparingDouble((Passage p)->p.score).reversed());
         LinkedHashSet<String> output=new LinkedHashSet<>();
         for(Passage passage:ranked) {
-            output.add("["+passage.label+"] "+passage.text);
+            output.add(passage.label+" "+passage.text);
             if(output.size()==5)break;
         }
         StringBuilder result=new StringBuilder("Best matching passages from your document:\n\n");
