@@ -282,11 +282,10 @@ public class MainActivity extends Activity {
         if(requestCode==PICK_HOME_PDF && resultCode==RESULT_OK && data!=null && data.getData()!=null){
             Uri pdf = data.getData();
             try { getContentResolver().takePersistableUriPermission(pdf, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch(Exception ignored) {}
-            Intent viewer = new Intent(Intent.ACTION_VIEW);
-            viewer.setDataAndType(pdf, "application/pdf");
+            Intent viewer = new Intent(this, PdfViewerActivity.class);
+            viewer.setData(pdf);
             viewer.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            try { startActivity(viewer); }
-            catch(Exception e) { Toast.makeText(this, "No PDF viewer is installed. Install a trusted PDF reader and try again.", Toast.LENGTH_LONG).show(); }
+            startActivity(viewer);
             return;
         }
         if(requestCode==PICK_FONT && resultCode==RESULT_OK && data!=null && data.getData()!=null){
