@@ -64,7 +64,7 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams titleParams = matchWrap();
         titleParams.topMargin = dp(9);
         content.addView(title, titleParams);
-        TextView subtitle = text("Capture the pages you need and keep them together.", 14, MUTED, false);
+        TextView subtitle = text("Capture a document from a viewer, or split a PDF already on your device into clean page images.", 14, MUTED, false);
         subtitle.setLineSpacing(dp(3), 1f);
         LinearLayout.LayoutParams subtitleParams = matchWrap();
         subtitleParams.topMargin = dp(7);
@@ -75,9 +75,9 @@ public class MainActivity extends Activity {
         TextView howTitle = text("A SIMPLE FLOW", 11, ACCENT, true);
         howTitle.setLetterSpacing(0.08f);
         stepsCard.addView(howTitle, matchWrap());
-        addStep(stepsCard, "01", "Enable the extraction tool", "Keep the extraction controls available over your document.");
-        addStep(stepsCard, "02", "Open your document", "Switch to a document you own or have permission to reproduce.");
-        addStep(stepsCard, "03", "Extract automatically", "PageForge scrolls down and captures each settled view. Tap Stop to build your PDF.");
+        addStep(stepsCard, "01", "Capture from a viewer", "Use the floating controls and optional automatic scrolling for a document you can access normally.");
+        addStep(stepsCard, "02", "Convert a local PDF", "Render every page directly into ordered PNG or JPEG images without scrolling another app.");
+        addStep(stepsCard, "03", "Keep both workflows independent", "A viewer capture issue never blocks the local PDF converter.");
         LinearLayout.LayoutParams stepsParams = matchWrap();
         stepsParams.bottomMargin = dp(18);
         content.addView(stepsCard, stepsParams);
@@ -101,6 +101,35 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams permissionParams = matchWrap();
         permissionParams.bottomMargin = dp(18);
         content.addView(permissionCard, permissionParams);
+
+        LinearLayout converterCard = card();
+        TextView converterTitle = text("PDF SNAP-PAGE CONVERTER", 11, ACCENT, true);
+        converterTitle.setLetterSpacing(0.08f);
+        converterCard.addView(converterTitle, matchWrap());
+        TextView converterDescription = text(
+                "Already have the PDF? Render every page directly into PNG or JPEG, choose resolution and quality, and optionally rebuild a visual PDF.",
+                13, MUTED, false);
+        converterDescription.setLineSpacing(dp(3), 1f);
+        LinearLayout.LayoutParams converterDescriptionParams = matchWrap();
+        converterDescriptionParams.topMargin = dp(8);
+        converterCard.addView(converterDescription, converterDescriptionParams);
+        Button converterButton = new Button(this);
+        converterButton.setText("Convert an existing PDF  →");
+        converterButton.setAllCaps(false);
+        converterButton.setTextSize(14);
+        converterButton.setTextColor(Color.WHITE);
+        converterButton.setTypeface(font(true));
+        converterButton.setBackground(gradientRound(new int[]{Color.rgb(255, 158, 75), Color.rgb(224, 83, 27)}, dp(16)));
+        converterButton.setElevation(0);
+        LinearLayout.LayoutParams converterButtonParams = matchWrap();
+        converterButtonParams.topMargin = dp(13);
+        converterButtonParams.height = dp(52);
+        converterCard.addView(converterButton, converterButtonParams);
+        converterButton.setOnClickListener(view ->
+                startActivity(new Intent(this, PdfSnapPageActivity.class)));
+        LinearLayout.LayoutParams converterCardParams = matchWrap();
+        converterCardParams.bottomMargin = dp(18);
+        content.addView(converterCard, converterCardParams);
 
         Button filesButton = new Button(this);
         filesButton.setText("Saved files  →");
