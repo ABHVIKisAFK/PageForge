@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/android-mediaprojection-capture
+      - fix/pageforge-ux-ocr-ai
   pull_request:
     paths:
       - "android-capture/**"
