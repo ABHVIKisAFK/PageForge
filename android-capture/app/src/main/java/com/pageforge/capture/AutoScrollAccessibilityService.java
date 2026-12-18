@@ -94,7 +94,8 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
         int rotation = display.getRotation();
 
         // Follow the device's current orientation:
-        // Use a broad 64%-screen flick path with a short 220ms finger-like gesture.\n        // portrait=down, upside-down portrait=up, landscape=left/right.
+        // Use a broad 64%-screen flick path with a short 220ms finger-like gesture.
+        // portrait=down, upside-down portrait=up, landscape=left/right.
         switch (rotation) {
             case SurfaceRotation.ROTATION_180:
                 startX = endX = metrics.widthPixels * 0.5f;
