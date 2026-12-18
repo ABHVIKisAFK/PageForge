@@ -70,7 +70,7 @@ jobs:
             'Lcom/pageforge/capture/PdfSnapPageActivity;' \
             'Lcom/pageforge/capture/OcrActivity;' \
             'Lcom/pageforge/capture/AiReaderActivity;' \
-            'Lcom/pageforge/capture/PageForgeStyle;' \\
+            'Lcom/pageforge/capture/PageForgeStyle;' \
             'Lcom/pageforge/capture/PageForgeApi;'
           do
             FOUND=false
