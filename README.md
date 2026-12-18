@@ -152,7 +152,7 @@ PageForge's AI backend is a Vercel serverless API. It exposes `/api/v1/ocr`, `/a
 To deploy the backend once:
 
 1. Import this GitHub repository into Vercel and set the project name to `pageforge-ai-api`.
-2. In Vercel Project Settings → Environment Variables, add `GROQ_API_KEY` using the existing Groq API key. Keep it server-side; never add it to Android source or app settings.
+2. In Vercel Project Settings → Environment Variables, add `GROK_API_KEY` using the existing Groq API key. Keep it server-side; never add it to Android source or app settings.
 3. Add `OCR_MODEL=qwen/qwen3.8-27b` and `GROQ_MODEL=openai/gpt-oss-20b` if you want to override the defaults.
 4. Deploy the project. Vercel automatically redeploys when the connected branch is updated.
 
