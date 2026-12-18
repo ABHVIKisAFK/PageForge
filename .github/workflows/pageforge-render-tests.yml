@@ -1,0 +1,33 @@
+name: PageForge Render AI service tests
+
+on:
+  push:
+    paths:
+      - "render-service/**"
+      - "render.yaml"
+      - ".github/workflows/pageforge-render-tests.yml"
+      - "android-capture/app/src/main/java/com/pageforge/capture/AiReaderActivity.java"
+      - "android-capture/app/src/main/java/com/pageforge/capture/MainActivity.java"
+  pull_request:
+    paths:
+      - "render-service/**"
+      - "render.yaml"
+      - ".github/workflows/pageforge-render-tests.yml"
+      - "android-capture/app/src/main/java/com/pageforge/capture/AiReaderActivity.java"
+      - "android-capture/app/src/main/java/com/pageforge/capture/MainActivity.java"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: render-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
