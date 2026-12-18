@@ -281,6 +281,7 @@ public class MainActivity extends Activity {
 
     private void returnHomeAfterSetting(){
         PageForgeStyle.applyBars(this);
+        sendBroadcast(new Intent(PillService.ACTION_THEME_CHANGED));
         showTab(0);
         Toast.makeText(this,"Setting updated. Returned to Home.",Toast.LENGTH_SHORT).show();
     }
