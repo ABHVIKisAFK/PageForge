@@ -102,7 +102,7 @@ public class MainActivity extends Activity {
         map.setTypeface(PageForgeStyle.typeface(this,Typeface.BOLD));
         preview.addView(map,params(10,0));
         content.addView(preview,params(0,22));
-        TextView dots=body("● ".repeat(step+1)+"○ ".repeat(titles.length-step-1));
+        StringBuilder progressDots=new StringBuilder(); for(int i=0;i<titles.length;i++) progressDots.append(i<=step?"● ":"○ "); TextView dots=body(progressDots.toString().trim());
         dots.setTextColor(ACCENT);
         content.addView(dots,params(0,18));
         Button next=button(step==titles.length-1?"Finish and open PageForge":"Continue",true);
