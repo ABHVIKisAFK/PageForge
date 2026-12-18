@@ -96,7 +96,7 @@ public class MainActivity extends Activity {
     private void buildCapture() {
         addEyebrow("WORKSPACE  /  CAPTURE");
         addTitle("Viewer capture");
-        addBody("Use the built-in scrolling controls with a document you are authorised to reproduce. Custom gesture recording is no longer part of the main workflow.");
+        addBody("Use the built-in scrolling controls with a document you are authorised to reproduce. Map a swipe once, then choose Default or My mapped scroll each time you extract.");
         LinearLayout c=card();
         c.addView(label("PERMISSION CHECK"));
         authorizationCheck=new CheckBox(this);
