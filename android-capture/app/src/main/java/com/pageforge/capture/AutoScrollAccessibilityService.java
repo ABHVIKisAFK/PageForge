@@ -34,6 +34,7 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean scrolling;
+    private boolean useMappedGesture;
     private boolean gestureInFlight;
     private boolean checkingScroll;
     private boolean scrollEventSeen;
@@ -50,12 +51,15 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
         Log.i(TAG, "Accessibility scroll service connected.");
     }
 
-    public static boolean startAutoScroll() {
+    public static boolean startAutoScroll() { return startAutoScroll(false); }
+
+    public static boolean startAutoScroll(boolean mapped) {
         AutoScrollAccessibilityService service = instance;
         if (service == null) return false;
         service.handler.removeCallbacks(service.scrollRunnable);
         service.handler.removeCallbacks(service.settleRunnable);
         service.scrolling = true;
+        service.useMappedGesture = mapped;
         service.gestureInFlight = false;
         service.checkingScroll = false;
         service.consecutiveNoScrolls = 0;
@@ -122,8 +126,8 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
 
         Path path = new Path();
         long gestureDuration = SWIPE_DURATION_MS;
-        String savedPoints = getSharedPreferences("pageforge", MODE_PRIVATE)
-                .getString("gesture_points", "");
+        String savedPoints = useMappedGesture ? getSharedPreferences("pageforge", MODE_PRIVATE)
+                .getString("gesture_points", "") : "";
         long savedDuration = getSharedPreferences("pageforge", MODE_PRIVATE)
                 .getLong("gesture_duration", SWIPE_DURATION_MS);
         boolean customGestureLoaded = false;
