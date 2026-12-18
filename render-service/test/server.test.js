@@ -93,12 +93,15 @@ test("per-IP rate limit blocks the ninth request in a minute", async () => {
   await withServer({ env: configuredEnv, fetchImpl: async () => {
     throw new Error("Groq should not be called for an invalid request");
   } }, async base => {
-    const send = () => fetch(base + "/v1/chat", {
+    const send = spoof => fetch(base + "/v1/chat", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: {
+        "content-type": "application/json",
+        "x-forwarded-for": spoof + ", stable-client"
+      },
       body: JSON.stringify({ question: "", documentText: "text" })
     });
-    for (let i = 0; i < 8; i++) assert.equal((await send()).status, 400);
-    assert.equal((await send()).status, 429);
+    for (let i = 0; i < 8; i++) assert.equal((await send("changing-spoof-" + i)).status, 400);
+    assert.equal((await send("another-spoof")).status, 429);
   });
 });
