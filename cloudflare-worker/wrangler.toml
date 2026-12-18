@@ -4,6 +4,7 @@ compatibility_date = "2026-12-18"
 
 [vars]
 GROQ_MODEL = "openai/gpt-oss-20b"
+GROQ_VISION_MODEL = "qwen/qwen3.8-27b"
 
 [[ratelimits]]
 name = "AI_LIMITER"
