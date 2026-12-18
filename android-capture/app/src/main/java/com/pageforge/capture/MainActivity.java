@@ -22,8 +22,14 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 public class MainActivity extends Activity {
-    private static final int BG = Color.rgb(255,248,242), TEXT = Color.rgb(48,37,29);
-    private static final int MUTED = Color.rgb(126,108,94), ACCENT = Color.rgb(230,103,37);
+    private static final int ACCENT = Color.rgb(230,103,37);
+    private int bg(){return darkMode()?Color.rgb(25,25,27):Color.rgb(255,248,242);}
+    private int surface(){return darkMode()?Color.rgb(38,38,41):Color.WHITE;}
+    private int textColor(){return darkMode()?Color.rgb(245,240,235):Color.rgb(48,37,29);}
+    private int mutedColor(){return darkMode()?Color.rgb(190,180,170):Color.rgb(126,108,94);}
+    private boolean darkMode(){return getSharedPreferences("pageforge",MODE_PRIVATE).getBoolean("dark_mode",false);}
+    private float fontScale(){return getSharedPreferences("pageforge",MODE_PRIVATE).getFloat("font_scale",1.0f);}
+    private int font(int base){return Math.round(base*fontScale());}
     private LinearLayout root, content, nav;
     private CheckBox authorizationCheck;
     private TextView statusText;
@@ -31,13 +37,12 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().setStatusBarColor(BG);
-        getWindow().setNavigationBarColor(BG);
+        getWindow().setStatusBarColor(bg());
+        getWindow().setNavigationBarColor(bg());
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{Color.rgb(255,249,244),Color.rgb(255,241,229),Color.rgb(255,248,242)}));
+        root.setBackgroundColor(bg());
         content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         ScrollView scroll = new ScrollView(this);
@@ -46,7 +51,7 @@ public class MainActivity extends Activity {
         nav = new LinearLayout(this);
         nav.setOrientation(LinearLayout.HORIZONTAL);
         nav.setPadding(dp(8),dp(8),dp(8),dp(8));
-        nav.setBackgroundColor(Color.WHITE);
+        nav.setBackgroundColor(surface());
         root.addView(nav,new LinearLayout.LayoutParams(-1,dp(58)));
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1f));
         setContentView(root);
@@ -131,7 +136,20 @@ public class MainActivity extends Activity {
     private void buildSettings() {
         addEyebrow("PAGEFORGE  /  SETTINGS");
         addTitle("Preferences");
-        addBody("Manage the permissions and behaviour used by PageForge.");
+        addBody("Manage the permissions, appearance and behaviour used by PageForge.");
+        addCard("APPEARANCE", "Switch between the warm light theme and a low-glare dark theme.", darkMode()?"Use light theme":"Use dark theme", () -> {
+            getSharedPreferences("pageforge",MODE_PRIVATE).edit().putBoolean("dark_mode",!darkMode()).apply();
+            recreate();
+        });
+        addCard("FONT SIZE", "Current text scale: "+Math.round(fontScale()*100)+"%. Choose a comfortable reading size.", "Increase text size", () -> {
+            float next=fontScale()>=1.25f?0.9f:fontScale()+0.1f;
+            getSharedPreferences("pageforge",MODE_PRIVATE).edit().putFloat("font_scale",next).apply();
+            recreate();
+        });
+        addCard("RESET DISPLAY", "Return the app to its default font size and light appearance.", "Reset appearance", () -> {
+            getSharedPreferences("pageforge",MODE_PRIVATE).edit().putBoolean("dark_mode",false).putFloat("font_scale",1.0f).apply();
+            recreate();
+        });
         addCard("ACCESSIBILITY","Enable or disable the auto-scroll service in Android settings.","Accessibility settings",()->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         addCard("DISPLAY OVER OTHER APPS","Required for the floating capture controls.","Overlay permission",()->{
             Intent i=new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:"+getPackageName()));
@@ -149,33 +167,33 @@ public class MainActivity extends Activity {
             final int target=i;
             TextView item=new TextView(this);
             item.setText(labels[i]);
-            item.setTextSize(11);
+            item.setTextSize(font(11));
             item.setGravity(Gravity.CENTER);
             item.setTypeface(Typeface.create("sans-serif",i==selectedTab?Typeface.BOLD:Typeface.NORMAL));
-            item.setTextColor(i==selectedTab?ACCENT:MUTED);
-            item.setBackground(round(i==selectedTab?Color.rgb(255,239,226):Color.TRANSPARENT,dp(13)));
+            item.setTextColor(i==selectedTab?ACCENT:mutedColor());
+            item.setBackground(round(i==selectedTab?(darkMode()?Color.rgb(75,48,35):Color.rgb(255,239,226)):Color.TRANSPARENT,dp(13)));
             item.setOnClickListener(v->showTab(target));
             nav.addView(item,new LinearLayout.LayoutParams(0,-1,1f));
         }
     }
 
     private void addEyebrow(String s){ TextView v=label(s); v.setLetterSpacing(.08f); content.addView(v); }
-    private void addTitle(String s){ TextView v=new TextView(this); v.setText(s); v.setTextSize(29); v.setTextColor(TEXT); v.setTypeface(Typeface.create("sans-serif",Typeface.BOLD)); v.setLineSpacing(0,.98f); LinearLayout.LayoutParams p=params(0,8); content.addView(v,p); }
+    private void addTitle(String s){ TextView v=new TextView(this); v.setText(s); v.setTextSize(font(29)); v.setTextColor(textColor()); v.setTypeface(Typeface.create("sans-serif",Typeface.BOLD)); v.setLineSpacing(0,.98f); LinearLayout.LayoutParams p=params(0,8); content.addView(v,p); }
     private void addBody(String s){ TextView v=body(s); content.addView(v,params(0,16)); }
-    private TextView label(String s){ TextView v=new TextView(this); v.setText(s); v.setTextSize(11); v.setTextColor(ACCENT); v.setTypeface(Typeface.DEFAULT,Typeface.BOLD); return v; }
-    private TextView body(String s){ TextView v=new TextView(this); v.setText(s); v.setTextSize(14); v.setTextColor(MUTED); v.setLineSpacing(dp(3),1f); return v; }
+    private TextView label(String s){ TextView v=new TextView(this); v.setText(s); v.setTextSize(font(11)); v.setTextColor(ACCENT); v.setTypeface(Typeface.DEFAULT,Typeface.BOLD); return v; }
+    private TextView body(String s){ TextView v=new TextView(this); v.setText(s); v.setTextSize(font(14)); v.setTextColor(mutedColor()); v.setLineSpacing(dp(3),1f); return v; }
 
     private void addCard(String heading,String detail,String action,Runnable click) {
         LinearLayout c=card(); c.addView(label(heading));
         TextView d=body(detail); c.addView(d,params(0,12));
-        Button b=new Button(this); b.setText(action+"  →"); b.setAllCaps(false); b.setTextSize(14); b.setTextColor(Color.WHITE);
+        Button b=new Button(this); b.setText(action+"  →"); b.setAllCaps(false); b.setTextSize(font(14)); b.setTextColor(Color.WHITE);
         b.setTypeface(Typeface.DEFAULT,Typeface.BOLD); b.setBackground(round(Color.rgb(226,91,31),dp(14)));
         b.setOnClickListener(v->click.run()); c.addView(b,new LinearLayout.LayoutParams(-1,dp(48)));
         content.addView(c,params(0,14));
     }
 
-    private LinearLayout card(){ LinearLayout c=new LinearLayout(this); c.setOrientation(LinearLayout.VERTICAL); c.setPadding(dp(17),dp(17),dp(17),dp(17)); c.setBackground(round(Color.WHITE,dp(18))); return c; }
-    private GradientDrawable round(int color,int radius){ GradientDrawable d=new GradientDrawable(); d.setColor(color); d.setCornerRadius(radius); d.setStroke(dp(1),Color.rgb(245,232,220)); return d; }
+    private LinearLayout card(){ LinearLayout c=new LinearLayout(this); c.setOrientation(LinearLayout.VERTICAL); c.setPadding(dp(17),dp(17),dp(17),dp(17)); c.setBackground(round(surface(),dp(18))); return c; }
+    private GradientDrawable round(int color,int radius){ GradientDrawable d=new GradientDrawable(); d.setColor(color); d.setCornerRadius(radius); d.setStroke(dp(1),darkMode()?Color.rgb(65,58,53):Color.rgb(245,232,220)); return d; }
     private LinearLayout.LayoutParams params(int top,int bottom){ LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=dp(top); p.bottomMargin=dp(bottom); return p; }
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
 
