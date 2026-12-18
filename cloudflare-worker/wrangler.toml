@@ -1,0 +1,11 @@
+name = "pageforge-ai"
+main = "src/index.js"
+compatibility_date = "2026-12-18"
+
+[vars]
+GROQ_MODEL = "llama-3.3-70b-versatile"
+
+[[ratelimits]]
+name = "AI_LIMITER"
+namespace_id = "1001"
+simple = { limit = 8, period = 60 }
