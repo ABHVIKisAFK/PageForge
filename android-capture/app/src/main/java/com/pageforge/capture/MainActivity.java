@@ -149,7 +149,7 @@ public class MainActivity extends Activity {
             recreate();
         });
         addCard("RESET DISPLAY", "Return the app to its default font size and light appearance.", "Reset appearance", () -> {
-            getSharedPreferences("pageforge",MODE_PRIVATE).edit().putBoolean("dark_mode",false).putFloat("font_scale",1.0f).apply();
+            getSharedPreferences("pageforge",MODE_PRIVATE).edit().putBoolean("dark_mode",false).putFloat("font_scale",1.0f).putString("font_family","sans-serif").apply();
             recreate();
         });
         addCard("ACCESSIBILITY","Enable or disable the auto-scroll service in Android settings.","Accessibility settings",()->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
@@ -189,7 +189,7 @@ public class MainActivity extends Activity {
         LinearLayout c=card(); c.addView(label(heading));
         TextView d=body(detail); c.addView(d,params(0,12));
         Button b=new Button(this); b.setText(action+"  →"); b.setAllCaps(false); b.setTextSize(font(14)); b.setTextColor(Color.WHITE);
-        b.setTypeface(Typeface.DEFAULT,Typeface.BOLD); b.setBackground(round(Color.rgb(226,91,31),dp(14)));
+        b.setTypeface(PageForgeStyle.typeface(this,Typeface.BOLD)); b.setBackground(round(Color.rgb(226,91,31),dp(14)));
         b.setOnClickListener(v->click.run()); c.addView(b,new LinearLayout.LayoutParams(-1,dp(48)));
         content.addView(c,params(0,14));
     }
