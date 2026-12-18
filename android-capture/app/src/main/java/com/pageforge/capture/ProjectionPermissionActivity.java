@@ -39,6 +39,12 @@ public class ProjectionPermissionActivity extends Activity {
                 }).show();
     }
 
+    private void requestCapture(){
+        MediaProjectionManager manager=(MediaProjectionManager)getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+        if(manager==null){Toast.makeText(this,"Android screen capture is unavailable.",Toast.LENGTH_LONG).show();finish();return;}
+        startActivityForResult(manager.createScreenCaptureIntent(),REQUEST_CAPTURE);
+    }
+
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
