@@ -98,7 +98,7 @@ public class MainActivity extends Activity {
         authorizationCheck.setButtonTintList(ColorStateList.valueOf(ACCENT));
         c.addView(authorizationCheck);
         content.addView(c,params(0,14));
-        addCard("AUTO-SCROLL ACCESS","Enable PageForge's accessibility service to replay the saved gesture in the foreground viewer.","Accessibility settings",()->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        addCard("AUTO-SCROLL ACCESS","Enable PageForge's accessibility service for the built-in automatic scrolling controls.","Accessibility settings",()->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         addCard("FLOATING CONTROLS","Enable the extraction controls after confirming permission.","Enable extraction tool",()->enablePill());
         statusText=body("Capture status and permission guidance will appear here.");
         content.addView(statusText,params(0,12));
