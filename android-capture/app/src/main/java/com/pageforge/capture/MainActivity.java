@@ -48,8 +48,7 @@ public class MainActivity extends Activity {
         nav.setOrientation(LinearLayout.HORIZONTAL);
         nav.setPadding(dp(8),dp(8),dp(8),dp(8));
         nav.setBackgroundColor(Color.WHITE);
-        root.addView(nav,new LinearLayout.LayoutParams(-1,dp(66)));
-        setContentView(root);
+        root.addView(nav,new LinearLayout.LayoutParams(-1,dp(58)));\n        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1f));\n        setContentView(root);
         showTab(0);
     }
 
@@ -92,7 +91,6 @@ public class MainActivity extends Activity {
         authorizationCheck.setButtonTintList(ColorStateList.valueOf(ACCENT));
         c.addView(authorizationCheck);
         content.addView(c,params(0,14));
-        addCard("GESTURE PROFILE","Record a swipe in a separate test area. It will not touch or scroll your document.","Open gesture recorder",()->startActivity(new Intent(this,GestureRecorderActivity.class)));
         addCard("AUTO-SCROLL ACCESS","Enable PageForge's accessibility service to replay the saved gesture in the foreground viewer.","Accessibility settings",()->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         addCard("FLOATING CONTROLS","Enable the extraction controls after confirming permission.","Enable extraction tool",()->enablePill());
         statusText=body("Capture status and permission guidance will appear here.");
@@ -119,7 +117,6 @@ public class MainActivity extends Activity {
         addTitle("Preferences");
         addBody("Manage the permissions and behaviour used by PageForge.");
         addCard("ACCESSIBILITY","Enable or disable the auto-scroll service in Android settings.","Accessibility settings",()->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
-        addCard("GESTURE RECORDER","Create, replay and save a custom swipe profile without opening a document.","Configure gesture",()->startActivity(new Intent(this,GestureRecorderActivity.class)));
         addCard("DISPLAY OVER OTHER APPS","Required for the floating capture controls.","Overlay permission",()->{
             Intent i=new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:"+getPackageName()));
             startActivity(i);
