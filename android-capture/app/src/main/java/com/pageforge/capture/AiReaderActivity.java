@@ -100,27 +100,38 @@ public class AiReaderActivity extends Activity {
 
     private String request(String url,String q,String context)throws Exception{
         HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
-        c.setRequestMethod("POST");c.setConnectTimeout(15000);c.setReadTimeout(45000);c.setDoOutput(true);
-        c.setRequestProperty("Content-Type","application/json; charset=utf-8");
-        JSONObject body=new JSONObject();body.put("question",q);body.put("documentText",context);
-        try(OutputStream out=c.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}
-        int code=c.getResponseCode();InputStream stream=code>=200&&code<300?c.getInputStream():c.getErrorStream();
-        StringBuilder raw=new StringBuilder();try(BufferedReader r=new BufferedReader(new InputStreamReader(stream,StandardCharsets.UTF_8))){String line;while((line=r.readLine())!=null)raw.append(line);}
-        JSONObject data=new JSONObject(raw.toString());
-        if(code<200||code>=300)throw new Exception(data.optString("error","AI service error ("+code+")"));
-        String provider=data.optString("provider","unknown");String label="gemini".equalsIgnoreCase(provider)?"Gemini":"groq".equalsIgnoreCase(provider)?"Groq fallback":"AI";return "["+label+"]\n"+data.optString("answer","No answer returned.");
+        try {
+            c.setRequestMethod("POST");c.setConnectTimeout(15000);c.setReadTimeout(45000);c.setDoOutput(true);
+            c.setRequestProperty("Content-Type","application/json; charset=utf-8");
+            JSONObject body=new JSONObject();body.put("question",q);body.put("documentText",context);
+            try(OutputStream out=c.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}
+            int code=c.getResponseCode();InputStream stream=code>=200&&code<300?c.getInputStream():c.getErrorStream();
+            if(stream==null)throw new Exception("AI service returned an empty response ("+code+").");
+            StringBuilder raw=new StringBuilder();try(BufferedReader r=new BufferedReader(new InputStreamReader(stream,StandardCharsets.UTF_8))){String line;while((line=r.readLine())!=null)raw.append(line);}
+            JSONObject data=new JSONObject(raw.toString());
+            if(code<200||code>=300)throw new Exception(data.optString("error","AI service error ("+code+")"));
+            String provider=data.optString("provider","unknown");
+            String label="gemini".equalsIgnoreCase(provider)?"Gemini":"groq".equalsIgnoreCase(provider)?"Groq fallback":"AI";
+            return "["+label+"]\\n"+data.optString("answer","No answer returned.");
+        } finally {
+            c.disconnect();
+        }
     }
 
     private String selectRelevantPages(String text,String question,int max){
-        String[] pages=text.split("(?=\\[Page \\d+\\])");
-        String[] words=question.toLowerCase(java.util.Locale.ROOT).split("[^\\p{L}\\p{N}]+");
+        String[] pages=text.split("(?=(?:\\\\[Page\\\\s+\\\\d+\\\\]|##\\\\s+Page\\\\s+\\\\d+))");
+        String[] words=question.toLowerCase(java.util.Locale.ROOT).split("[^\\\\p{L}\\\\p{N}]+");
         java.util.ArrayList<String> ranked=new java.util.ArrayList<>();
         java.util.ArrayList<Integer> scores=new java.util.ArrayList<>();
         for(String page:pages){String lower=page.toLowerCase(java.util.Locale.ROOT);int score=0;for(String word:words)if(word.length()>2&&lower.contains(word))score++;ranked.add(page);scores.add(score);}
         java.util.ArrayList<Integer> order=new java.util.ArrayList<>();for(int i=0;i<ranked.size();i++)order.add(i);
         java.util.Collections.sort(order,(a,b)->Integer.compare(scores.get(b),scores.get(a)));
+        java.util.ArrayList<Integer> selected=new java.util.ArrayList<>();
+        int length=0;
+        for(int index:order){int pageLength=ranked.get(index).length();if(length+pageLength>max)continue;selected.add(index);length+=pageLength;}
+        java.util.Collections.sort(selected);
         StringBuilder out=new StringBuilder();
-        for(int index:order){String page=ranked.get(index);if(out.length()+page.length()>max)continue;if(out.length()>0)out.append("\n");out.append(page);}
+        for(int index:selected){if(out.length()>0)out.append("\\n");out.append(ranked.get(index));}
         return out.length()==0?text.substring(0,Math.min(max,text.length())):out.toString();
     }
 
