@@ -1,7 +1,8 @@
 import { allowRequest, geminiVisionOcr, groqCompletion, sendJson } from "../../lib/ai.js";
 
 export const config = {
-  api: { bodyParser: { sizeLimit: "4mb" } }
+  api: { bodyParser: { sizeLimit: "4mb" } },
+  maxDuration: 30
 };
 
 export default async function handler(req, res) {
@@ -10,7 +11,8 @@ export default async function handler(req, res) {
     return sendJson(res, 405, { error: "Use POST for OCR." });
   }
   if (!allowRequest(req)) {
-    return sendJson(res, 429, { error: "Too many requests. Wait a minute and try again." });
+    res.setHeader("retry-after", "60");
+    return sendJson(res, 429, { error: "OCR request limit reached. PageForge will retry after the limit resets." });
   }
 
   const image = typeof req.body?.image === "string" ? req.body.image : "";
@@ -41,7 +43,11 @@ export default async function handler(req, res) {
           });
           return sendJson(res, 200, { text, model: process.env.OCR_MODEL || "qwen/qwen3.8-27b", provider: "groq", fallback: "gemini" });
         } catch (groqError) {
-          throw new Error("Gemini OCR and Groq fallback both failed: " + (geminiError.message || "") + " " + (groqError.message || ""));
+          const error = new Error("Gemini OCR and Groq fallback both failed: " +
+            (geminiError.message || "Gemini unavailable.") + " " +
+            (groqError.message || "Groq unavailable."));
+          error.status = geminiError.status === 429 || groqError.status === 429 ? 429 : 502;
+          throw error;
         }
       }
     }
