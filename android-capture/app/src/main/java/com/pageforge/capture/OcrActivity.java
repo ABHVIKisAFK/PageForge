@@ -2,6 +2,10 @@ package com.pageforge.capture;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.database.Cursor;
+import android.provider.OpenableColumns;
+import java.io.File;
+import java.io.FileOutputStream;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.util.Base64;
@@ -41,6 +45,7 @@ import org.json.JSONObject;
 
 public class OcrActivity extends Activity {
     private static final int PICK_DOCUMENT = 7301;
+    private static final int PICK_OCR_FONT = 7302;
     private static final int MAX_PDF_PAGES = 1000;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -66,6 +71,9 @@ public class OcrActivity extends Activity {
         source=text("No document selected.",13,0xff7e6c5e,false);
         Button choose=button("Choose PDF or image",false);
         sourceCard.addView(choose,wrap()); LinearLayout.LayoutParams sp=wrap();sp.topMargin=dp(9);sourceCard.addView(source,sp);
+        Button fontChoose=button("Change OCR text font (.TTF / .OTF)",false);
+        LinearLayout.LayoutParams fp=wrap();fp.topMargin=dp(9);sourceCard.addView(fontChoose,fp);
+        fontChoose.setOnClickListener(v->pickOcrFont());
         choose.setOnClickListener(v->pick());
         root.addView(sourceCard,withBottom(12));
         runButton=button("Extract text",true); root.addView(runButton,withBottom(10));
@@ -75,6 +83,7 @@ public class OcrActivity extends Activity {
         LinearLayout preview=card();
         preview.addView(text("EXTRACTED TEXT",10,0xffe66725,true),wrap());
         result=text("Your extracted text will appear here.",13,0xff30251d,false);
+        applyOcrFont();
         LinearLayout.LayoutParams rp=wrap();rp.topMargin=dp(10);preview.addView(result,rp);
         previewScroll.addView(preview);
         root.addView(previewScroll,new LinearLayout.LayoutParams(-1,0,1f));
@@ -94,8 +103,42 @@ public class OcrActivity extends Activity {
         startActivityForResult(i,PICK_DOCUMENT);
     }
 
+
+    private void pickOcrFont() {
+        Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);intent.setType("*/*");
+        intent.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"font/ttf","font/otf","application/x-font-ttf","application/x-font-opentype","application/octet-stream"});
+        startActivityForResult(intent,PICK_OCR_FONT);
+    }
+
+    private void applyOcrFont() {
+        String path=getSharedPreferences("pageforge",MODE_PRIVATE).getString("ocr_font_path","");
+        if(path.isEmpty())return;
+        try { result.setTypeface(android.graphics.Typeface.createFromFile(path)); }
+        catch(RuntimeException ignored) { result.setTypeface(PageForgeStyle.typeface(this,0)); }
+    }
+
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
         super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode==PICK_OCR_FONT && resultCode==RESULT_OK && data!=null && data.getData()!=null) {
+            try {
+                Uri uri=data.getData();String name="ocr-font.ttf";
+                try(Cursor cursor=getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)) {
+                    if(cursor!=null&&cursor.moveToFirst()&&cursor.getString(0)!=null)name=cursor.getString(0);
+                }
+                String lower=name.toLowerCase(java.util.Locale.ROOT);
+                if(!lower.endsWith(".ttf")&&!lower.endsWith(".otf"))throw new IllegalArgumentException("Choose a .ttf or .otf file.");
+                File target=new File(getFilesDir(),"ocr-font"+(lower.endsWith(".otf")?".otf":".ttf"));
+                try(InputStream in=getContentResolver().openInputStream(uri);FileOutputStream out=new FileOutputStream(target)) {
+                    if(in==null)throw new IllegalStateException("Could not read font file.");
+                    byte[] buffer=new byte[8192];int n;while((n=in.read(buffer))!=-1)out.write(buffer,0,n);
+                }
+                android.graphics.Typeface.createFromFile(target);
+                getSharedPreferences("pageforge",MODE_PRIVATE).edit().putString("ocr_font_path",target.getAbsolutePath()).apply();
+                applyOcrFont();status.setText("Custom OCR text font applied.");
+            } catch(Exception error) { Toast.makeText(this,"Could not load font: "+error.getMessage(),Toast.LENGTH_LONG).show(); }
+            return;
+        }
         if(requestCode==PICK_DOCUMENT && resultCode==RESULT_OK && data!=null && data.getData()!=null) {
             selected=data.getData();
             try { getContentResolver().takePersistableUriPermission(selected,Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch(Exception ignored) {}
