@@ -2,7 +2,7 @@ import { allowRequest, geminiVisionOcr, groqCompletion, sendJson } from "../../l
 
 export const config = {
   api: { bodyParser: { sizeLimit: "4mb" } },
-  maxDuration: 30
+  maxDuration: 60
 };
 
 export default async function handler(req, res) {
@@ -31,12 +31,13 @@ export default async function handler(req, res) {
         try {
           const text = await groqCompletion({
             model: process.env.OCR_MODEL || "qwen/qwen3.8-27b",
+            timeoutMs: 45_000,
             temperature: 0.1,
             maxTokens: 3500,
             messages: [
-              { role: "system", content: "You are a high-accuracy OCR engine. Transcribe all visible text exactly, including handwriting, textbook print, equations, headings and tables. Preserve reading order, line breaks, bullets and symbols. Do not summarise or correct spelling. Mark unreadable spans as [unclear]. Return only the transcription." },
+              { role: "system", content: "You are a document OCR and layout reconstruction engine. Transcribe the complete page exactly and return clean Markdown, not a plain-text blob. Detect headings, paragraphs, columns, numbered and bulleted lists, tables, equations, captions, footnotes and handwritten annotations. Preserve normal reading order and keep handwriting in its visual position. Use Markdown headings, lists and tables only when supported by the page layout. Preserve spelling, punctuation and symbols. Do not summarise, rewrite, autocorrect or invent text. Mark genuinely unreadable spans as [unclear]." },
               { role: "user", content: [
-                { type: "text", text: "Transcribe this complete page, including handwritten and printed content." },
+                { type: "text", text: "Read the whole page, including handwriting and printed text. Reconstruct its visible structure in Markdown while keeping every word faithful to the source." },
                 { type: "image_url", image_url: { url: image } }
               ] }
             ]
@@ -53,12 +54,13 @@ export default async function handler(req, res) {
     }
     const text = await groqCompletion({
       model: process.env.OCR_MODEL || "qwen/qwen3.8-27b",
+      timeoutMs: 45_000,
       temperature: 0.1,
       maxTokens: 3500,
       messages: [
-        { role: "system", content: "You are a high-accuracy OCR engine. Transcribe all visible text from the supplied document page exactly. Prioritise handwritten notes, cursive writing, textbook pages, equations, headings and tables. Preserve paragraph order, line breaks, bullets, symbols and page structure. Do not summarise, explain, correct spelling, or invent unreadable words. Mark genuinely unreadable short spans as [unclear]. Return only the transcription." },
+        { role: "system", content: "You are a document OCR and layout reconstruction engine. Transcribe the entire page exactly and return clean Markdown. Identify headings, paragraphs, columns, numbered and bulleted lists, tables, equations, captions, footnotes and handwritten annotations. Preserve the page's reading order and keep handwriting in its visual position. Use Markdown headings, lists and tables only when the page supports them. Preserve spelling, punctuation and symbols. Do not summarise, rewrite, autocorrect or invent text. Mark genuinely unreadable spans as [unclear]." },
         { role: "user", content: [
-          { type: "text", text: "Transcribe this complete page. Include handwritten and printed content." },
+          { type: "text", text: "Read the whole page, including handwriting and printed text. Reconstruct its visible structure in Markdown without omitting or changing words." },
           { type: "image_url", image_url: { url: image } }
         ] }
       ]
