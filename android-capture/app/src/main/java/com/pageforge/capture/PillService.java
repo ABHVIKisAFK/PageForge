@@ -79,12 +79,15 @@ public class PillService extends Service {
         container.addView(label);
 
         actionButton = new TextView(this);
-        actionButton.setTextColor(Color.rgb(166, 65, 23));
+        actionButton.setTextColor(PageForgeStyle.primaryText(this));
         actionButton.setTextSize(13);
         actionButton.setTypeface(appFont(true));
         actionButton.setPadding(dp(16), dp(9), dp(16), dp(9));
         GradientDrawable actionBg = new GradientDrawable();
-        actionBg.setColors(new int[]{Color.rgb(255, 249, 242), Color.rgb(255, 226, 202)});
+        actionBg.setColors(PageForgeStyle.dark(this)
+                ? new int[]{Color.rgb(54, 49, 46), Color.rgb(38, 36, 35)}
+                : new int[]{Color.rgb(255, 249, 242), Color.rgb(255, 226, 202)});
+        actionBg.setStroke(dp(1),PageForgeStyle.stroke(this));
         actionBg.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
         actionBg.setCornerRadius(dp(24));
         actionButton.setBackground(actionBg);
@@ -159,13 +162,16 @@ public class PillService extends Service {
             actionButton.setContentDescription(capturing
                     ? "Stop PageForge capture" : "Start PageForge capture");
             GradientDrawable bg = new GradientDrawable();
-            bg.setColors(capturing
-                    ? new int[]{Color.rgb(255, 225, 207), Color.rgb(255, 205, 177)}
-                    : new int[]{Color.rgb(255, 249, 242), Color.rgb(255, 226, 202)});
+            bg.setColors(PageForgeStyle.dark(this)
+                    ? (capturing ? new int[]{Color.rgb(75, 47, 36), Color.rgb(55, 39, 33)}
+                            : new int[]{Color.rgb(54, 49, 46), Color.rgb(38, 36, 35)})
+                    : (capturing ? new int[]{Color.rgb(255, 225, 207), Color.rgb(255, 205, 177)}
+                            : new int[]{Color.rgb(255, 249, 242), Color.rgb(255, 226, 202)}));
+            bg.setStroke(dp(1),PageForgeStyle.stroke(this));
             bg.setOrientation(GradientDrawable.Orientation.LEFT_RIGHT);
             bg.setCornerRadius(dp(24));
             actionButton.setBackground(bg);
-            actionButton.setTextColor(Color.rgb(166, 65, 23));
+            actionButton.setTextColor(PageForgeStyle.primaryText(this));
         }
         NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (manager != null) manager.notify(NOTIFICATION_ID, buildNotification());
