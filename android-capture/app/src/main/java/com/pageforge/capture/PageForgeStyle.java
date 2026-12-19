@@ -22,6 +22,12 @@ final class PageForgeStyle {
     }
     static Typeface typeface(Context c, int style) {
         String family=fontFamily(c);
+        if ("custom".equals(family)) {
+            String path=c.getSharedPreferences("pageforge",Context.MODE_PRIVATE).getString("custom_font_path","");
+            try { if (!path.isEmpty()) return Typeface.create(Typeface.createFromFile(path),style); }
+            catch (RuntimeException ignored) {}
+            return Typeface.create("sans-serif",style);
+        }
         if ("hubhead".equals(family)) {
             try { return Typeface.create(Typeface.createFromAsset(c.getAssets(), "fonts/hubhead.otf"), style); }
             catch (RuntimeException missing) { return Typeface.create("sans-serif", style); }
@@ -30,6 +36,7 @@ final class PageForgeStyle {
     }
     static String fontFamilyLabel(Context c) {
         String family=fontFamily(c);
+        if ("custom".equals(family)) return "Custom font";
         if ("hubhead".equals(family)) return "Hubhead";
         if ("serif".equals(family)) return "Serif";
         if ("monospace".equals(family)) return "Monospace";
