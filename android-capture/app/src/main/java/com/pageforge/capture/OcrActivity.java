@@ -169,7 +169,6 @@ public class OcrActivity extends Activity {
 
 
     private String requestAiOcr(Bitmap bitmap){
-        HttpURLConnection connection=null;
         try {
             Bitmap scaled=bitmap;
             int max=1800;
@@ -188,17 +187,32 @@ public class OcrActivity extends Activity {
             if(bytes.size()>2700000)return null;
             String encoded=Base64.encodeToString(bytes.toByteArray(),Base64.NO_WRAP);
             JSONObject body=new JSONObject();body.put("image","data:image/jpeg;base64,"+encoded);body.put("mimeType","image/jpeg");
-            connection=(HttpURLConnection)new URL(PageForgeApi.OCR_URL).openConnection();
-            connection.setRequestMethod("POST");connection.setConnectTimeout(15000);connection.setReadTimeout(35000);connection.setDoOutput(true);
-            connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
-            try(OutputStream out=connection.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}
-            int code=connection.getResponseCode();InputStream stream=code>=200&&code<300?connection.getInputStream():connection.getErrorStream();
-            if(stream==null)return null;
-            StringBuilder raw=new StringBuilder();try(BufferedReader reader=new BufferedReader(new InputStreamReader(stream,StandardCharsets.UTF_8))){String line;while((line=reader.readLine())!=null)raw.append(line);}
-            if(code<200||code>=300){android.util.Log.w("PageForgeOCR","AI OCR unavailable ("+code+"): "+raw);return null;}
-            return new JSONObject(raw.toString()).optString("text",null);
+            for(int attempt=0;attempt<2;attempt++){
+                HttpURLConnection connection=null;
+                try {
+                    connection=(HttpURLConnection)new URL(PageForgeApi.OCR_URL).openConnection();
+                    connection.setRequestMethod("POST");connection.setConnectTimeout(15000);connection.setReadTimeout(35000);connection.setDoOutput(true);
+                    connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
+                    try(OutputStream out=connection.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}
+                    int code=connection.getResponseCode();
+                    if(code==429&&attempt==0){
+                        int retrySeconds=60;
+                        try{String header=connection.getHeaderField("Retry-After");if(header!=null)retrySeconds=Math.max(1,Math.min(60,Integer.parseInt(header.trim())));}catch(Exception ignored){}
+                        android.util.Log.i("PageForgeOCR","OCR rate limit reached; retrying after "+retrySeconds+" seconds.");
+                        Thread.sleep(retrySeconds*1000L);
+                        continue;
+                    }
+                    InputStream stream=code>=200&&code<300?connection.getInputStream():connection.getErrorStream();
+                    if(stream==null)return null;
+                    StringBuilder raw=new StringBuilder();try(BufferedReader reader=new BufferedReader(new InputStreamReader(stream,StandardCharsets.UTF_8))){String line;while((line=reader.readLine())!=null)raw.append(line);}
+                    if(code<200||code>=300){android.util.Log.w("PageForgeOCR","AI OCR unavailable ("+code+"): "+raw);return null;}
+                    return new JSONObject(raw.toString()).optString("text",null);
+                } finally {
+                    if(connection!=null)connection.disconnect();
+                }
+            }
+            return null;
         } catch(Exception error){android.util.Log.w("PageForgeOCR","AI OCR failed; using on-device OCR.",error);return null;}
-        finally{if(connection!=null)connection.disconnect();}
     }
 
     @Override protected void onDestroy(){super.onDestroy();worker.shutdownNow();}
