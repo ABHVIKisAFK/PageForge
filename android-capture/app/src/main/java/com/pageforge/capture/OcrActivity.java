@@ -199,6 +199,7 @@ public class OcrActivity extends Activity {
                         int retrySeconds=60;
                         try{String header=connection.getHeaderField("Retry-After");if(header!=null)retrySeconds=Math.max(1,Math.min(60,Integer.parseInt(header.trim())));}catch(Exception ignored){}
                         android.util.Log.i("PageForgeOCR","OCR rate limit reached; retrying after "+retrySeconds+" seconds.");
+                        main.post(()->status.setText("AI is busy. Waiting briefly before retrying this page…"));
                         connection.disconnect();
                         connection=null;
                         Thread.sleep(retrySeconds*1000L);
