@@ -41,7 +41,7 @@ export default async function handler(req, res) {
               ] }
             ]
           });
-          return sendJson(res, 200, { text, model: process.env.OCR_MODEL || "qwen/qwen3.8-27b", provider: "groq", fallback: "gemini" });
+          return sendJson(res, 200, { text, model: process.env.OCR_MODEL || "qwen/qwen3.8-27b", provider: "groq", fallback: "groq" });
         } catch (groqError) {
           const error = new Error("Gemini OCR and Groq fallback both failed: " +
             (geminiError.message || "Gemini unavailable.") + " " +
