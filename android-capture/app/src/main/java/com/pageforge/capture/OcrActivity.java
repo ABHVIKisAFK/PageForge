@@ -1,6 +1,7 @@
 package com.pageforge.capture;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.database.Cursor;
 import android.provider.OpenableColumns;
@@ -25,6 +26,7 @@ import android.os.ParcelFileDescriptor;
 import android.graphics.pdf.PdfRenderer;
 import android.view.View;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -93,8 +95,11 @@ public class OcrActivity extends Activity {
         LinearLayout.LayoutParams rp=wrap();rp.topMargin=dp(10);preview.addView(result,rp);
         previewScroll.addView(preview);
         root.addView(previewScroll,new LinearLayout.LayoutParams(-1,0,1f));
-        Button exportStyled=button("Export OCR text as styled PDF",false);
-        LinearLayout.LayoutParams exportParams=wrap();exportParams.topMargin=dp(10);root.addView(exportStyled,exportParams);
+        Button reviewText=button("Review / edit extracted text",false);
+        LinearLayout.LayoutParams reviewParams=wrap();reviewParams.topMargin=dp(10);root.addView(reviewText,reviewParams);
+        reviewText.setOnClickListener(v->reviewExtractedText());
+        Button exportStyled=button("Export organised PDF",false);
+        LinearLayout.LayoutParams exportParams=wrap();exportParams.topMargin=dp(8);root.addView(exportStyled,exportParams);
         exportStyled.setOnClickListener(v->exportStyledPdf());
         askButton=button("Ask AI about this document",true); askButton.setEnabled(false);
         LinearLayout.LayoutParams ap=wrap();ap.topMargin=dp(12);root.addView(askButton,ap);
@@ -247,6 +252,36 @@ public class OcrActivity extends Activity {
         return formatted.toString();
     }
 
+    private void reviewExtractedText() {
+        String current=result.getText().toString();
+        if(current.isEmpty() || current.equals("Your extracted text will appear here.")) {
+            Toast.makeText(this,"Extract a page first.",Toast.LENGTH_SHORT).show();return;
+        }
+        EditText editor=new EditText(this);
+        editor.setText(current);
+        editor.setTextSize(14);
+        editor.setTextColor(PageForgeStyle.primaryText(this));
+        editor.setTypeface(PageForgeStyle.typeface(this,0));
+        editor.setGravity(android.view.Gravity.TOP);
+        editor.setMinLines(12);
+        editor.setPadding(dp(12),dp(12),dp(12),dp(12));
+        editor.setBackground(round(PageForgeStyle.surface(this),dp(12)));
+        ScrollView scroll=new ScrollView(this);
+        scroll.setPadding(dp(4),dp(4),dp(4),dp(4));
+        scroll.addView(editor);
+        new AlertDialog.Builder(this)
+                .setTitle("Review extracted text")
+                .setMessage("Correct any uncertain words or layout before exporting.")
+                .setView(scroll)
+                .setNegativeButton("Cancel",null)
+                .setPositiveButton("Save corrections",(dialog,which)->{
+                    String corrected=editor.getText().toString();
+                    result.setText(corrected);
+                    getSharedPreferences("pageforge",MODE_PRIVATE).edit().putString("last_ocr_text",corrected).apply();
+                    status.setText("Corrections saved locally. Export when ready.");
+                }).show();
+    }
+
     private void exportStyledPdf() {
         String content=result.getText().toString().trim();
         if(content.isEmpty() || content.equals("Your extracted text will appear here.")) {
@@ -357,7 +392,7 @@ public class OcrActivity extends Activity {
                 HttpURLConnection connection=null;
                 try {
                     connection=(HttpURLConnection)new URL(PageForgeApi.OCR_URL).openConnection();
-                    connection.setRequestMethod("POST");connection.setConnectTimeout(15000);connection.setReadTimeout(35000);connection.setDoOutput(true);
+                    connection.setRequestMethod("POST");connection.setConnectTimeout(15000);connection.setReadTimeout(60000);connection.setDoOutput(true);
                     connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
                     try(OutputStream out=connection.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}
                     int code=connection.getResponseCode();
