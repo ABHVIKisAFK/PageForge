@@ -172,7 +172,6 @@ public class OcrActivity extends Activity {
         worker.execute(()->{
             TextRecognizer recognizer=TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
             StringBuilder all=new StringBuilder();
-            boolean aiUsed=false;
             boolean geminiUsed=false;
             boolean groqUsed=false;
             try {
@@ -191,7 +190,6 @@ public class OcrActivity extends Activity {
                                 OcrResult aiResult=requestAiOcr(bitmap);
                                 String pageText=aiResult==null?null:aiResult.text;
                                 if(pageText!=null&&!pageText.trim().isEmpty()){
-                                    aiUsed=true;
                                     if("gemini".equals(aiResult.provider))geminiUsed=true;
                                     if("groq".equals(aiResult.provider))groqUsed=true;
                                 }
@@ -214,7 +212,6 @@ public class OcrActivity extends Activity {
                     OcrResult aiResult=requestAiOcr(bitmap);
                     String pageText=aiResult==null?null:aiResult.text;
                     if(pageText!=null&&!pageText.trim().isEmpty()){
-                        aiUsed=true;
                         if("gemini".equals(aiResult.provider))geminiUsed=true;
                         if("groq".equals(aiResult.provider))groqUsed=true;
                     }
@@ -225,7 +222,6 @@ public class OcrActivity extends Activity {
                     all.append("## Page 1\n\n").append(pageText);
                     bitmap.recycle();
                 }
-                final boolean usedAi=aiUsed;
                 final boolean usedGemini=geminiUsed;
                 final boolean usedGroq=groqUsed;
                 String extracted=all.toString().trim();

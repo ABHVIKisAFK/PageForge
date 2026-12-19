@@ -3,7 +3,7 @@ on:
   push:
     branches: [main, "revamp/**"]
   pull_request:
-    branches: [main]
+    branches: [main, "fix/pageforge-ux-ocr-ai"]
 jobs:
   test:
     runs-on: ubuntu-latest

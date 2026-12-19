@@ -135,7 +135,7 @@ public class MainActivity extends Activity {
         addEyebrow("WORKSPACE  /  AI READER");
         addTitle("Ask your document.");
         addBody("Use PageForge AI to ask questions about text extracted in the OCR workspace. Answers are grounded in the selected document excerpts.");
-        addCard("PAGEFORGE AI", "PageForge connects to its hosted AI service automatically. The Groq API key stays on the server, never inside the APK.", "Open AI Reader", () -> startActivity(new Intent(this,AiReaderActivity.class)));
+        addCard("PAGEFORGE AI", "PageForge connects to Gemini automatically, with Groq as a fallback. Provider keys stay on the server, never inside the APK.", "Open AI Reader", () -> startActivity(new Intent(this,AiReaderActivity.class)));
     }
 
     private void buildConvert() {
