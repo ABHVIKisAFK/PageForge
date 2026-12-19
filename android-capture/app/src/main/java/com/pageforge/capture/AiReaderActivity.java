@@ -56,7 +56,7 @@ public class AiReaderActivity extends Activity {
         TextView title=text("Ask your document.",27,0xff30251d,true);LinearLayout.LayoutParams tp=wrap();tp.topMargin=dp(7);root.addView(title,tp);
         documentStatus=text(documentText.isEmpty()?"No document loaded. Open a PDF from your device or extract text in OCR.":"Document loaded · "+documentText.length()+" characters",12,0xff7e6c5e,false);
         LinearLayout.LayoutParams dp=wrap();dp.topMargin=dp(5);dp.bottomMargin=dp(6);root.addView(documentStatus,dp);
-        TextView privacy=text("Privacy: when you ask a question, extracted page text is sent securely to Gemini AI (with a Groq fallback if Gemini is unavailable). Keep sensitive documents offline.",12,0xff7e6c5e,false);
+        TextView privacy=text("Privacy: when you ask a question, extracted page text is sent securely to Gemini AI. Keep sensitive documents offline. Keep sensitive documents offline.",12,0xff7e6c5e,false);
         LinearLayout.LayoutParams privacyParams=wrap();privacyParams.bottomMargin=dp(10);root.addView(privacy,privacyParams);
         TextView connection=text("AI connection is built in. No URL or key setup is needed in the app.",12,0xff7e6c5e,false);root.addView(connection,withBottom(8));
         Button openPdf=button("Open PDF from device",false);root.addView(openPdf,withBottom(10));openPdf.setOnClickListener(v->pickPdf());
