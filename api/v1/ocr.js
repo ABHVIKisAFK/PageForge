@@ -10,7 +10,9 @@ export default async function handler(req, res) {
     res.setHeader("allow", "POST");
     return sendJson(res, 405, { error: "Use POST for OCR." });
   }
-  if (!allowRequest(req)) {
+  // The Android app sends one page per request. Keep OCR separate from chat
+  // and allow a complete multi-page document to be processed in one run.
+  if (!allowRequest(req, Date.now(), 60, "ocr")) {
     res.setHeader("retry-after", "60");
     return sendJson(res, 429, { error: "OCR request limit reached. PageForge will retry after the limit resets." });
   }
@@ -26,7 +28,7 @@ export default async function handler(req, res) {
     if (process.env.GEMINI_API_KEY) {
       try {
         const text = await geminiVisionOcr({ image, mimeType });
-        return sendJson(res, 200, { text, model: process.env.GEMINI_OCR_MODEL || "gemini-2.5-flash", provider: "gemini" });
+        return sendJson(res, 200, { text, model: process.env.GEMINI_OCR_MODEL || "gemini-3.8-flash", provider: "gemini" });
       } catch (geminiError) {
         try {
           const text = await groqCompletion({
