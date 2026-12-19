@@ -7,6 +7,12 @@ import android.provider.OpenableColumns;
 import java.io.File;
 import java.io.FileOutputStream;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.pdf.PdfDocument;
+import android.content.ContentValues;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.graphics.BitmapFactory;
 import android.util.Base64;
 import android.graphics.Color;
@@ -87,6 +93,9 @@ public class OcrActivity extends Activity {
         LinearLayout.LayoutParams rp=wrap();rp.topMargin=dp(10);preview.addView(result,rp);
         previewScroll.addView(preview);
         root.addView(previewScroll,new LinearLayout.LayoutParams(-1,0,1f));
+        Button exportStyled=button("Export OCR text as styled PDF",false);
+        LinearLayout.LayoutParams exportParams=wrap();exportParams.topMargin=dp(10);root.addView(exportStyled,exportParams);
+        exportStyled.setOnClickListener(v->exportStyledPdf());
         askButton=button("Ask AI about this document",true); askButton.setEnabled(false);
         LinearLayout.LayoutParams ap=wrap();ap.topMargin=dp(12);root.addView(askButton,ap);
         askButton.setOnClickListener(v->startActivity(new Intent(this,AiReaderActivity.class)));
@@ -210,6 +219,61 @@ public class OcrActivity extends Activity {
         });
     }
 
+
+    private void exportStyledPdf() {
+        String content=result.getText().toString().trim();
+        if(content.isEmpty() || content.equals("Your extracted text will appear here.")) {
+            Toast.makeText(this,"Extract some text first.",Toast.LENGTH_SHORT).show();return;
+        }
+        PdfDocument document=new PdfDocument();
+        Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setColor(Color.BLACK);paint.setTextSize(11f);
+        String fontPath=getSharedPreferences("pageforge",MODE_PRIVATE).getString("ocr_font_path",
+                getSharedPreferences("pageforge",MODE_PRIVATE).getString("custom_font_path",""));
+        try {
+            if(!fontPath.isEmpty())paint.setTypeface(android.graphics.Typeface.createFromFile(fontPath));
+            else paint.setTypeface(PageForgeStyle.typeface(this,0));
+            final int pageWidth=595,pageHeight=842,left=48,right=48,top=58,bottom=52;
+            float lineHeight=paint.getFontSpacing()+3f;
+            java.util.ArrayList<String> lines=new java.util.ArrayList<>();
+            for(String paragraph:content.split("\\n",-1)) {
+                if(paragraph.isEmpty()){lines.add("");continue;}
+                StringBuilder line=new StringBuilder();
+                for(String word:paragraph.split(" ")) {
+                    String candidate=line.length()==0?word:line.toString()+" "+word;
+                    if(paint.measureText(candidate)>pageWidth-left-right && line.length()>0) {
+                        lines.add(line.toString());line.setLength(0);line.append(word);
+                    } else { if(line.length()>0)line.append(' ');line.append(word); }
+                }
+                if(line.length()>0)lines.add(line.toString());
+            }
+            int linesPerPage=Math.max(1,(int)((pageHeight-top-bottom)/lineHeight));
+            int pageCount=(lines.size()+linesPerPage-1)/linesPerPage;
+            for(int p=0;p<pageCount;p++) {
+                PdfDocument.PageInfo info=new PdfDocument.PageInfo.Builder(pageWidth,pageHeight,p+1).create();
+                PdfDocument.Page page=document.startPage(info);
+                Canvas canvas=page.getCanvas();
+                float y=top;
+                int end=Math.min(lines.size(),(p+1)*linesPerPage);
+                for(int i=p*linesPerPage;i<end;i++){canvas.drawText(lines.get(i),left,y,paint);y+=lineHeight;}
+                document.finishPage(page);
+            }
+            String filename="PageForge-Styled-"+System.currentTimeMillis()+".pdf";
+            ContentValues values=new ContentValues();
+            values.put(MediaStore.MediaColumns.DISPLAY_NAME,filename);
+            values.put(MediaStore.MediaColumns.MIME_TYPE,"application/pdf");
+            values.put(MediaStore.MediaColumns.RELATIVE_PATH,Environment.DIRECTORY_DOCUMENTS+"/PageForge/Styled");
+            Uri output=getContentResolver().insert(MediaStore.Files.getContentUri("external"),values);
+            if(output==null)throw new IllegalStateException("Could not create the output PDF.");
+            try(OutputStream stream=getContentResolver().openOutputStream(output)) {
+                if(stream==null)throw new IllegalStateException("Could not write the output PDF.");
+                document.writeTo(stream);
+            }
+            Toast.makeText(this,"Styled PDF saved in Documents/PageForge/Styled and the PDF Viewer library.",Toast.LENGTH_LONG).show();
+        } catch(Exception error) {
+            Toast.makeText(this,"PDF export failed: "+error.getMessage(),Toast.LENGTH_LONG).show();
+        } finally { document.close(); }
+    }
 
     private String requestAiOcr(Bitmap bitmap){
         try {
