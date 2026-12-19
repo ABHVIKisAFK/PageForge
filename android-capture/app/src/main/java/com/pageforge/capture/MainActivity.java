@@ -3,6 +3,11 @@ package com.pageforge.capture;
 import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
+import android.database.Cursor;
+import android.provider.OpenableColumns;
+import java.io.InputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
@@ -24,6 +29,7 @@ import android.widget.Toast;
 
 public class MainActivity extends Activity {
     private static final int ACCENT = Color.rgb(230,103,37);
+    private static final int PICK_APP_FONT = 9601;
     private int bg(){return darkMode()?Color.rgb(25,25,27):Color.rgb(255,248,242);}
     private int surface(){return darkMode()?Color.rgb(38,38,41):Color.WHITE;}
     private int textColor(){return darkMode()?Color.rgb(245,240,235):Color.rgb(48,37,29);}
@@ -155,7 +161,8 @@ public class MainActivity extends Activity {
             getSharedPreferences("pageforge",MODE_PRIVATE).edit().putBoolean("dark_mode",!darkMode()).apply();
             recreate();
         });
-        addCard("FONT FAMILY", "Current font: "+PageForgeStyle.fontFamilyLabel(this)+". Cycle between sans, serif and monospace.", "Change font", () -> { PageForgeStyle.cycleFontFamily(this); recreate(); });
+        addCard("FONT FAMILY", "Current font: "+PageForgeStyle.fontFamilyLabel(this)+". Import a .ttf or .otf file to use it across PageForge.", "Import .TTF / .OTF font", this::pickAppFont);
+        addCard("BUILT-IN FONTS", "Switch between the built-in Hubhead, sans-serif and serif fonts.", "Cycle built-in fonts", () -> { getSharedPreferences("pageforge",MODE_PRIVATE).edit().remove("custom_font_path").apply(); PageForgeStyle.cycleFontFamily(this); recreate(); });
         LinearLayout fontCard=card();
         fontCard.addView(label("TEXT SIZE"));
         TextView sizeValue=body("Text scale: "+Math.round(fontScale()*100)+"%");
@@ -221,6 +228,43 @@ public class MainActivity extends Activity {
     private GradientDrawable round(int color,int radius){ GradientDrawable d=new GradientDrawable(); d.setColor(color); d.setCornerRadius(radius); d.setStroke(dp(1),darkMode()?Color.rgb(65,58,53):Color.rgb(245,232,220)); return d; }
     private LinearLayout.LayoutParams params(int top,int bottom){ LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=dp(top); p.bottomMargin=dp(bottom); return p; }
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
+
+
+    private void pickAppFont() {
+        Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        intent.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"font/ttf","font/otf","application/x-font-ttf","application/x-font-opentype","application/octet-stream"});
+        startActivityForResult(intent,PICK_APP_FONT);
+    }
+
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
+        super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode!=PICK_APP_FONT || resultCode!=RESULT_OK || data==null || data.getData()==null)return;
+        Uri uri=data.getData();
+        try {
+            String name="pageforge-custom-font.ttf";
+            try(Cursor cursor=getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)) {
+                if(cursor!=null && cursor.moveToFirst()) {
+                    String display=cursor.getString(0);
+                    if(display!=null)name=display;
+                }
+            }
+            String lower=name.toLowerCase(java.util.Locale.ROOT);
+            if(!lower.endsWith(".ttf")&&!lower.endsWith(".otf"))throw new IllegalArgumentException("Choose a .ttf or .otf font file.");
+            File target=new File(getFilesDir(),"custom-font"+(lower.endsWith(".otf")?".otf":".ttf"));
+            try(InputStream in=getContentResolver().openInputStream(uri);FileOutputStream out=new FileOutputStream(target)) {
+                if(in==null)throw new IllegalStateException("Could not read the selected font.");
+                byte[] buffer=new byte[8192];int count;while((count=in.read(buffer))!=-1)out.write(buffer,0,count);
+            }
+            Typeface.createFromFile(target);
+            getSharedPreferences("pageforge",MODE_PRIVATE).edit().putString("custom_font_path",target.getAbsolutePath()).putString("font_family","custom").apply();
+            Toast.makeText(this,"Custom font applied across PageForge.",Toast.LENGTH_LONG).show();
+            recreate();
+        } catch(Exception error) {
+            Toast.makeText(this,"Could not load font: "+error.getMessage(),Toast.LENGTH_LONG).show();
+        }
+    }
 
     private void enablePill() {
         if(authorizationCheck==null || !authorizationCheck.isChecked()) {
