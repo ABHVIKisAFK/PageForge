@@ -41,6 +41,7 @@ import org.json.JSONObject;
 
 public class OcrActivity extends Activity {
     private static final int PICK_DOCUMENT = 7301;
+    private static final int MAX_PDF_PAGES = 1000;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
     private TextView source, result, status;
@@ -121,7 +122,7 @@ public class OcrActivity extends Activity {
                     try(ParcelFileDescriptor fd=getContentResolver().openFileDescriptor(input,"r");
                         PdfRenderer pdf=fd==null?null:new PdfRenderer(fd)) {
                         if(pdf==null)throw new IllegalStateException("Android could not open this PDF.");
-                        int count=Math.min(pdf.getPageCount(),40);
+                        int count=Math.min(pdf.getPageCount(),MAX_PDF_PAGES);
                         for(int n=0;n<count;n++){
                             try(PdfRenderer.Page page=pdf.openPage(n)){
                                 float scale=Math.min(2.4f,180f/72f);
@@ -171,13 +172,13 @@ public class OcrActivity extends Activity {
         HttpURLConnection connection=null;
         try {
             Bitmap scaled=bitmap;
-            int max=1600;
+            int max=1800;
             if(bitmap.getWidth()>max||bitmap.getHeight()>max){
                 float factor=Math.min(max/(float)bitmap.getWidth(),max/(float)bitmap.getHeight());
                 scaled=Bitmap.createScaledBitmap(bitmap,Math.max(1,Math.round(bitmap.getWidth()*factor)),Math.max(1,Math.round(bitmap.getHeight()*factor)),true);
             }
             ByteArrayOutputStream bytes=new ByteArrayOutputStream();
-            int[] qualities={76,68,60,52};
+            int[] qualities={82,76,68,60};
             for(int quality:qualities){
                 bytes.reset();
                 scaled.compress(Bitmap.CompressFormat.JPEG,quality,bytes);
@@ -188,7 +189,7 @@ public class OcrActivity extends Activity {
             String encoded=Base64.encodeToString(bytes.toByteArray(),Base64.NO_WRAP);
             JSONObject body=new JSONObject();body.put("image","data:image/jpeg;base64,"+encoded);body.put("mimeType","image/jpeg");
             connection=(HttpURLConnection)new URL(PageForgeApi.OCR_URL).openConnection();
-            connection.setRequestMethod("POST");connection.setConnectTimeout(20000);connection.setReadTimeout(65000);connection.setDoOutput(true);
+            connection.setRequestMethod("POST");connection.setConnectTimeout(15000);connection.setReadTimeout(35000);connection.setDoOutput(true);
             connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
             try(OutputStream out=connection.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}
             int code=connection.getResponseCode();InputStream stream=code>=200&&code<300?connection.getInputStream():connection.getErrorStream();
