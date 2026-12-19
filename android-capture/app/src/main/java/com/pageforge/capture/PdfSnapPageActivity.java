@@ -344,10 +344,16 @@ public class PdfSnapPageActivity extends Activity {
         button.setAllCaps(false);
         button.setTextSize(PageForgeStyle.font(this,14));
         button.setTypeface(PageForgeStyle.typeface(this, Typeface.BOLD));
-        button.setTextColor(primary ? Color.WHITE : Color.rgb(177,77,29));
-        button.setBackground(gradientRound(primary
-                ? new int[]{Color.rgb(255,158,75), Color.rgb(224,83,27)}
-                : new int[]{Color.rgb(255,239,226), Color.rgb(255,226,203)}, dp(16)));
+        button.setTextColor(primary ? Color.WHITE : PageForgeStyle.primaryText(this));
+        if(primary) {
+            button.setBackground(gradientRound(new int[]{Color.rgb(255,158,75), Color.rgb(224,83,27)},dp(16)));
+        } else {
+            GradientDrawable shape=new GradientDrawable();
+            shape.setColor(PageForgeStyle.surface(this));
+            shape.setCornerRadius(dp(16));
+            shape.setStroke(dp(1),PageForgeStyle.stroke(this));
+            button.setBackground(shape);
+        }
         button.setElevation(0);
         button.setPadding(dp(18), dp(7), dp(18), dp(7));
         return button;
@@ -356,15 +362,18 @@ public class PdfSnapPageActivity extends Activity {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(18), dp(18), dp(18), dp(18));
-        GradientDrawable background = gradientRound(new int[]{Color.WHITE, Color.rgb(255,252,249)}, dp(18));
-        background.setStroke(dp(1), Color.rgb(245,232,220));
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(PageForgeStyle.surface(this));
+        background.setCornerRadius(dp(18));
+        background.setStroke(dp(1),PageForgeStyle.stroke(this));
         card.setBackground(background);
         return card;
     }
     private TextView text(String value, int size, int color, boolean bold) {
         TextView text = new TextView(this);
-        text.setText(value); text.setTextSize(size); text.setTextColor(color);
-        text.setTypeface(Typeface.create("sans-serif", bold ? Typeface.BOLD : Typeface.NORMAL));
+        text.setText(value); text.setTextSize(PageForgeStyle.font(this,size));
+        text.setTextColor(color==TEXT?PageForgeStyle.primaryText(this):color==MUTED?PageForgeStyle.mutedText(this):color);
+        text.setTypeface(PageForgeStyle.typeface(this,bold?Typeface.BOLD:Typeface.NORMAL));
         return text;
     }
     private GradientDrawable gradient(int[] colors) {
