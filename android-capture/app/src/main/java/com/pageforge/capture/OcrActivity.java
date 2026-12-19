@@ -141,7 +141,7 @@ public class OcrActivity extends Activity {
                                 main.post(()->status.setText("Reading page "+progress+" of "+total+"…"));
                             }
                         }
-                        if(pdf.getPageCount()>40)all.append("\n[Only the first 40 pages were processed. Split the PDF to process the rest.]");
+                        if(pdf.getPageCount()>MAX_PDF_PAGES)all.append("\n[PageForge processed the first 1000 pages. The PDF contains more pages.]");
                     }
                 } else {
                     Bitmap bitmap;
