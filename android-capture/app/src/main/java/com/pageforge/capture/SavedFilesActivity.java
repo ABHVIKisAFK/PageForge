@@ -206,13 +206,15 @@ public class SavedFilesActivity extends Activity {
     private Button actionButton(String value) {
         Button b=new Button(this); b.setText(value); b.setAllCaps(false); b.setTextSize(PageForgeStyle.font(this,12));
         b.setTextColor(PageForgeStyle.primaryText(this)); b.setTypeface(PageForgeStyle.typeface(this,Typeface.BOLD));
-        b.setBackground(gradientRound(new int[]{Color.rgb(255,239,226),Color.rgb(255,226,203)},dp(13))); return b;
+        GradientDrawable bg=roundRect(PageForgeStyle.surface(this),dp(13));
+        bg.setStroke(dp(1),PageForgeStyle.stroke(this));
+        b.setBackground(bg); return b;
     }
     private LinearLayout card() {
         LinearLayout b=new LinearLayout(this); b.setOrientation(LinearLayout.VERTICAL);
         b.setPadding(dp(17),dp(16),dp(17),dp(15));
-        GradientDrawable surface=gradientRound(new int[]{Color.WHITE,Color.rgb(255,252,249)},dp(17));
-        surface.setStroke(dp(1),Color.rgb(245,232,220));
+        GradientDrawable surface=roundRect(PageForgeStyle.surface(this),dp(17));
+        surface.setStroke(dp(1),PageForgeStyle.stroke(this));
         b.setBackground(surface);
         return b;
     }
