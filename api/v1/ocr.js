@@ -65,6 +65,7 @@ export default async function handler(req, res) {
     });
     return sendJson(res, 200, { text, model: process.env.OCR_MODEL || "qwen/qwen3.8-27b", provider: "groq" });
   } catch (error) {
+    if (error.status === 429) res.setHeader("retry-after", "60");
     return sendJson(res, error.status || 502, { error: error.message || "OCR request failed." });
   }
 }
