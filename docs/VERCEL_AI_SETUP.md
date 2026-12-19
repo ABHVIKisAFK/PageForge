@@ -1,35 +1,36 @@
 # PageForge AI backend deployment
 
-PageForge's Android app uses the built-in production address:
+PageForge's Android app uses its built-in hosted API endpoint. Provider keys remain on Vercel and are never included in the APK.
 
-`https://pageforge-ai-api.vercel.app`
+## OCR providers
 
-The backend is a small Vercel Node.js API. It keeps `GROK_API_KEY` on the server and exposes:
+- Primary: Gemini API, using `GEMINI_API_KEY`.
+- Default OCR model: `gemini-3.8-flash` (override with `GEMINI_OCR_MODEL`).
+- Server fallback: Groq vision, using `GROK_API_KEY` or the backwards-compatible `GROQ_API_KEY`.
+- Offline fallback: Android ML Kit when the hosted OCR service cannot return a usable transcription.
 
-- `GET /api/health`
-- `POST /api/v1/ocr`
-- `POST /api/v1/chat`
+The Android app renders PDF pages locally, sends one compressed page image at a time to `POST /api/v1/ocr`, and appends the returned transcription with its page number. The user does not need to install the Gemini app or copy text between apps.
 
-## One-time setup
+## Vercel environment
 
-1. Sign in to Vercel and choose **Add New → Project**.
-2. Import `ABHVIKisAFK/PageForge` from GitHub.
-3. Name the Vercel project exactly `pageforge-ai-api`.
-4. In **Project Settings → Environment Variables**, add `GROK_API_KEY` and paste the Groq key. Set it for Production and Preview if you want both environments to work.
-5. Optionally add `OCR_MODEL=qwen/qwen3.8-27b` and `GROQ_MODEL=openai/gpt-oss-20b`. These are already the defaults.
-6. Deploy. The Android app is already configured for the production domain; no endpoint needs to be pasted into PageForge.
+In the existing `pageforge-ai-api` project, confirm these Production environment variables:
 
-Vercel will automatically redeploy the API when the connected repository's production branch changes.
+- `GEMINI_API_KEY`: required for Gemini-first OCR.
+- `GEMINI_OCR_MODEL`: optional; defaults to `gemini-3.8-flash`.
+- `GROK_API_KEY` or `GROQ_API_KEY`: recommended fallback for Gemini errors or rate limits.
+- `OCR_MODEL`: optional Groq fallback model; defaults to `qwen/qwen3.8-27b`.
+
+Redeploy Production after changing environment variables. The Android app already contains the API endpoint, so no key or URL needs to be entered in the APK.
 
 ## Verify
 
-Open `https://pageforge-ai-api.vercel.app/api/health`. A configured service returns JSON with `ok: true` and `configured: true`.
+Open the deployed `/api/health` endpoint. It reports whether Gemini and Groq are configured without exposing their keys. Confirm that `providers.gemini` is `true`.
 
-If the project URL is different because the requested Vercel domain is unavailable, update `BASE_URL` in `PageForgeApi.java` and rebuild the APK. Do not put the Groq key in Android code, Gradle files, or the APK.
+## Processing and limits
 
-## Notes
-
-- OCR uses Groq's `qwen/qwen3.8-27b` vision model by default.
-- Document questions use `openai/gpt-oss-20b` by default.
-- The API applies a best-effort in-memory per-IP throttle. It resets when a serverless instance restarts and is not a global abuse-prevention system.
-- On-device ML Kit OCR remains the fallback when the hosted AI service cannot be reached.
+- The app processes up to 1,000 PDF pages in a run.
+- Each page is sent separately so a failed page can fall back without losing the rest of the document.
+- OCR uses a separate server-side rate-limit bucket from chat, allowing up to 60 page requests per minute per server instance.
+- Gemini provider rate limits can still apply. When Gemini fails or is rate-limited, the endpoint attempts Groq; Android ML Kit remains the final offline fallback.
+- Cloud OCR sends page images to the hosted AI service. Keep sensitive documents offline.
+- The in-memory server rate limiter is best-effort and resets when a serverless instance restarts.

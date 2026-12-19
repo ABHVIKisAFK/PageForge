@@ -89,3 +89,12 @@ test("Ask AI uses Gemini first when GEMINI_API_KEY is configured", async () => {
     else process.env.GEMINI_CHAT_MODEL = previousModel;
   }
 });
+
+
+test("OCR has a separate rate-limit bucket sized for multi-page documents", () => {
+  const req = { headers: { "x-forwarded-for": "192.0.2.77" }, socket: {} };
+  for (let i = 0; i < 18; i++) assert.equal(allowRequest(req, 9000, 60, "ocr"), true);
+  assert.equal(allowRequest(req, 9000), true);
+  for (let i = 18; i < 60; i++) assert.equal(allowRequest(req, 9000, 60, "ocr"), true);
+  assert.equal(allowRequest(req, 9000, 60, "ocr"), false);
+});

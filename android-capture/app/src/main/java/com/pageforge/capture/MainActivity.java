@@ -126,8 +126,8 @@ public class MainActivity extends Activity {
     private void buildOcr() {
         addEyebrow("WORKSPACE  /  OCR");
         addTitle("Extract readable text.");
-        addBody("Import a PDF or image. PageForge uses Gemini vision OCR for handwriting and difficult scans, with Groq and on-device OCR as fallbacks.");
-        addCard("OCR DOCUMENTS", "Recognise printed text in PDF pages and images. Handwriting may need manual correction.", "Open OCR workspace", () -> startActivity(new Intent(this,OcrActivity.class)));
+        addBody("Import a PDF or image. Gemini visual OCR reads handwriting, textbook pages and maths, with Groq and offline ML Kit as automatic fallbacks.");
+        addCard("OCR DOCUMENTS", "Gemini-first visual OCR for handwriting, equations, tables and printed pages. Groq and offline ML Kit are automatic fallbacks.", "Open OCR workspace", () -> startActivity(new Intent(this,OcrActivity.class)));
         addCard("PDF CONVERTER", "The original page-to-image converter remains available.", "Open converter", () -> startActivity(new Intent(this,PdfSnapPageActivity.class)));
     }
 
