@@ -177,7 +177,7 @@ public class OcrActivity extends Activity {
                         int count=Math.min(pdf.getPageCount(),MAX_PDF_PAGES);
                         for(int n=0;n<count;n++){
                             try(PdfRenderer.Page page=pdf.openPage(n)){
-                                float scale=Math.min(2.4f,180f/72f);
+                                float scale=Math.min(3.0f,216f/72f);
                                 Bitmap bitmap=Bitmap.createBitmap(Math.max(1,(int)(page.getWidth()*scale)),Math.max(1,(int)(page.getHeight()*scale)),Bitmap.Config.ARGB_8888);
                                 bitmap.eraseColor(Color.WHITE);
                                 page.render(bitmap,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
@@ -185,9 +185,9 @@ public class OcrActivity extends Activity {
                                 if(pageText!=null&&!pageText.trim().isEmpty())aiUsed=true;
                                 if(pageText==null||pageText.trim().isEmpty()){
                                     Text local=Tasks.await(recognizer.process(InputImage.fromBitmap(bitmap,0)));
-                                    pageText=local.getText();
+                                    pageText=formatLocalText(local);
                                 }
-                                all.append("[Page ").append(n+1).append("]\n").append(pageText).append("\n\n");
+                                all.append("## Page ").append(n+1).append("\n\n").append(pageText).append("\n\n");
                                 bitmap.recycle();
                                 final int progress=n+1, total=count;
                                 main.post(()->status.setText("Reading page "+progress+" of "+total+"…"));
@@ -205,7 +205,7 @@ public class OcrActivity extends Activity {
                         Text local=Tasks.await(recognizer.process(InputImage.fromBitmap(bitmap,0)));
                         pageText=local.getText();
                     }
-                    all.append("[Page 1]\n").append(pageText);
+                    all.append("## Page 1\n\n").append(pageText);
                     bitmap.recycle();
                 }
                 final boolean usedAi=aiUsed;
@@ -220,45 +220,104 @@ public class OcrActivity extends Activity {
     }
 
 
+    private String formatLocalText(Text recognized) {
+        StringBuilder formatted=new StringBuilder();
+        for(Text.TextBlock block:recognized.getTextBlocks()) {
+            StringBuilder paragraph=new StringBuilder();
+            for(Text.Line line:block.getLines()) {
+                String value=line.getText()==null?"":line.getText().trim();
+                if(value.isEmpty())continue;
+                if(paragraph.length()>0)paragraph.append(' ');
+                paragraph.append(value);
+            }
+            String value=paragraph.toString().trim();
+            if(value.isEmpty())continue;
+            if(formatted.length()>0)formatted.append("\n\n");
+            String upper=value.toUpperCase(java.util.Locale.ROOT);
+            if(value.length()<75 && value.length()>2 && upper.equals(value) && value.matches(".*[A-Z].*")) {
+                formatted.append("### ").append(value);
+            } else if(value.matches("^[-•▪]\\s+.*")) {
+                formatted.append("- ").append(value.replaceFirst("^[-•▪]\\s+",""));
+            } else if(value.matches("^\\d+[.)]\\s+.*")) {
+                formatted.append(value);
+            } else {
+                formatted.append(value);
+            }
+        }
+        return formatted.toString();
+    }
+
     private void exportStyledPdf() {
         String content=result.getText().toString().trim();
         if(content.isEmpty() || content.equals("Your extracted text will appear here.")) {
             Toast.makeText(this,"Extract some text first.",Toast.LENGTH_SHORT).show();return;
         }
         PdfDocument document=new PdfDocument();
-        Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
-        paint.setColor(Color.BLACK);paint.setTextSize(11f);
         String fontPath=getSharedPreferences("pageforge",MODE_PRIVATE).getString("ocr_font_path",
                 getSharedPreferences("pageforge",MODE_PRIVATE).getString("custom_font_path",""));
         try {
-            if(!fontPath.isEmpty())paint.setTypeface(android.graphics.Typeface.createFromFile(fontPath));
-            else paint.setTypeface(PageForgeStyle.typeface(this,0));
-            final int pageWidth=595,pageHeight=842,left=48,right=48,top=58,bottom=52;
-            float lineHeight=paint.getFontSpacing()+3f;
-            java.util.ArrayList<String> lines=new java.util.ArrayList<>();
-            for(String paragraph:content.split("\\n",-1)) {
-                if(paragraph.isEmpty()){lines.add("");continue;}
-                StringBuilder line=new StringBuilder();
-                for(String word:paragraph.split(" ")) {
-                    String candidate=line.length()==0?word:line.toString()+" "+word;
-                    if(paint.measureText(candidate)>pageWidth-left-right && line.length()>0) {
-                        lines.add(line.toString());line.setLength(0);line.append(word);
-                    } else { if(line.length()>0)line.append(' ');line.append(word); }
+            android.graphics.Typeface regular=fontPath.isEmpty()?PageForgeStyle.typeface(this,0):android.graphics.Typeface.createFromFile(fontPath);
+            android.graphics.Typeface bold=fontPath.isEmpty()?PageForgeStyle.typeface(this,1):android.graphics.Typeface.create(regular,android.graphics.Typeface.BOLD);
+            final int pageWidth=595,pageHeight=842,left=48,right=48,top=54,bottom=790;
+            Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);paint.setColor(Color.BLACK);paint.setTypeface(regular);paint.setTextSize(10.5f);
+            int pageNumber=1;
+            PdfDocument.Page page=document.startPage(new PdfDocument.PageInfo.Builder(pageWidth,pageHeight,pageNumber).create());
+            Canvas canvas=page.getCanvas();
+            float y=top;
+            String[] sourceLines=content.replace("\r","").split("\n",-1);
+            for(String raw:sourceLines) {
+                String line=raw.trim();
+                if(line.isEmpty()){y+=7f;continue;}
+                if(line.matches("\\|?\\s*:?-{3,}:?\\s*(\\|\\s*:?-{3,}:?\\s*)+\\|?"))continue;
+                boolean h1=line.startsWith("# ");
+                boolean h2=line.startsWith("## ");
+                boolean h3=line.startsWith("### ");
+                boolean heading=h1||h2||h3;
+                boolean bullet=line.matches("^[-*+]\\s+.*");
+                boolean numbered=line.matches("^\\d+[.)]\\s+.*");
+                boolean table=line.startsWith("|")&&line.endsWith("|");
+                String text=line;
+                if(h1)text=line.substring(2).trim();
+                else if(h2)text=line.substring(3).trim();
+                else if(h3)text=line.substring(4).trim();
+                else if(bullet)text="•  "+line.substring(2).trim();
+                if(heading){paint.setTypeface(bold);paint.setTextSize(h1?19f:h2?15f:12.5f);y+=5f;}
+                else {paint.setTypeface(regular);paint.setTextSize(table?8.5f:10.5f);}
+                float indent=bullet?12f:numbered?10f:0f;
+                if(table) {
+                    String[] cells=text.substring(1,text.length()-1).split("\\|",-1);
+                    float cellWidth=(pageWidth-left-right)/Math.max(1,cells.length);
+                    float rowHeight=23f;
+                    if(y+rowHeight>bottom){document.finishPage(page);pageNumber++;page=document.startPage(new PdfDocument.PageInfo.Builder(pageWidth,pageHeight,pageNumber).create());canvas=page.getCanvas();y=top;}
+                    paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(0.5f);
+                    canvas.drawRect(left,y-14,left+pageWidth-left-right,y+rowHeight-7,paint);
+                    paint.setStyle(Paint.Style.FILL);
+                    for(int i=0;i<cells.length;i++){
+                        float x=left+i*cellWidth;
+                        canvas.drawText(cells[i].trim(),x+5,y+3,paint);
+                        if(i>0){paint.setStyle(Paint.Style.STROKE);canvas.drawLine(x,y-14,x,y+rowHeight-7,paint);paint.setStyle(Paint.Style.FILL);}
+                    }
+                    y+=rowHeight;
+                    continue;
                 }
-                if(line.length()>0)lines.add(line.toString());
+                float available=pageWidth-left-right-indent;
+                java.util.ArrayList<String> wrapped=new java.util.ArrayList<>();
+                StringBuilder current=new StringBuilder();
+                for(String word:text.split("\\s+")) {
+                    String candidate=current.length()==0?word:current+" "+word;
+                    if(paint.measureText(candidate)>available && current.length()>0){wrapped.add(current.toString());current.setLength(0);current.append(word);}
+                    else {if(current.length()>0)current.append(' ');current.append(word);}
+                }
+                if(current.length()>0)wrapped.add(current.toString());
+                float lineHeight=paint.getFontSpacing()+2f;
+                for(String visualLine:wrapped) {
+                    if(y+lineHeight>bottom){document.finishPage(page);pageNumber++;page=document.startPage(new PdfDocument.PageInfo.Builder(pageWidth,pageHeight,pageNumber).create());canvas=page.getCanvas();y=top;}
+                    canvas.drawText(visualLine,left+indent,y,paint);y+=lineHeight;
+                }
+                if(heading)y+=7f;else y+=3f;
             }
-            int linesPerPage=Math.max(1,(int)((pageHeight-top-bottom)/lineHeight));
-            int pageCount=(lines.size()+linesPerPage-1)/linesPerPage;
-            for(int p=0;p<pageCount;p++) {
-                PdfDocument.PageInfo info=new PdfDocument.PageInfo.Builder(pageWidth,pageHeight,p+1).create();
-                PdfDocument.Page page=document.startPage(info);
-                Canvas canvas=page.getCanvas();
-                float y=top;
-                int end=Math.min(lines.size(),(p+1)*linesPerPage);
-                for(int i=p*linesPerPage;i<end;i++){canvas.drawText(lines.get(i),left,y,paint);y+=lineHeight;}
-                document.finishPage(page);
-            }
-            String filename="PageForge-Styled-"+System.currentTimeMillis()+".pdf";
+            document.finishPage(page);
+            String filename="PageForge-Organised-"+System.currentTimeMillis()+".pdf";
             ContentValues values=new ContentValues();
             values.put(MediaStore.MediaColumns.DISPLAY_NAME,filename);
             values.put(MediaStore.MediaColumns.MIME_TYPE,"application/pdf");
@@ -269,7 +328,7 @@ public class OcrActivity extends Activity {
                 if(stream==null)throw new IllegalStateException("Could not write the output PDF.");
                 document.writeTo(stream);
             }
-            Toast.makeText(this,"Styled PDF saved in Documents/PageForge/Styled and the PDF Viewer library.",Toast.LENGTH_LONG).show();
+            Toast.makeText(this,"Organised PDF saved in Documents/PageForge/Styled and the PDF Viewer library.",Toast.LENGTH_LONG).show();
         } catch(Exception error) {
             Toast.makeText(this,"PDF export failed: "+error.getMessage(),Toast.LENGTH_LONG).show();
         } finally { document.close(); }
@@ -278,7 +337,7 @@ public class OcrActivity extends Activity {
     private String requestAiOcr(Bitmap bitmap){
         try {
             Bitmap scaled=bitmap;
-            int max=1800;
+            int max=2400;
             if(bitmap.getWidth()>max||bitmap.getHeight()>max){
                 float factor=Math.min(max/(float)bitmap.getWidth(),max/(float)bitmap.getHeight());
                 scaled=Bitmap.createScaledBitmap(bitmap,Math.max(1,Math.round(bitmap.getWidth()*factor)),Math.max(1,Math.round(bitmap.getHeight()*factor)),true);
