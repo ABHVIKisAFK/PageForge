@@ -33,7 +33,8 @@ public class PdfViewerActivity extends Activity {
     private PdfRenderer renderer;
     private ImageView pageImage;
     private TextView pageLabel, libraryStatus;
-    private LinearLayout savedItems;
+    private LinearLayout savedItems, header, controls;
+    private boolean fullscreen=false;
     private Button previous, next;
     private int currentPage = 0;
 
@@ -45,29 +46,33 @@ public class PdfViewerActivity extends Activity {
         root.setPadding(dp(16), dp(16), dp(16), dp(12));
         root.setBackgroundColor(PageForgeStyle.background(this));
 
+        header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.VERTICAL);
         TextView title = text("PDF Viewer", 25, true);
-        root.addView(title, lp());
+        header.addView(title, lp());
         TextView subtitle = text("Open and read your PDFs and captured pages.", 13, false);
-        root.addView(subtitle, top(5));
+        header.addView(subtitle, top(5));
         Button open = button("Open PDF", true);
-        root.addView(open, top(12));
+        header.addView(open, top(12));
         open.setOnClickListener(v -> pickPdf());
 
         TextView savedHeading = text("Saved from extraction", 15, true);
-        root.addView(savedHeading, top(14));
+        header.addView(savedHeading, top(14));
         libraryStatus = text("Loading your saved files…", 12, false);
-        root.addView(libraryStatus, top(4));
+        header.addView(libraryStatus, top(4));
         HorizontalScrollView savedScroll = new HorizontalScrollView(this);
         savedScroll.setHorizontalScrollBarEnabled(false);
         savedItems = new LinearLayout(this);
         savedItems.setOrientation(LinearLayout.HORIZONTAL);
         savedItems.setPadding(0, dp(8), 0, dp(4));
         savedScroll.addView(savedItems);
-        root.addView(savedScroll, top(2));
+        header.addView(savedScroll, top(2));
+        root.addView(header, lp());
 
         pageImage = new ImageView(this);
         pageImage.setAdjustViewBounds(true);
         pageImage.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        pageImage.setOnClickListener(v->{ if(renderer!=null) setFullscreen(!fullscreen); });
         pageImage.setBackgroundColor(PageForgeStyle.surface(this));
         LinearLayout.LayoutParams imageParams = new LinearLayout.LayoutParams(-1, 0, 1f);
         imageParams.topMargin = dp(8); imageParams.bottomMargin = dp(10);
@@ -75,7 +80,7 @@ public class PdfViewerActivity extends Activity {
         pageLabel = text("No document selected", 13, false);
         pageLabel.setGravity(Gravity.CENTER);
         root.addView(pageLabel, lp());
-        LinearLayout controls = new LinearLayout(this);
+        controls = new LinearLayout(this);
         controls.setOrientation(LinearLayout.HORIZONTAL);
         previous = button("Previous", false); next = button("Next", true);
         controls.addView(previous, new LinearLayout.LayoutParams(0, dp(48), 1f));
@@ -121,6 +126,7 @@ public class PdfViewerActivity extends Activity {
         renderer = new PdfRenderer(descriptor);
         showPage(0);
         pageLabel.setContentDescription(name);
+        setFullscreen(true);
     }
 
     private void openPhoto(Uri uri, String name) {
@@ -205,6 +211,26 @@ public class PdfViewerActivity extends Activity {
         });
     }
 
+    private void setFullscreen(boolean enabled) {
+        fullscreen=enabled;
+        header.setVisibility(enabled?View.GONE:View.VISIBLE);
+        pageLabel.setVisibility(enabled?View.GONE:View.VISIBLE);
+        controls.setVisibility(enabled?View.GONE:View.VISIBLE);
+        if(enabled) {
+            getWindow().getDecorView().setSystemUiVisibility(
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                    | View.SYSTEM_UI_FLAG_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                    | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+            pageImage.setBackgroundColor(Color.BLACK);
+        } else {
+            PageForgeStyle.applyBars(this);
+            pageImage.setBackgroundColor(PageForgeStyle.surface(this));
+        }
+    }
+
     private void showPage(int index) {
         if (renderer == null || index < 0 || index >= renderer.getPageCount()) return;
         try (PdfRenderer.Page page = renderer.openPage(index)) {
@@ -245,6 +271,7 @@ public class PdfViewerActivity extends Activity {
         if (renderer != null) { renderer.close(); renderer = null; }
         if (descriptor != null) { try { descriptor.close(); } catch (Exception ignored) {} descriptor = null; }
         if (pageImage != null) pageImage.setImageDrawable(null);
+        if(fullscreen && header!=null) setFullscreen(false);
         if (pageLabel != null) pageLabel.setText("No document selected");
         if (previous != null) previous.setEnabled(false);
         if (next != null) next.setEnabled(false);
