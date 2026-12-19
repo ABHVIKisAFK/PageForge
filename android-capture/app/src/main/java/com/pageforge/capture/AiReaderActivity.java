@@ -62,7 +62,7 @@ public class AiReaderActivity extends Activity {
         Button openPdf=button("Open PDF from device",false);root.addView(openPdf,withBottom(10));openPdf.setOnClickListener(v->pickPdf());
         ScrollView scroll=new ScrollView(this);messages=new LinearLayout(this);messages.setOrientation(1);scroll.addView(messages);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1f));
         question=new EditText(this);question.setHint("Ask something about this document…");question.setTextSize(14);question.setMinLines(2);question.setMaxLines(4);question.setGravity(Gravity.TOP);question.setTextColor(PageForgeStyle.primaryText(this));question.setHintTextColor(PageForgeStyle.mutedText(this));question.setBackground(round(PageForgeStyle.surface(this),dp(14)));question.setPadding(dp(13),dp(10),dp(13),dp(10));LinearLayout.LayoutParams qp=wrap();qp.topMargin=dp(10);root.addView(question,qp);
-        send=button("Ask Groq",true);LinearLayout.LayoutParams bp=wrap();bp.topMargin=dp(8);root.addView(send,bp);send.setOnClickListener(v->submit());
+        send=button("Ask AI",true);LinearLayout.LayoutParams bp=wrap();bp.topMargin=dp(8);root.addView(send,bp);send.setOnClickListener(v->submit());
         addMessage("PageForge","Answers are based on the text extracted in the OCR tab. Page references are included when available.");
         send.setEnabled(!documentText.isEmpty());
         setContentView(root);
@@ -94,7 +94,7 @@ public class AiReaderActivity extends Activity {
             try{answer=request(PageForgeApi.CHAT_URL,q,context);}
             catch(Exception e){answer="Request failed: "+(e.getMessage()==null?"Check your internet connection and PageForge AI service.":e.getMessage());}
             final String finalAnswer=answer;
-            main.post(()->{int last=messages.getChildCount()-1;if(last>=0)messages.removeViewAt(last);addMessage("Groq",finalAnswer);busy=false;send.setEnabled(true);send.setText("Ask Groq");});
+            main.post(()->{int last=messages.getChildCount()-1;if(last>=0)messages.removeViewAt(last);addMessage("PageForge AI",finalAnswer);busy=false;send.setEnabled(true);send.setText("Ask AI");});
         });
     }
 
