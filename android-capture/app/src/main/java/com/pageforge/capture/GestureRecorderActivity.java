@@ -31,8 +31,7 @@ public class GestureRecorderActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().setStatusBarColor(BG);
-        getWindow().setNavigationBarColor(BG);
+        PageForgeStyle.applyBars(this);
         LinearLayout root=new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(dp(20),dp(22),dp(20),dp(20)); root.setBackgroundColor(PageForgeStyle.background(this));
         TextView eyebrow=text("PAGEFORGE  /  GESTURE LAB",11,ACCENT,true); root.addView(eyebrow);
         TextView title=text("Record your swipe",27,TEXT,true); LinearLayout.LayoutParams tp=lp(); tp.topMargin=dp(8); root.addView(title,tp);
@@ -106,7 +105,7 @@ public class GestureRecorderActivity extends Activity {
             c.drawLine(dp(16),h*.5f,w-dp(16),h*.5f,guide);
             if(points.size()>1){Path p=new Path();p.moveTo(points.get(0)[0]*w,points.get(0)[1]*h);for(int i=1;i<points.size();i++)p.lineTo(points.get(i)[0]*w,points.get(i)[1]*h);c.drawPath(p,line);float[] first=points.get(0),last=points.get(points.size()-1);c.drawCircle(first[0]*w,first[1]*h,dp(7),dot);dot.setColor(Color.rgb(72,145,94));c.drawCircle(last[0]*w,last[1]*h,dp(7),dot);dot.setColor(ACCENT);}
             if(previewX>=0)c.drawCircle(previewX,previewY,dp(9),dot);
-            if(points.isEmpty()&&!recording){Paint p=new Paint(3);p.setColor(MUTED);p.setTextSize(dp(14));c.drawText("Swipe here to create a gesture",dp(22),h*.5f,p);}
+            if(points.isEmpty()&&!recording){Paint p=new Paint(3);p.setColor(PageForgeStyle.mutedText(GestureRecorderActivity.this));p.setTextSize(dp(14));c.drawText("Swipe here to create a gesture",dp(22),h*.5f,p);}
         }
     }
 }
