@@ -128,14 +128,16 @@ public class OcrActivity extends Activity {
                                 Bitmap bitmap=Bitmap.createBitmap(Math.max(1,(int)(page.getWidth()*scale)),Math.max(1,(int)(page.getHeight()*scale)),Bitmap.Config.ARGB_8888);
                                 bitmap.eraseColor(Color.WHITE);
                                 page.render(bitmap,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
-                                OcrResult aiResult=requestAiOcrWithRetry(bitmap);
+                                final int progress=n+1, total=count;
+                                main.post(()->status.setText("Preparing page "+progress+" of "+total+" for Gemini Flash-Lite…"));
+                                OcrResult aiResult;
+                                try { aiResult=requestAiOcrWithRetry(bitmap); }
+                                finally { bitmap.recycle(); }
                                 String pageText=aiResult.text;
                                 modelUsed=aiResult.model;
                                 all.append("[Page ").append(n+1).append("]\n").append(pageText).append("\n\n");
-                                bitmap.recycle();
-                                final int progress=n+1, total=count;
                                 final String modelLabel=modelUsed;
-                                main.post(()->status.setText("Gemini "+modelLabel+": reading page "+progress+" of "+total+"…"));
+                                main.post(()->status.setText("Gemini "+modelLabel+": completed page "+progress+" of "+total+"…"));
                                 if(n+1<count)Thread.sleep(4100L);
                             }
                         }
@@ -146,10 +148,11 @@ public class OcrActivity extends Activity {
                     try(InputStream in=getContentResolver().openInputStream(input)){bitmap=BitmapFactory.decodeStream(in);}
                     if(bitmap==null)throw new IllegalStateException("Could not decode the selected image.");
                     main.post(()->status.setText("Image ready. Sending one OCR request to Gemini Flash-Lite…"));
-                    OcrResult aiResult=requestAiOcrWithRetry(bitmap);
+                    OcrResult aiResult;
+                    try { aiResult=requestAiOcrWithRetry(bitmap); }
+                    finally { bitmap.recycle(); }
                     modelUsed=aiResult.model;
                     all.append("[Page 1]\n").append(aiResult.text);
-                    bitmap.recycle();
                 }
                 final String finalModel=modelUsed;
                 String extracted=all.toString().trim();
