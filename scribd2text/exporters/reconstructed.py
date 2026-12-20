@@ -115,7 +115,7 @@ def _math_markup(value: str) -> str:
     value = escape(value)
     value = re.sub(r"(?<![A-Za-z])([A-Z][a-z]?)(\d+)", r"\1<sub>\2</sub>", value)
     value = re.sub(r"([A-Za-z])\^(\d+)", r"\1<super>\2</super>", value)
-    value = value.replace(r"\\rightarrow", "→").replace(r"\\times", "×")
+    value = value.replace(r"\rightarrow", "→").replace(r"\times", "×")
     return value
 
 
