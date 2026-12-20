@@ -4,12 +4,10 @@ import android.app.Activity;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.graphics.Bitmap;
-import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.pdf.PdfDocument;
 import android.graphics.pdf.PdfRenderer;
 import android.net.Uri;
 import android.os.Bundle;
@@ -30,6 +28,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.OutputStream;
+import java.io.InputStream;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -232,7 +231,6 @@ public class PdfSnapPageActivity extends Activity {
         String folder = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date())
                 + "_" + UUID.randomUUID().toString().substring(0, 6);
         List<Uri> created = new ArrayList<>();
-        PdfDocument visualPdf = alsoPdf ? new PdfDocument() : null;
         int count = 0;
         try (ParcelFileDescriptor descriptor = getContentResolver().openFileDescriptor(source, "r")) {
             if (descriptor == null) throw new IllegalArgumentException("Android could not open the selected PDF.");
@@ -272,12 +270,6 @@ public class PdfSnapPageActivity extends Activity {
                         ready.put(MediaStore.Images.Media.IS_PENDING, 0);
                         getContentResolver().update(imageUri, ready, null, null);
 
-                        if (visualPdf != null) {
-                            PdfDocument.PageInfo info = new PdfDocument.PageInfo.Builder(width, height, index + 1).create();
-                            PdfDocument.Page pdfPage = visualPdf.startPage(info);
-                            pdfPage.getCanvas().drawBitmap(bitmap, 0, 0, null);
-                            visualPdf.finishPage(pdfPage);
-                        }
                         bitmap.recycle();
                         count = index + 1;
                         final int progress = count;
@@ -287,7 +279,8 @@ public class PdfSnapPageActivity extends Activity {
                 }
             }
             Uri pdfUri = null;
-            if (visualPdf != null) {
+            if (alsoPdf) {
+                main.post(() -> status.setText("Copying the original PDF without recompressing 350 pages…"));
                 ContentValues pdfValues = new ContentValues();
                 pdfValues.put(MediaStore.MediaColumns.DISPLAY_NAME, "PageForge_" + folder + ".pdf");
                 pdfValues.put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf");
@@ -296,18 +289,20 @@ public class PdfSnapPageActivity extends Activity {
                 pdfUri = getContentResolver().insert(MediaStore.Files.getContentUri("external"), pdfValues);
                 if (pdfUri == null) throw new IllegalStateException("Could not create the combined PDF.");
                 created.add(pdfUri);
-                try (OutputStream output = getContentResolver().openOutputStream(pdfUri, "w")) {
-                    if (output == null) throw new IllegalStateException("Could not write the combined PDF.");
-                    visualPdf.writeTo(output);
+                try (InputStream input = getContentResolver().openInputStream(source);
+                     OutputStream output = getContentResolver().openOutputStream(pdfUri, "w")) {
+                    if (input == null || output == null) throw new IllegalStateException("Could not open the source or destination PDF.");
+                    byte[] buffer = new byte[64 * 1024];
+                    int read;
+                    while ((read = input.read(buffer)) != -1) output.write(buffer, 0, read);
+                    output.flush();
                 }
                 ContentValues ready = new ContentValues();
                 ready.put(MediaStore.MediaColumns.IS_PENDING, 0);
                 getContentResolver().update(pdfUri, ready, null, null);
             }
-            if (visualPdf != null) visualPdf.close();
             return new RenderResult(count, folder, pdfUri);
         } catch (Exception error) {
-            if (visualPdf != null) visualPdf.close();
             for (Uri uri : created) {
                 try { getContentResolver().delete(uri, null, null); } catch (Exception ignored) {}
             }
