@@ -69,7 +69,10 @@ public class PdfSnapPageActivity extends Activity {
         scroll.setFillViewport(true);
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(22), dp(25), dp(22), dp(30));
+        content.setPadding(dp(22), dp(18), dp(22), dp(30));
+        TextView brand=text("PageForge",26,PageForgeStyle.primaryText(this),true);
+        brand.setGravity(android.view.Gravity.CENTER);
+        content.addView(brand,withBottom(14));
 
         TextView eyebrow = text("PAGEFORGE  /  PDF CONVERTER", 11, ACCENT, true);
         eyebrow.setLetterSpacing(.09f);
