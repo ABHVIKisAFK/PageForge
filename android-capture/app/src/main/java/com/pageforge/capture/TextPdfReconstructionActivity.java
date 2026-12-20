@@ -347,7 +347,7 @@ public class TextPdfReconstructionActivity extends Activity {
                     blocks.add(new Block(Block.HEADING,label+":"));
                     if(!remainder.isEmpty()) {
                         if(materialSection) {
-                            String[] items=remainder.split("(?i)\\s+(?=[A-Z][a-z])|\\s*[,;]\\s*");
+                            String[] items=remainder.split("\\s+(?=[A-Z][a-z])|\\s*[,;]\\s*");
                             for(String item:items)if(!item.trim().isEmpty())blocks.add(new Block(Block.BULLET,item.trim()));
                         } else blocks.add(new Block(Block.PARAGRAPH,remainder));
                     }
