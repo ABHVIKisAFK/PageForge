@@ -47,7 +47,7 @@ public class SavedFilesActivity extends Activity {
         header.setOrientation(LinearLayout.VERTICAL);
         header.setPadding(dp(22),dp(18),dp(22),dp(12));
         TextView brand=text("PageForge",26,textColor(),true); brand.setGravity(Gravity.CENTER);
-        header.addView(brand,withBottom(14));
+        LinearLayout.LayoutParams brandParams=wrap(); brandParams.bottomMargin=dp(14); header.addView(brand,brandParams);
         TextView eyebrow=text("YOUR DOCUMENT SPACE",11,ACCENT,true);
         eyebrow.setLetterSpacing(.08f);
         header.addView(eyebrow);
