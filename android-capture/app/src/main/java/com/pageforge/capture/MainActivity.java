@@ -112,7 +112,7 @@ public class MainActivity extends Activity {
     private void buildCapture() {
         addEyebrow("WORKSPACE  /  CAPTURE");
         addTitle("Viewer capture");
-        addBody("Use the built-in scrolling controls with a document you are authorised to reproduce. Map a swipe once, then choose Default or My mapped scroll each time you extract.");
+        addBody("PageForge automatically scrolls, waits for the page to settle, then captures it. Use this with a document you are authorised to reproduce.");
         LinearLayout c=card();
         c.addView(label("PERMISSION CHECK"));
         authorizationCheck=new CheckBox(this);
@@ -121,7 +121,6 @@ public class MainActivity extends Activity {
         authorizationCheck.setButtonTintList(ColorStateList.valueOf(ACCENT));
         c.addView(authorizationCheck);
         content.addView(c,params(0,14));
-        addCard("SCROLL MAPPER","Record and save a custom swipe pattern. You can choose it before each extraction.","Open scroll mapper",()->startActivity(new Intent(this,GestureRecorderActivity.class)));
         addCard("AUTO-SCROLL ACCESS","Enable PageForge's accessibility service for automatic scrolling.","Accessibility settings",()->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         addCard("FLOATING CONTROLS","Enable the extraction controls after confirming permission.","Enable extraction tool",()->enablePill());
         statusText=body("Capture status and permission guidance will appear here.");
