@@ -117,9 +117,6 @@ public class MainActivity extends Activity {
         brand.setLetterSpacing(-.02f);
         content.addView(brand, new LinearLayout.LayoutParams(-1, dp(54)));
 
-        TextView welcome = body("Your documents, ready to read or extract.");
-        welcome.setGravity(Gravity.CENTER);
-        content.addView(welcome, params(0, 18));
 
         LinearLayout workspaces = new LinearLayout(this);
         workspaces.setOrientation(LinearLayout.HORIZONTAL);
