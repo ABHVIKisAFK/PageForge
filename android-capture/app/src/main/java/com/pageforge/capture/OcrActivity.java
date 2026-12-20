@@ -373,9 +373,11 @@ public class OcrActivity extends Activity {
         try {
             return requestCloudflareOcr(bitmap);
         } catch (Exception backupError) {
-            String primary = primaryError.getMessage() == null ? "Primary OCR failed." : primaryError.getMessage();
-            String backup = backupError.getMessage() == null ? "Backup OCR failed." : backupError.getMessage();
-            throw new IOException("Primary OCR failed: " + primary + " Backup OCR failed: " + backup, backupError);
+            String primary = primaryError.getMessage() == null ? "Primary recognition failed." : primaryError.getMessage();
+            String backup = backupError.getMessage() == null ? "Backup recognition failed." : backupError.getMessage();
+            primary = primary.replace("Gemini", "primary OCR").replace("OCR.space", "backup OCR");
+            backup = backup.replace("Gemini", "primary OCR").replace("OCR.space", "backup OCR");
+            throw new IOException("Both recognition services failed. Primary: " + primary + " Backup: " + backup, backupError);
         }
     }
 
