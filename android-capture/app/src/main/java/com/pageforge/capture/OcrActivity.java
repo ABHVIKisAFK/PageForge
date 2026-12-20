@@ -129,7 +129,7 @@ public class OcrActivity extends Activity {
                                 final int progress=n+1, total=count;
                                 final String modelLabel=modelUsed;
                                 main.post(()->status.setText("Gemini "+modelLabel+": reading page "+progress+" of "+total+"…"));
-                                if(n+1<count)Thread.sleep(4100L);
+                                if(n+1<count)Thread.sleep(6200L);
                             }
                         }
                         if(pdf.getPageCount()>500)all.append("\n[Only the first 500 pages were processed. Import the remaining pages separately.]");
@@ -149,7 +149,22 @@ public class OcrActivity extends Activity {
                 getSharedPreferences("pageforge",MODE_PRIVATE).edit().putString("last_ocr_text",extracted).apply();
                 main.post(()->{result.setText(extracted);status.setText("Extraction complete using Gemini "+finalModel+". Text saved locally for the AI Reader.");runButton.setText("Extract again");runButton.setEnabled(true);askButton.setEnabled(true);running=false;});
             } catch(Exception e) {
-                main.post(()->{status.setText("OCR failed: "+(e.getMessage()==null?"Unknown error":e.getMessage()));runButton.setText("Try again");runButton.setEnabled(true);running=false;});
+                String partial=all.toString().trim();
+                if(!partial.isEmpty()) {
+                    getSharedPreferences("pageforge",MODE_PRIVATE).edit().putString("last_ocr_text",partial).apply();
+                }
+                main.post(()->{
+                    if(!partial.isEmpty()) {
+                        result.setText(partial);
+                        askButton.setEnabled(true);
+                        status.setText("OCR paused after a temporary page failure. Completed pages have been saved. Retry to continue; your extracted text is preserved. "+(e.getMessage()==null?"":e.getMessage()));
+                    } else {
+                        status.setText("OCR failed: "+(e.getMessage()==null?"Unknown error":e.getMessage()));
+                    }
+                    runButton.setText("Try again");
+                    runButton.setEnabled(true);
+                    running=false;
+                });
             }
         });
     }
@@ -166,20 +181,27 @@ public class OcrActivity extends Activity {
     // The PDF loop remains capped at 500 pages; retries only repeat the current page.
     private OcrResult requestAiOcrWithRetry(Bitmap bitmap) throws Exception {
         Exception lastError = null;
-        for (int attempt = 1; attempt <= 3; attempt++) {
+        for (int attempt = 1; attempt <= 5; attempt++) {
             try {
                 return requestAiOcr(bitmap);
             } catch (Exception error) {
                 lastError = error;
                 String message = error.getMessage() == null ? "" : error.getMessage().toLowerCase(java.util.Locale.ROOT);
-                boolean rateLimited = message.contains("429") || message.contains("rate limit")
-                    || message.contains("quota") || message.contains("retry after the limit");
-                boolean transientFailure = rateLimited || message.contains("timed out")
-                    || message.contains("empty ocr result") || message.contains("empty server response")
-                    || message.contains("could not reach") || message.contains("502")
-                    || message.contains("503") || message.contains("no ocr return");
-                if (!transientFailure || attempt == 3) throw error;
-                long waitMs = rateLimited ? 60_000L : 5_000L * attempt;
+                boolean transientFailure = message.contains("429") || message.contains("rate limit")
+                    || message.contains("quota") || message.contains("retry-after")
+                    || message.contains("high demand") || message.contains("overload")
+                    || message.contains("temporarily unavailable") || message.contains("try again later")
+                    || message.contains("timed out") || message.contains("empty ocr result")
+                    || message.contains("empty server response") || message.contains("could not reach")
+                    || message.contains("502") || message.contains("503") || message.contains("408")
+                    || message.contains("capacity") || message.contains("resource exhausted");
+                if (!transientFailure || attempt == 5) throw error;
+                long waitMs = Math.min(120_000L, 5_000L * (1L << (attempt - 1)));
+                java.util.regex.Matcher retry = java.util.regex.Pattern.compile("retry-after-ms[:= ]+(\\d+)|retry-after[:= ]+(\\d+)", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(message);
+                if (retry.find()) {
+                    String seconds = retry.group(1) != null ? retry.group(1) : retry.group(2);
+                    try { waitMs = Math.max(waitMs, Math.min(180_000L, Long.parseLong(seconds) * (retry.group(1) != null ? 1L : 1000L))); } catch (NumberFormatException ignored) {}
+                }
                 try {
                     Thread.sleep(waitMs);
                 } catch (InterruptedException interrupted) {
@@ -218,7 +240,7 @@ public class OcrActivity extends Activity {
             int code=connection.getResponseCode();InputStream stream=code>=200&&code<300?connection.getInputStream():connection.getErrorStream();
             if(stream==null)throw new IOException("Gemini OCR returned an empty server response.");
             StringBuilder raw=new StringBuilder();try(BufferedReader reader=new BufferedReader(new InputStreamReader(stream,StandardCharsets.UTF_8))){String line;while((line=reader.readLine())!=null)raw.append(line);}
-            if(code<200||code>=300){android.util.Log.w("PageForgeOCR","Gemini OCR failed ("+code+"): "+raw);String message;try{message=new JSONObject(raw.toString()).optString("error","Gemini OCR failed (HTTP "+code+").");}catch(Exception ignored){message="PageForge OCR endpoint returned a non-JSON response (HTTP "+code+"). Check the deployment URL and protection settings.";}throw new IOException(message);}
+            if(code<200||code>=300){android.util.Log.w("PageForgeOCR","Gemini OCR failed ("+code+"): "+raw);String message;try{message=new JSONObject(raw.toString()).optString("error","Gemini OCR failed (HTTP "+code+").");}catch(Exception ignored){message="PageForge OCR endpoint returned a non-JSON response (HTTP "+code+"). Check the deployment URL and protection settings.";}String retryAfter=connection.getHeaderField("Retry-After");throw new IOException("HTTP "+code+(retryAfter==null?"":" Retry-After: "+retryAfter)+": "+message);}
             JSONObject response=new JSONObject(raw.toString());
             String text=response.optString("text",null);
             if(text==null||text.trim().isEmpty())throw new IOException("Gemini returned an empty OCR result.");
