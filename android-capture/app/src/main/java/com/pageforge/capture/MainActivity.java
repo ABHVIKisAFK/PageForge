@@ -99,6 +99,7 @@ public class MainActivity extends Activity {
         addCard("GET STARTED", "1. Choose OCR and import a PDF or image. 2. Extract text with PageForge OCR. 3. Open AI Reader and ask questions with page references.", "Start with OCR", () -> showTab(2));
         addCard("CAPTURE", "Capture pages from a viewer you can access normally. Use the built-in scrolling controls without setting up a custom gesture profile.", "Open capture", () -> showTab(1));
         addCard("OCR WORKSPACE", "Extract readable text from PDFs and images, then use it in the AI Reader.", "Open OCR", () -> showTab(2));
+        addCard("RECONSTRUCTION", "Format extracted text into a readable document with headings, tables, HTML and mathematical notation.", "Open reconstruction", () -> startActivity(new Intent(this,ReconstructionActivity.class)));
         addCard("AI READER", "Ask questions about your imported document and get answers with page references.", "Open AI Reader", () -> showTab(3));
         addCard("PDF CONVERTER", "Turn a local PDF into ordered page images, or rebuild a visual PDF.", "Open converter", () -> startActivity(new Intent(this,PdfSnapPageActivity.class)));
         addCard("YOUR LIBRARY", "Find captured pages and converted files in one place.", "Open saved files", () -> startActivity(new Intent(this,SavedFilesActivity.class)));
