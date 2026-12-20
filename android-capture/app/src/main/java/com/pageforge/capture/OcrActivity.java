@@ -203,7 +203,7 @@ public class OcrActivity extends Activity {
                             }
                             if(currentPage < totalPages) {
                                 try {
-                                    long remaining=6200L;
+                                    long remaining=5200L;
                                     while(remaining>0 && !isStopRequested()) {
                                         long slice=Math.min(remaining,250L);
                                         Thread.sleep(slice);
