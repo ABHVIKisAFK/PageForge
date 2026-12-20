@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
+      - main
       - "feature/pageforge-0.3.7-export-font-background-home"
     paths:
       - "cloudflare/**"
