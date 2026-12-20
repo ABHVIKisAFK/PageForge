@@ -40,10 +40,10 @@ import java.util.concurrent.Executors;
 
 public class PdfSnapPageActivity extends Activity {
     private static final int REQUEST_PDF = 5101;
-    private static final int BG = Color.rgb(255, 248, 242);
-    private static final int TEXT = Color.rgb(48, 37, 29);
-    private static final int MUTED = Color.rgb(126, 108, 94);
     private static final int ACCENT = Color.rgb(230, 103, 37);
+    private int bgColor() { return PageForgeStyle.background(this); }
+    private int textColor() { return PageForgeStyle.primaryText(this); }
+    private int mutedColor() { return PageForgeStyle.mutedText(this); }
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -58,14 +58,13 @@ public class PdfSnapPageActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().setStatusBarColor(BG);
-        getWindow().setNavigationBarColor(BG);
-        getWindow().getDecorView().setSystemUiVisibility(
-                View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        getWindow().setStatusBarColor(bgColor());
+        getWindow().setNavigationBarColor(bgColor());
+        PageForgeStyle.applyBars(this);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackground(gradient(new int[]{Color.rgb(255,249,244), Color.rgb(255,241,229), BG}));
+        root.setBackgroundColor(bgColor());
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         LinearLayout content = new LinearLayout(this);
@@ -75,12 +74,12 @@ public class PdfSnapPageActivity extends Activity {
         TextView eyebrow = text("PAGEFORGE  /  PDF CONVERTER", 11, ACCENT, true);
         eyebrow.setLetterSpacing(.09f);
         content.addView(eyebrow, wrap());
-        TextView title = text("Every page,\none image.", 30, TEXT, true);
+        TextView title = text("Every page,\none image.", 30, textColor(), true);
         title.setLetterSpacing(-.025f);
         LinearLayout.LayoutParams titleParams = wrap();
         titleParams.topMargin = dp(10);
         content.addView(title, titleParams);
-        TextView intro = text("Render a PDF you already have on your device. PageForge keeps page order and orientation, and processes one page at a time.", 14, MUTED, false);
+        TextView intro = text("Render a PDF you already have on your device. PageForge keeps page order and orientation, and processes one page at a time.", 14, mutedColor(), false);
         intro.setLineSpacing(dp(4), 1f);
         LinearLayout.LayoutParams introParams = wrap();
         introParams.topMargin = dp(8);
@@ -93,7 +92,7 @@ public class PdfSnapPageActivity extends Activity {
         LinearLayout.LayoutParams chooseParams = wrap();
         chooseParams.topMargin = dp(12);
         sourceCard.addView(choose, chooseParams);
-        selectedText = text("No PDF selected yet.", 13, MUTED, false);
+        selectedText = text("No PDF selected yet.", 13, mutedColor(), false);
         LinearLayout.LayoutParams selectedParams = wrap();
         selectedParams.topMargin = dp(9);
         sourceCard.addView(selectedText, selectedParams);
@@ -118,7 +117,7 @@ public class PdfSnapPageActivity extends Activity {
         qualityBar.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));
         qualityBar.setThumbTintList(android.content.res.ColorStateList.valueOf(ACCENT));
         qualityRow.addView(qualityBar, new LinearLayout.LayoutParams(0, dp(42), 1f));
-        qualityValue = text("90%", 13, TEXT, true);
+        qualityValue = text("90%", 13, textColor(), true);
         qualityRow.addView(qualityValue, new LinearLayout.LayoutParams(dp(48), -2));
         qualityBar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(android.widget.SeekBar seekBar, int progress, boolean fromUser) {
@@ -128,11 +127,11 @@ public class PdfSnapPageActivity extends Activity {
             @Override public void onStopTrackingTouch(android.widget.SeekBar seekBar) {}
         });
         settings.addView(qualityRow, wrap());
-        TextView qualityHint = text("JPEG quality only applies when JPEG is selected.", 11, MUTED, false);
+        TextView qualityHint = text("JPEG quality only applies when JPEG is selected.", 11, mutedColor(), false);
         settings.addView(qualityHint, wrap());
         rebuildPdf = new CheckBox(this);
         rebuildPdf.setText("Also create a visual PDF from the images");
-        rebuildPdf.setTextColor(TEXT);
+        rebuildPdf.setTextColor(textColor());
         rebuildPdf.setTextSize(13);
         rebuildPdf.setButtonTintList(android.content.res.ColorStateList.valueOf(ACCENT));
         LinearLayout.LayoutParams rebuildParams = wrap();
@@ -143,7 +142,7 @@ public class PdfSnapPageActivity extends Activity {
         LinearLayout consent = card();
         permissionCheck = new CheckBox(this);
         permissionCheck.setText("I own this PDF or am authorised to reproduce its pages.");
-        permissionCheck.setTextColor(TEXT);
+        permissionCheck.setTextColor(textColor());
         permissionCheck.setTextSize(13);
         permissionCheck.setButtonTintList(android.content.res.ColorStateList.valueOf(ACCENT));
         consent.addView(permissionCheck, wrap());
@@ -152,7 +151,7 @@ public class PdfSnapPageActivity extends Activity {
         renderButton = button("Render page images", true);
         renderButton.setOnClickListener(v -> startRender());
         content.addView(renderButton, withBottom(12));
-        status = text("Your original PDF is not modified. Images are saved in Pictures/PageForge/Converted.", 12, MUTED, false);
+        status = text("Your original PDF is not modified. Images are saved in Pictures/PageForge/Converted.", 12, mutedColor(), false);
         status.setLineSpacing(dp(4), 1f);
         content.addView(status, wrap());
 
@@ -328,7 +327,7 @@ public class PdfSnapPageActivity extends Activity {
         return spinner;
     }
     private TextView fieldLabel(String value) {
-        TextView label = text(value, 13, TEXT, true);
+        TextView label = text(value, 13, textColor(), true);
         return label;
     }
     private TextView label(String value) {
@@ -340,12 +339,12 @@ public class PdfSnapPageActivity extends Activity {
         Button button = new Button(this);
         button.setText(value);
         button.setAllCaps(false);
-        button.setTextSize(14);
-        button.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        button.setTextColor(primary ? Color.WHITE : Color.rgb(177,77,29));
+        button.setTextSize(PageForgeStyle.font(this,14));
+        button.setTypeface(PageForgeStyle.typeface(this, Typeface.BOLD));
+        button.setTextColor(primary ? Color.WHITE : (PageForgeStyle.dark(this)?0xffffc49c:Color.rgb(177,77,29)));
         button.setBackground(gradientRound(primary
                 ? new int[]{Color.rgb(255,158,75), Color.rgb(224,83,27)}
-                : new int[]{Color.rgb(255,239,226), Color.rgb(255,226,203)}, dp(16)));
+                : PageForgeStyle.dark(this)?new int[]{Color.rgb(48,43,41),Color.rgb(60,52,48)}:new int[]{Color.rgb(255,239,226), Color.rgb(255,226,203)}, dp(16)));
         button.setElevation(0);
         button.setPadding(dp(18), dp(7), dp(18), dp(7));
         return button;
@@ -354,15 +353,19 @@ public class PdfSnapPageActivity extends Activity {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(18), dp(18), dp(18), dp(18));
-        GradientDrawable background = gradientRound(new int[]{Color.WHITE, Color.rgb(255,252,249)}, dp(18));
-        background.setStroke(dp(1), Color.rgb(245,232,220));
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(PageForgeStyle.surface(this));
+        background.setCornerRadius(dp(18));
+        background.setStroke(dp(1), PageForgeStyle.stroke(this));
         card.setBackground(background);
         return card;
     }
     private TextView text(String value, int size, int color, boolean bold) {
         TextView text = new TextView(this);
-        text.setText(value); text.setTextSize(size); text.setTextColor(color);
-        text.setTypeface(Typeface.create("sans-serif", bold ? Typeface.BOLD : Typeface.NORMAL));
+        text.setText(value); text.setTextSize(PageForgeStyle.font(this,size));
+        int resolved=color==Color.rgb(48,37,29)?textColor():color==Color.rgb(126,108,94)?mutedColor():color;
+        text.setTextColor(resolved);
+        text.setTypeface(PageForgeStyle.typeface(this, bold ? Typeface.BOLD : Typeface.NORMAL));
         return text;
     }
     private GradientDrawable gradient(int[] colors) {
