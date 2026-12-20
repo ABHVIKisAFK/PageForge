@@ -15,6 +15,7 @@ import android.os.ParcelFileDescriptor;
 import android.graphics.pdf.PdfRenderer;
 import android.view.View;
 import android.widget.Button;
+import android.widget.ProgressBar;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -38,7 +39,10 @@ public class OcrActivity extends Activity {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
     private TextView source, result, status;
-    private Button runButton, askButton;
+    private Button runButton, askButton, stopButton, reconstructButton;
+    private ProgressBar progressBar;
+    private volatile boolean stopRequested;
+    private volatile HttpURLConnection activeConnection;
     private Uri selected;
     private volatile boolean running;
 
@@ -61,7 +65,19 @@ public class OcrActivity extends Activity {
         sourceCard.addView(choose,wrap()); LinearLayout.LayoutParams sp=wrap();sp.topMargin=dp(9);sourceCard.addView(source,sp);
         choose.setOnClickListener(v->pick());
         root.addView(sourceCard,withBottom(12));
-        runButton=button("Extract text",true); root.addView(runButton,withBottom(10));
+        runButton=button("Extract text",true); root.addView(runButton,withBottom(8));
+        progressBar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        progressBar.setMax(100); progressBar.setProgress(0);
+        if(android.os.Build.VERSION.SDK_INT>=21) progressBar.setProgressTintList(android.content.res.ColorStateList.valueOf(0xffe66725));
+        root.addView(progressBar,withBottom(8));
+        LinearLayout actionRow=new LinearLayout(this); actionRow.setOrientation(LinearLayout.HORIZONTAL);
+        stopButton=button("Stop",false); stopButton.setEnabled(false);
+        reconstructButton=button("Reconstruct PDF",false);
+        actionRow.addView(stopButton,new LinearLayout.LayoutParams(0,dp(48),1f));
+        LinearLayout.LayoutParams rebuildParams=new LinearLayout.LayoutParams(0,dp(48),1f); rebuildParams.leftMargin=dp(8); actionRow.addView(reconstructButton,rebuildParams);
+        root.addView(actionRow,withBottom(10));
+        stopButton.setOnClickListener(v->stopOcr());
+        reconstructButton.setOnClickListener(v->startActivity(new Intent(this,PdfSnapPageActivity.class)));
         status=text("Supports PDFs and common image formats. Handwriting recognition varies with image quality and writing style.",12,0xff7e6c5e,false);
         root.addView(status,withBottom(12));
         ScrollView previewScroll=new ScrollView(this);
@@ -102,7 +118,7 @@ public class OcrActivity extends Activity {
     private void startOcr() {
         if(running)return;
         if(selected==null){Toast.makeText(this,"Choose a PDF or image first.",Toast.LENGTH_SHORT).show();return;}
-        running=true;runButton.setEnabled(false);runButton.setText("Reading…");askButton.setEnabled(false);
+        running=true;stopRequested=false;runButton.setEnabled(false);runButton.setText("Reading…");askButton.setEnabled(false);stopButton.setEnabled(true);progressBar.setProgress(0);
         status.setText("Sending pages to Gemini 3.5 Flash-Lite. Requests are paced to respect the free-tier rate limit.");
         Uri input=selected;
         worker.execute(()->{
@@ -116,6 +132,7 @@ public class OcrActivity extends Activity {
                         if(pdf==null)throw new IllegalStateException("Android could not open this PDF.");
                         int count=Math.min(pdf.getPageCount(),500);
                         for(int n=0;n<count;n++){
+                            if(stopRequested) throw new IOException("OCR stopped by you.");
                             try(PdfRenderer.Page page=pdf.openPage(n)){
                                 float scale=Math.min(3.0f,216f/72f);
                                 Bitmap bitmap=Bitmap.createBitmap(Math.max(1,(int)(page.getWidth()*scale)),Math.max(1,(int)(page.getHeight()*scale)),Bitmap.Config.ARGB_8888);
@@ -135,6 +152,7 @@ public class OcrActivity extends Activity {
                         if(pdf.getPageCount()>500)all.append("\n[Only the first 500 pages were processed. Import the remaining pages separately.]");
                     }
                 } else {
+                    if(stopRequested) throw new IOException("OCR stopped by you.");
                     Bitmap bitmap;
                     try(InputStream in=getContentResolver().openInputStream(input)){bitmap=BitmapFactory.decodeStream(in);}
                     if(bitmap==null)throw new IllegalStateException("Could not decode the selected image.");
@@ -147,13 +165,26 @@ public class OcrActivity extends Activity {
                 String extracted=all.toString().trim();
                 if(extracted.isEmpty())throw new IllegalStateException("No readable text found. Try a clearer scan or image.");
                 getSharedPreferences("pageforge",MODE_PRIVATE).edit().putString("last_ocr_text",extracted).apply();
-                main.post(()->{result.setText(extracted);status.setText("Extraction complete using Gemini "+finalModel+". Text saved locally for the AI Reader.");runButton.setText("Extract again");runButton.setEnabled(true);askButton.setEnabled(true);running=false;});
+                main.post(()->{result.setText(extracted);status.setText("Extraction complete using Gemini "+finalModel+". Text saved locally for the AI Reader.");runButton.setText("Extract again");runButton.setEnabled(true);askButton.setEnabled(true);stopButton.setEnabled(false);progressBar.setProgress(100);running=false;});
             } catch(Exception e) {
-                main.post(()->{status.setText("OCR failed: "+(e.getMessage()==null?"Unknown error":e.getMessage()));runButton.setText("Try again");runButton.setEnabled(true);running=false;});
+                String partial=all.toString().trim();
+                if(!partial.isEmpty()) savePartial(partial);
+                main.post(()->{if(!partial.isEmpty()){result.setText(partial);askButton.setEnabled(true);}status.setText((stopRequested?"Stopped. ":"OCR failed: ")+(e.getMessage()==null?"Unknown error":e.getMessage())+(partial.isEmpty()?"":" Completed pages were kept."));runButton.setText("Continue with another extraction");runButton.setEnabled(true);stopButton.setEnabled(false);running=false;});
             }
         });
     }
 
+
+    private void savePartial(String value) { getSharedPreferences("pageforge",MODE_PRIVATE).edit().putString("last_ocr_text",value.trim()).apply(); }
+
+    private void stopOcr() {
+        if(!running)return;
+        stopRequested=true;
+        HttpURLConnection connection=activeConnection;
+        if(connection!=null) connection.disconnect();
+        stopButton.setEnabled(false);
+        status.setText("Stopping after the current page. Completed pages will be kept.");
+    }
 
     private static final class OcrResult {
         final String text;
@@ -166,7 +197,7 @@ public class OcrActivity extends Activity {
     // The PDF loop remains capped at 500 pages; retries only repeat the current page.
     private OcrResult requestAiOcrWithRetry(Bitmap bitmap) throws Exception {
         Exception lastError = null;
-        for (int attempt = 1; attempt <= 3; attempt++) {
+        for (int attempt = 1; attempt <= 2; attempt++) {
             try {
                 return requestAiOcr(bitmap);
             } catch (Exception error) {
@@ -178,10 +209,11 @@ public class OcrActivity extends Activity {
                     || message.contains("empty ocr result") || message.contains("empty server response")
                     || message.contains("could not reach") || message.contains("502")
                     || message.contains("503") || message.contains("no ocr return");
-                if (!transientFailure || attempt == 3) throw error;
-                long waitMs = rateLimited ? 60_000L : 5_000L * attempt;
+                if (!transientFailure || attempt == 2 || stopRequested) throw error;
+                long waitMs = rateLimited ? 60_000L : 2_000L * attempt;
                 try {
                     Thread.sleep(waitMs);
+                    if(stopRequested) throw new InterruptedException("Stopped");
                 } catch (InterruptedException interrupted) {
                     Thread.currentThread().interrupt();
                     throw new IOException("OCR retry was interrupted.", interrupted);
@@ -212,6 +244,7 @@ public class OcrActivity extends Activity {
             String encoded=Base64.encodeToString(bytes.toByteArray(),Base64.NO_WRAP);
             JSONObject body=new JSONObject();body.put("image","data:image/jpeg;base64,"+encoded);body.put("mimeType","image/jpeg");
             connection=(HttpURLConnection)new URL(PageForgeApi.OCR_URL).openConnection();
+            activeConnection=connection;
             connection.setRequestMethod("POST");connection.setConnectTimeout(20000);connection.setReadTimeout(65000);connection.setDoOutput(true);
             connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
             try(OutputStream out=connection.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}
@@ -224,10 +257,10 @@ public class OcrActivity extends Activity {
             if(text==null||text.trim().isEmpty())throw new IOException("Gemini returned an empty OCR result.");
             return new OcrResult(text,response.optString("provider","gemini"),response.optString("model","gemini-3.5-flash-lite"));
         } catch(Exception error){android.util.Log.w("PageForgeOCR","Gemini OCR failed.",error);throw error;}
-        finally{if(connection!=null)connection.disconnect();}
+        finally{if(connection!=null)connection.disconnect();if(activeConnection==connection)activeConnection=null;}
     }
 
-    @Override protected void onDestroy(){super.onDestroy();worker.shutdownNow();}
+    @Override protected void onDestroy(){stopRequested=true;HttpURLConnection c=activeConnection;if(c!=null)c.disconnect();super.onDestroy();worker.shutdownNow();}
     private Button button(String s,boolean primary){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextSize(PageForgeStyle.font(this,14));b.setTextColor(primary?Color.WHITE:0xffb14d1d);b.setBackground(round(primary?0xffe65b1f:0xffffead9,dp(15)));return b;}
     private TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(PageForgeStyle.font(this,size));t.setTextColor(color==0xff30251d?PageForgeStyle.primaryText(this):color==0xff7e6c5e?PageForgeStyle.mutedText(this):color);t.setTypeface(PageForgeStyle.typeface(this,bold?1:0));t.setLineSpacing(dp(3),1f);return t;}
     private LinearLayout card(){LinearLayout c=new LinearLayout(this);c.setOrientation(1);c.setPadding(dp(16),dp(16),dp(16),dp(16));c.setBackground(round(PageForgeStyle.surface(this),dp(18)));return c;}
