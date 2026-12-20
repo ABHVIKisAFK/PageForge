@@ -2,6 +2,7 @@ package com.pageforge.capture;
 
 import android.app.Activity;
 import android.graphics.Typeface;
+import android.text.InputType;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -9,6 +10,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -63,6 +65,42 @@ public final class ReconstructionActivity extends Activity {
         toolbarParams.bottomMargin = dp(8);
         root.addView(toolbar, toolbarParams);
 
+        LinearLayout wordTools = new LinearLayout(this);
+        wordTools.setOrientation(LinearLayout.VERTICAL);
+        wordTools.setPadding(dp(12), dp(8), dp(12), dp(8));
+        wordTools.setBackground(round(PageForgeStyle.surface(this), dp(14)));
+        TextView wordLabel = text("REMOVE WORDS FROM OCR TEXT", 10, true);
+        wordLabel.setTextColor(0xffe66725);
+        wordTools.addView(wordLabel, new LinearLayout.LayoutParams(-1, dp(22)));
+        EditText wordsInput = new EditText(this);
+        wordsInput.setSingleLine(true);
+        wordsInput.setTextSize(PageForgeStyle.font(this, 13));
+        wordsInput.setTextColor(PageForgeStyle.primaryText(this));
+        wordsInput.setHintTextColor(PageForgeStyle.mutedText(this));
+        wordsInput.setHint("Words or phrases, separated by commas");
+        wordsInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        wordsInput.setPadding(dp(10), 0, dp(10), 0);
+        wordsInput.setBackground(round(PageForgeStyle.background(this), dp(10)));
+        LinearLayout.LayoutParams inputParams = new LinearLayout.LayoutParams(-1, dp(46));
+        inputParams.topMargin = dp(5);
+        wordTools.addView(wordsInput, inputParams);
+        LinearLayout wordActions = new LinearLayout(this);
+        wordActions.setOrientation(LinearLayout.HORIZONTAL);
+        Button removeButton = actionButton("Remove words", true);
+        Button undoButton = actionButton("Undo", false);
+        wordActions.addView(removeButton, new LinearLayout.LayoutParams(0, dp(40), 1f));
+        LinearLayout.LayoutParams undoParams = new LinearLayout.LayoutParams(0, dp(40), 1f);
+        undoParams.leftMargin = dp(8);
+        wordActions.addView(undoButton, undoParams);
+        LinearLayout.LayoutParams actionsParams = new LinearLayout.LayoutParams(-1, dp(40));
+        actionsParams.topMargin = dp(7);
+        wordTools.addView(wordActions, actionsParams);
+        LinearLayout.LayoutParams wordToolsParams = new LinearLayout.LayoutParams(-1, -2);
+        wordToolsParams.bottomMargin = dp(8);
+        root.addView(wordTools, wordToolsParams);
+        removeButton.setOnClickListener(v -> removeWords(wordsInput));
+        undoButton.setOnClickListener(v -> undoWordRemoval());
+
         status = text("", 11, false);
         status.setTextColor(PageForgeStyle.mutedText(this));
         root.addView(status, new LinearLayout.LayoutParams(-1, dp(28)));
@@ -101,6 +139,76 @@ public final class ReconstructionActivity extends Activity {
         row.addView(button, new LinearLayout.LayoutParams(0, dp(42), weight));
     }
 
+    private Button actionButton(String label, boolean primary) {
+        Button button = new Button(this);
+        button.setText(label);
+        button.setAllCaps(false);
+        button.setTextSize(PageForgeStyle.font(this, 12));
+        button.setTypeface(PageForgeStyle.typeface(this, Typeface.BOLD));
+        button.setTextColor(primary ? 0xffffffff : PageForgeStyle.primaryText(this));
+        button.setBackground(round(primary ? 0xffe66725 : PageForgeStyle.background(this), dp(10)));
+        button.setMinWidth(0);
+        button.setPadding(dp(4), 0, dp(4), 0);
+        return button;
+    }
+
+    private void removeWords(EditText input) {
+        String requested = input.getText().toString().trim();
+        if (requested.isEmpty()) {
+            Toast.makeText(this, "Enter at least one word to remove.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String[] parts = requested.split("[,\\n]+");
+        StringBuilder alternatives = new StringBuilder();
+        for (String part : parts) {
+            String word = part.trim();
+            if (word.isEmpty()) continue;
+            if (alternatives.length() > 0) alternatives.append("|");
+            alternatives.append(Pattern.quote(word));
+        }
+        if (alternatives.length() == 0) return;
+        android.content.SharedPreferences prefs = getSharedPreferences("pageforge", MODE_PRIVATE);
+        if (!prefs.contains("last_ocr_text_before_word_filter")) {
+            prefs.edit().putString("last_ocr_text_before_word_filter", sourceText).apply();
+        }
+        Pattern pattern = Pattern.compile("(?<![\\p{L}\\p{N}_])(?:" + alternatives + ")(?![\\p{L}\\p{N}_])",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+        Matcher matcher = pattern.matcher(sourceText);
+        int removed = 0;
+        StringBuffer filtered = new StringBuffer();
+        while (matcher.find()) {
+            removed++;
+            matcher.appendReplacement(filtered, "");
+        }
+        matcher.appendTail(filtered);
+        if (removed == 0) {
+            Toast.makeText(this, "No matching whole words were found.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        sourceText = filtered.toString()
+            .replaceAll("[ \\t]+([,.;:!?])", "$1")
+            .replaceAll("[ \\t]{2,}", " ")
+            .replaceAll("\\n[ \\t]+", "\\n")
+            .replaceAll("\\n{3,}", "\\n\\n")
+            .trim();
+        prefs.edit().putString("last_ocr_text", sourceText).apply();
+        render();
+        status.setText("Removed " + removed + " matching word(s). Original OCR is available with Undo.");
+        Toast.makeText(this, "Removed " + removed + " occurrence(s).", Toast.LENGTH_SHORT).show();
+    }
+
+    private void undoWordRemoval() {
+        android.content.SharedPreferences prefs = getSharedPreferences("pageforge", MODE_PRIVATE);
+        if (!prefs.contains("last_ocr_text_before_word_filter")) {
+            Toast.makeText(this, "There is no word removal to undo.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        sourceText = prefs.getString("last_ocr_text_before_word_filter", sourceText);
+        prefs.edit().putString("last_ocr_text", sourceText).remove("last_ocr_text_before_word_filter").apply();
+        render();
+        status.setText("Original OCR text restored.");
+    }
+
     private void changeScale(int delta) {
         previewScale = Math.max(80, Math.min(140, previewScale + delta));
         render();
@@ -126,26 +234,44 @@ public final class ReconstructionActivity extends Activity {
         String fg = dark ? "#f5f0eb" : "#30251d";
         String muted = dark ? "#beb4aa" : "#7e6c5e";
         String border = dark ? "#514a44" : "#e8d8ca";
-        String family = cssFamily(PageForgeStyle.fontFamily(this));
+        String selectedFamily = PageForgeStyle.fontFamily(this);
+        String family = cssFamily(selectedFamily);
+        String embeddedFont = "hubhead".equals(selectedFamily) ? embeddedHubheadCss() : "";
         int size = Math.round(PageForgeStyle.font(this, 16) * previewScale / 100f);
         return "<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
             + "<script>window.MathJax={tex:{inlineMath:[['$','$'],['\\\\(','\\\\)']],displayMath:[['$$','$$'],['\\\\[','\\\\]']],processEscapes:true},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code']}};</script>"
             + "<script defer src='https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js'></script>"
+            + embeddedFont
             + "<style>*{box-sizing:border-box}body{margin:0;padding:12px;background:" + bg + ";color:" + fg + ";font-family:" + family + ";font-size:" + size + "px;line-height:1.72}"
+            + "h1,h2,h3,h4,p,li,blockquote,table,td,th,pre,code,span{font-family:" + family + "}"
             + "article{max-width:900px;margin:0 auto;padding:clamp(18px,4vw,30px);background:" + surface + ";border:1px solid " + border + ";border-radius:18px;min-height:100%}"
             + "h1,h2,h3,h4{line-height:1.3;margin:1.25em 0 .55em;color:" + fg + "}h1{font-size:1.65em}h2{font-size:1.4em}p{margin:.55em 0 1em;overflow-wrap:anywhere}"
             + "ul,ol{padding-left:1.5em}li{margin:.35em 0}blockquote{border-left:3px solid #e66725;padding-left:1em;color:" + muted + "}"
             + "table{border-collapse:collapse;width:100%;display:block;overflow-x:auto;margin:1em 0}td,th{border:1px solid " + border + ";padding:8px;text-align:left;min-width:60px}th{background:" + bg + "}"
-            + "pre,code{font-family:monospace;white-space:pre-wrap;overflow-wrap:anywhere;background:" + bg + ";padding:.15em .3em;border-radius:5px}"
+            + "pre,code{white-space:pre-wrap;overflow-wrap:anywhere;background:" + bg + ";padding:.15em .3em;border-radius:5px}"
             + ".equation{padding:12px 14px;margin:14px 0;background:" + bg + ";border:1px solid " + border + ";border-left:3px solid #e66725;border-radius:12px;overflow-x:auto}"
             + ".page-marker{font-size:.78em;color:" + muted + ";letter-spacing:.08em;text-transform:uppercase}.empty{color:" + muted + ";text-align:center;padding:48px 12px}"
             + "img{max-width:100%;height:auto}.mjx-container{max-width:100%;overflow-x:auto;overflow-y:hidden}.mjx-container[jax='CHTML']{font-size:108% !important}</style></head><body><article>" + body + "</article></body></html>";
     }
 
     private String cssFamily(String family) {
+        if ("hubhead".equals(family)) return "'Hubhead',sans-serif";
         if ("serif".equals(family)) return "Georgia,serif";
         if ("monospace".equals(family)) return "monospace";
         return "Arial,sans-serif";
+    }
+
+    private String embeddedHubheadCss() {
+        try (java.io.InputStream input = getAssets().open("fonts/hubhead.otf");
+             java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream()) {
+            byte[] buffer = new byte[8192];
+            int count;
+            while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+            String encoded = android.util.Base64.encodeToString(output.toByteArray(), android.util.Base64.NO_WRAP);
+            return "@font-face{font-family:'Hubhead';src:url(data:font/otf;base64," + encoded + ") format('opentype');font-weight:100 900;font-style:normal;}";
+        } catch (Exception ignored) {
+            return "";
+        }
     }
 
     private String cleanRepeatedHeaders(String input) {
