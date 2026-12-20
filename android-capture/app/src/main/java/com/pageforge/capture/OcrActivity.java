@@ -78,6 +78,7 @@ public class OcrActivity extends Activity {
     private static volatile long lastPrimaryOcrRequestAt;
     private static volatile int batchCurrentPage = 1;
     private static volatile int batchTotalPages = 1;
+    private static volatile boolean batchOcrDisabled;
     private static final long PRIMARY_OCR_MIN_INTERVAL_MS = 6_100L;
 
     @Override protected void onCreate(Bundle state) {
@@ -261,7 +262,7 @@ public class OcrActivity extends Activity {
                                 pageErrors.add(renderError);
                             }
 
-                            boolean canBatch=batchCount==2 && pageErrors.get(0)==null && pageErrors.get(1)==null;
+                            boolean canBatch=batchCount==2 && !batchOcrDisabled && pageErrors.get(0)==null && pageErrors.get(1)==null;
                             if(canBatch){
                                 try{
                                     pageResults.addAll(requestAiOcrBatch(pageBitmaps));
@@ -527,6 +528,7 @@ public class OcrActivity extends Activity {
                 String line;while((line=reader.readLine())!=null)raw.append(line);
             }
             if(code<200||code>=300){
+                if(code==404)batchOcrDisabled=true;
                 String message;
                 try{message=new JSONObject(raw.toString()).optString("error","Batch OCR failed (HTTP "+code+").");}
                 catch(Exception ignored){message="Batch OCR endpoint returned a non-JSON response (HTTP "+code+").";}
