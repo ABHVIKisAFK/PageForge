@@ -54,7 +54,10 @@ public class OcrActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(18),dp(20),dp(18),dp(18));
         root.setBackgroundColor(PageForgeStyle.background(this));
-        TextView eyebrow = text("PAGEFORGE  /  OCR",11,0xffe66725,true);
+        TextView brand=text("PageForge",26,PageForgeStyle.primaryText(this),true);
+        brand.setGravity(android.view.Gravity.CENTER);
+        root.addView(brand,withBottom(14));
+        TextView eyebrow = text("OCR",11,0xffe66725,true);
         root.addView(eyebrow);
         TextView title = text("Turn pages into text.",28,0xff30251d,true);
         LinearLayout.LayoutParams tp=wrap(); tp.topMargin=dp(8); root.addView(title,tp);
