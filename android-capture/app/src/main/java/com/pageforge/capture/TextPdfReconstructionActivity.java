@@ -149,7 +149,6 @@ public class TextPdfReconstructionActivity extends Activity {
                 Paint table=paint(face,9.2f,0xff292722);
                 PageState page=startPage(document,1);
                 List<Block> blocks=parseBlocks(source);
-                boolean firstTitle=true;
                 for(Block block:blocks){
                     if(block.type==Block.TABLE){page=drawTable(document,page,block.rows,table);continue;}
                     if(block.type==Block.RULE){
@@ -159,15 +158,14 @@ public class TextPdfReconstructionActivity extends Activity {
                         page.y+=13;continue;
                     }
                     if(block.type==Block.TITLE){
-                        page=drawTextBlock(document,page,block.text,titlePaint,24,0,5,true);
-                        firstTitle=false;continue;
+                        page=drawTextBlock(document,page,block.text,titlePaint,25,0,10,true);
+                        continue;
                     }
                     if(block.type==Block.HEADING){
-                        Paint p=firstTitle?titlePaint:heading;
-                        page=ensure(document,page,30);
-                        page.y+=firstTitle?4:9;
-                        page=drawTextBlock(document,page,block.text,p,firstTitle?23:17,0,firstTitle?8:6,true);
-                        firstTitle=false;continue;
+                        page=ensure(document,page,32);
+                        page.y+=8;
+                        page=drawTextBlock(document,page,block.text,heading,18,0,8,true);
+                        continue;
                     }
                     if(block.type==Block.EQUATION){
                         page=drawEquation(document,page,formatInline(block.text),equation);continue;
@@ -325,8 +323,12 @@ public class TextPdfReconstructionActivity extends Activity {
                 flush(blocks,paragraph);
                 String label=heading.group(1).trim();
                 String remainder=heading.group(2).trim();
-                blocks.add(new Block("topic".equalsIgnoreCase(label)?Block.TITLE:Block.HEADING,label+(remainder.isEmpty()?"":":")));
-                if(!remainder.isEmpty())blocks.add(new Block(Block.PARAGRAPH,remainder));
+                if("topic".equalsIgnoreCase(label) && !remainder.isEmpty()) {
+                    blocks.add(new Block(Block.TITLE,remainder));
+                } else {
+                    blocks.add(new Block(Block.HEADING,label+":"));
+                    if(!remainder.isEmpty())blocks.add(new Block(Block.PARAGRAPH,remainder));
+                }
                 i++;continue;
             }
             if(line.matches("^[-_=*]{3,}$")){flush(blocks,paragraph);blocks.add(new Block(Block.RULE,""));i++;continue;}
@@ -385,15 +387,36 @@ public class TextPdfReconstructionActivity extends Activity {
             .replaceAll("\\\\mathrm\\s*\\{([^{}]*)\\}","$1")
             .replaceAll("\\\\mathbf\\s*\\{([^{}]*)\\}","$1")
             .replaceAll("\\\\left\\s*","").replaceAll("\\\\right\\s*","");
+        v=v.replaceAll("\\\\frac\\s*\\{([^{}]+)\\}\\s*\\{([^{}]+)\\}","$1⁄$2");
         v=v.replace("\\,"," ").replace("\\;"," ").replace("\\!","").replace("\\cdot"," · ")
             .replace("\\times"," × ").replace("\\div"," ÷ ").replace("\\pi","π").replace("\\theta","θ")
             .replace("\\angle","∠").replace("\\circ","°").replace("\\sqrt","√")
+            .replace("\\pm","±").replace("\\leq","≤").replace("\\geq","≥").replace("\\neq","≠")
+            .replace("\\alpha","α").replace("\\beta","β").replace("\\gamma","γ").replace("\\Delta","Δ")
             .replace("\\leq"," ≤ ").replace("\\geq"," ≥ ").replace("\\neq"," ≠ ")
             .replace("\\sin","sin").replace("\\cos","cos").replace("\\tan","tan")
             .replace("\\%","%").replace("\\_","_").replace("\\{","{").replace("\\}","}");
-        v=v.replaceAll("\\^\\{([0-9+\\-=()]+)\\}","$1").replaceAll("_\\{([0-9+\\-=()]+)\\}","$1");
+        v=mapScriptGroups(v,true);
+        v=mapScriptGroups(v,false);
         v=v.replace("1/2","½").replace("1/3","⅓").replace("2/3","⅔").replace("1/4","¼").replace("3/4","¾");
         return v.replaceAll("\\s{2,}"," ").trim();
+    }
+    private String mapScriptGroups(String value,boolean raised){
+        String normal="0123456789+-=()in";
+        String upper="⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁱⁿ";
+        String lower="₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ᵢₙ";
+        String target=raised?upper:lower;
+        String marker=raised?"^":"_";
+        java.util.regex.Matcher m=java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(marker)+"\\\\{([^{}]+)\\\\}").matcher(value);
+        StringBuffer out=new StringBuffer();
+        while(m.find()){
+            StringBuilder converted=new StringBuilder();
+            String group=m.group(1);
+            for(int i=0;i<group.length();i++){int at=normal.indexOf(group.charAt(i));converted.append(at>=0?target.charAt(at):group.charAt(i));}
+            m.appendReplacement(out,java.util.regex.Matcher.quoteReplacement(converted.toString()));
+        }
+        m.appendTail(out);
+        return out.toString();
     }
     private String prettyPreviewText(String value){return cleanText(value);}
     private TextView text(String value,int size,int color,boolean bold){
