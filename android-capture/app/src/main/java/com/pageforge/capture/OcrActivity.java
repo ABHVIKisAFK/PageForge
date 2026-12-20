@@ -134,15 +134,16 @@ public class OcrActivity extends Activity {
                         for(int n=0;n<count;n++){
                             if(stopRequested) throw new IOException("OCR stopped by you.");
                             try(PdfRenderer.Page page=pdf.openPage(n)){
-                                float scale=Math.min(3.0f,216f/72f);
+                                float scale=Math.min(3.0f,2400f/Math.max(page.getWidth(),page.getHeight()));
                                 Bitmap bitmap=Bitmap.createBitmap(Math.max(1,(int)(page.getWidth()*scale)),Math.max(1,(int)(page.getHeight()*scale)),Bitmap.Config.ARGB_8888);
                                 bitmap.eraseColor(Color.WHITE);
                                 page.render(bitmap,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
-                                OcrResult aiResult=requestAiOcrWithRetry(bitmap);
+                                OcrResult aiResult;
+                                try { aiResult=requestAiOcrWithRetry(bitmap); }
+                                finally { bitmap.recycle(); }
                                 String pageText=aiResult.text;
                                 modelUsed=aiResult.model;
                                 all.append("[Page ").append(n+1).append("]\n").append(pageText).append("\n\n");
-                                bitmap.recycle();
                                 savePartial(all.toString());
                                 final int progress=n+1, total=count;
                                 final String modelLabel=modelUsed;
@@ -157,10 +158,11 @@ public class OcrActivity extends Activity {
                     Bitmap bitmap;
                     try(InputStream in=getContentResolver().openInputStream(input)){bitmap=BitmapFactory.decodeStream(in);}
                     if(bitmap==null)throw new IllegalStateException("Could not decode the selected image.");
-                    OcrResult aiResult=requestAiOcrWithRetry(bitmap);
+                    OcrResult aiResult;
+                    try { aiResult=requestAiOcrWithRetry(bitmap); }
+                    finally { bitmap.recycle(); }
                     modelUsed=aiResult.model;
                     all.append("[Page 1]\n").append(aiResult.text);
-                    bitmap.recycle();
                     savePartial(all.toString());
                     main.post(()->{progressBar.setProgress(100);result.setText(all.toString());});
                 }
