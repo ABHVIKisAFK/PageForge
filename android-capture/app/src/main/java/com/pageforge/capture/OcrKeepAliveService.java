@@ -47,9 +47,9 @@ public class OcrKeepAliveService extends Service {
                 .putBoolean("ocr_background_running", false)
                 .putBoolean("ocr_interrupted", true)
                 .putString("ocr_status", "Android stopped the previous OCR process. Completed pages are saved. Reopen OCR and tap Extract text to resume.")
-                .apply();
+.apply();
             stopSelf();
-            return START_STICKY;
+            return START_NOT_STICKY;
         }
         Intent stop = new Intent(this, OcrKeepAliveService.class).setAction(ACTION_STOP);
         PendingIntent stopIntent = PendingIntent.getService(
@@ -64,7 +64,7 @@ public class OcrKeepAliveService extends Service {
             .addAction(android.R.drawable.ic_media_pause, "Stop OCR", stopIntent)
             .build();
         startForeground(NOTIFICATION_ID, notification);
-        return START_NOT_STICKY;
+        return START_STICKY;
     }
 
     @Override public IBinder onBind(Intent intent) { return null; }
