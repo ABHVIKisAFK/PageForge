@@ -1,5 +1,9 @@
 # PageForge
 
+<p align="center">
+  <img src="assets/pageforge-logo.jpg" alt="PageForge logo" width="640" />
+</p>
+
 PageForge is a document workspace that turns pages, PDFs and images into text you can search, edit, organise and understand.
 
 It brings document capture, text recognition, document reconstruction, PDF reading and AI-assisted reading together in one app.
