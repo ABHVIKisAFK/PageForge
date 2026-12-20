@@ -500,7 +500,8 @@ public class OcrActivity extends Activity {
         } catch (Exception backupError) {
             String primary = primaryError.getMessage() == null ? "Primary recognition failed." : primaryError.getMessage();
             String backup = backupError.getMessage() == null ? "Backup recognition failed." : backupError.getMessage();
-            // Preserve provider/backend error text verbatim for actionable diagnostics.\n            throw new IOException("Both recognition services failed. Primary: " + primary + " Backup: " + backup, backupError);
+            // Preserve provider/backend error text verbatim for actionable diagnostics.
+            throw new IOException("Both recognition services failed. Primary: " + primary + " Backup: " + backup, backupError);
         }
     }
 
