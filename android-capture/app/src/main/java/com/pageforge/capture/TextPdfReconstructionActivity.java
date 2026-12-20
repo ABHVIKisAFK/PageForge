@@ -291,8 +291,8 @@ public class TextPdfReconstructionActivity extends Activity {
                 finishPage(document, state);
                 state = startPage(document, state.number + 1);
                 if (rowIndex > 0) {
-                    rowIndex = rowIndex - 1;
-                    continue;
+                    state = drawTable(document, state,
+                        new java.util.ArrayList<>(rows.subList(0, 1)), basePaint);
                 }
             }
             rowTop = state.y - 12;
@@ -319,7 +319,7 @@ public class TextPdfReconstructionActivity extends Activity {
     private java.util.List<Block> parseBlocks(String source) {
         String htmlText = source == null ? "" : source.replaceAll("(?i)<br\\s*/?>", "\\n");
         String normalized = android.text.Html.fromHtml(htmlText, android.text.Html.FROM_HTML_MODE_LEGACY).toString();
-        normalized = normalized.replace("\\r", "");
+        normalized = normalized.replace("\r", "");
         normalized = normalized.replaceAll("(?i)\\[\\s*page\\s+\\d+\\s*\\]", "");
         normalized = normalized.replaceAll("(?i)@ogspectrum[a-z]*", "");
         String[] lines = normalized.split("\\n", -1);
@@ -375,7 +375,7 @@ public class TextPdfReconstructionActivity extends Activity {
                 i++;
                 continue;
             }
-            if (line.startsWith("#") || (line.equals(line.toUpperCase(Locale.ROOT)
+            if (line.startsWith("#") || (line.equals(line.toUpperCase(Locale.ROOT))
                     && line.matches(".*[A-Z].*") && line.length() <= 90)) {
                 flushParagraph(blocks, paragraph);
                 blocks.add(new Block(Block.HEADING, line.replaceFirst("^#{1,6}\\s*", "")));
