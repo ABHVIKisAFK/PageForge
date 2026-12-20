@@ -6,11 +6,13 @@ It brings document capture, text recognition, document reconstruction, PDF readi
 
 ## Install PageForge
 
-**Download the latest signed Android APK:** [PageForge for Android](https://github.com/ABHVIKisAFK/PageForge/releases/latest)
+**Temporary preview build (unsigned debug APK):** [Open the successful build in GitHub Actions](https://github.com/ABHVIKisAFK/PageForge/actions/runs/50655773794), then open the `pageforge-capture-debug-apk` artifact to download it.
 
-Open the latest release and download `PageForge-0.3.9.apk`. Check the SHA-256 checksum file published beside it if you want to verify the download. Install only releases published by this repository. Android may ask you to confirm installation from your browser or file manager. Keep Play Protect enabled.
+This is a temporary development build, not the signed public release. It may trigger Android or Play Protect warnings, and it may not install over a copy signed with a different key. Do not disable Play Protect or bypass a security block. This preview artifact expires automatically on 3 January 2027.
 
-If no release is published yet, the maintainer must configure the four Android signing secrets described in [the release signing guide](android-capture/RELEASE_SIGNING.md), then run **Actions → PageForge signed Android release**. The debug APK in Actions is for development and testing, not the recommended public install.
+**The signed public APK will be published here:** [PageForge Releases](https://github.com/ABHVIKisAFK/PageForge/releases/latest). Tomorrow, after release signing is configured, the signed build should replace this temporary preview as the recommended download.
+
+To prepare the signed release, configure the four Android signing secrets described in [the release signing guide](android-capture/RELEASE_SIGNING.md), then run **Actions → PageForge signed Android release**.
 
 ## What PageForge can do
 
