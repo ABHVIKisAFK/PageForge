@@ -1,4 +1,4 @@
-name: PageForge Android app
+name: PageForge Android app # temporary reconstruction build validation
 
 on:
   push:
