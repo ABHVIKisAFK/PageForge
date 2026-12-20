@@ -48,13 +48,13 @@ public class SavedFilesActivity extends Activity {
         header.setPadding(dp(22),dp(18),dp(22),dp(12));
         TextView brand=text("PageForge",26,textColor(),true); brand.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams brandParams=wrap(); brandParams.bottomMargin=dp(14); header.addView(brand,brandParams);
-        TextView eyebrow=text("YOUR DOCUMENT SPACE",11,ACCENT,true);
+        TextView eyebrow=text("PAGEFORGE  /  VIEWER",11,ACCENT,true);
         eyebrow.setLetterSpacing(.08f);
         header.addView(eyebrow);
-        TextView title=text("Your library",29,textColor(),true);
+        TextView title=text("Viewer",29,textColor(),true);
         LinearLayout.LayoutParams tp=wrap(); tp.topMargin=dp(9);
         header.addView(title,tp);
-        summary=text("Everything you have captured, together.",13,mutedColor(),false);
+        summary=text("Browse PDFs, saved text files and captured pages.",13,mutedColor(),false);
         LinearLayout.LayoutParams sp=wrap(); sp.topMargin=dp(5);
         header.addView(summary,sp);
         Button refresh=actionButton("Refresh");
