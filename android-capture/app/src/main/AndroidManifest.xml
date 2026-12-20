@@ -8,6 +8,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application
         android:name=".PageForgeApp"
+        android:name=".PageForgeApp"
         android:allowBackup="false"
         android:label="PageForge"
         android:supportsRtl="true"
