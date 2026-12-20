@@ -69,7 +69,7 @@ public class GestureRecorderActivity extends Activity {
         toast("Gesture saved. Auto-scroll will use this profile.");
     }
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
-    private Button button(String s){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextSize(14);b.setTextColor(Color.WHITE);b.setBackground(round(ACCENT,dp(15)));return b;}
+    private Button button(String s){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextSize(PageForgeStyle.font(this,14));b.setTypeface(PageForgeStyle.typeface(this,android.graphics.Typeface.BOLD));b.setTextColor(Color.WHITE);b.setBackground(round(ACCENT,dp(15)));return b;}
     private TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(PageForgeStyle.font(this,size));int resolved=color==Color.rgb(48,37,29)?textColor():color==Color.rgb(126,108,94)?mutedColor():color;t.setTextColor(resolved);t.setTypeface(PageForgeStyle.typeface(this,bold?1:0));return t;}
     private GradientDrawable round(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(radius);return d;}
     private LinearLayout.LayoutParams lp(){return new LinearLayout.LayoutParams(-1,-2);}
@@ -111,7 +111,7 @@ public class GestureRecorderActivity extends Activity {
             c.drawLine(dp(16),h*.5f,w-dp(16),h*.5f,guide);
             if(points.size()>1){Path p=new Path();p.moveTo(points.get(0)[0]*w,points.get(0)[1]*h);for(int i=1;i<points.size();i++)p.lineTo(points.get(i)[0]*w,points.get(i)[1]*h);c.drawPath(p,line);float[] first=points.get(0),last=points.get(points.size()-1);c.drawCircle(first[0]*w,first[1]*h,dp(7),dot);dot.setColor(Color.rgb(72,145,94));c.drawCircle(last[0]*w,last[1]*h,dp(7),dot);dot.setColor(ACCENT);}
             if(previewX>=0)c.drawCircle(previewX,previewY,dp(9),dot);
-            if(points.isEmpty()&&!recording){Paint p=new Paint(3);p.setColor(mutedColor());p.setTextSize(dp(14));c.drawText("Swipe here to create a gesture",dp(22),h*.5f,p);}
+            if(points.isEmpty()&&!recording){Paint p=new Paint(3);p.setColor(mutedColor());p.setTextSize(dp(14));p.setTypeface(PageForgeStyle.typeface(GestureRecorderActivity.this,android.graphics.Typeface.NORMAL));c.drawText("Swipe here to create a gesture",dp(22),h*.5f,p);}
         }
     }
 }
