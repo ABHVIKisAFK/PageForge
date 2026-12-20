@@ -423,7 +423,7 @@ public class TextPdfReconstructionActivity extends Activity {
         String lower="₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ᵢₙ";
         String target=raised?upper:lower;
         String marker=raised?"^":"_";
-        java.util.regex.Matcher m=java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(marker)+"\\\\{([^{}]+)\\\\}").matcher(value);
+        java.util.regex.Matcher m=java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(marker)+"\\{([^{}]+)\\}").matcher(value);
         StringBuffer out=new StringBuffer();
         while(m.find()){
             StringBuilder converted=new StringBuilder();
