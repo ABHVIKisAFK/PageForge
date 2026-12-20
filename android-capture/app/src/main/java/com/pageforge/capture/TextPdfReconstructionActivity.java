@@ -5,7 +5,7 @@ import android.content.ContentValues;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Typeface;
-import android.graphics.pdf.PdfDocument;
+import android.graphics.pdf.PdfDocument;\nimport android.text.Html;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
@@ -67,62 +67,105 @@ public class TextPdfReconstructionActivity extends Activity {
         setContentView(root);
     }
 
+    private static final int PDF_WIDTH = 595;
+    private static final int PDF_HEIGHT = 842;
+    private static final int PDF_LEFT = 48;
+    private static final int PDF_RIGHT = 48;
+    private static final int PDF_BOTTOM = 58;
+
+    private static final class Block {
+        static final int PARAGRAPH = 0, HEADING = 1, BULLET = 2, NUMBERED = 3, TABLE = 4, RULE = 5, EQUATION = 6;
+        final int type;
+        final String text;
+        final java.util.List<String[]> rows;
+        Block(int type, String text) { this.type = type; this.text = text; this.rows = null; }
+        Block(java.util.List<String[]> rows) { this.type = TABLE; this.text = ""; this.rows = rows; }
+    }
+
+    private static final class PdfPageState {
+        PdfDocument.Page page;
+        Canvas canvas;
+        float y;
+        int number;
+    }
+
     private void export(String source) {
         if (source == null || source.trim().isEmpty()) return;
         exportButton.setEnabled(false);
-        status.setText("Reconstructing selectable text pages…");
+        status.setText("Reconstructing clean pages, tables and mathematical notation…");
         worker.execute(() -> {
             String name = "PageForge_Reconstructed_" +
                 new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date()) + ".pdf";
             PdfDocument document = new PdfDocument();
             android.net.Uri uri = null;
             try {
-                final int pageWidth = 595, pageHeight = 842;
-                final int left = 48, right = 48, top = 54, bottom = 48;
-                Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-                paint.setColor(0xff24201d);
-                paint.setTextSize(10.5f);
-                paint.setTypeface(Typeface.create("serif", Typeface.NORMAL));
-                float lineHeight = 15.5f;
-                int pageNumber = 1;
-                PdfDocument.Page page = document.startPage(
-                    new PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create());
-                Canvas canvas = page.getCanvas();
-                float y = top;
-                String[] paragraphs = prepareForPdf(source).split("\n", -1);
-                for (String paragraph : paragraphs) {
-                    if (paragraph.isEmpty()) {
-                        y += lineHeight * 0.65f;
-                        if (y > pageHeight - bottom) {
-                            document.finishPage(page);
-                            pageNumber++;
-                            page = document.startPage(new PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create());
-                            canvas = page.getCanvas(); y = top;
+                Paint body = new Paint(Paint.ANTI_ALIAS_FLAG);
+                body.setColor(0xff292722);
+                body.setTextSize(10.2f);
+                body.setTypeface(Typeface.create("serif", Typeface.NORMAL));
+
+                Paint heading = new Paint(Paint.ANTI_ALIAS_FLAG);
+                heading.setColor(0xff253858);
+                heading.setTextSize(14f);
+                heading.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+
+                Paint tableText = new Paint(Paint.ANTI_ALIAS_FLAG);
+                tableText.setColor(0xff292722);
+                tableText.setTextSize(8.5f);
+                tableText.setTypeface(Typeface.create("serif", Typeface.NORMAL));
+
+                Paint equation = new Paint(Paint.ANTI_ALIAS_FLAG);
+                equation.setColor(0xff202b43);
+                equation.setTextSize(11f);
+                equation.setTypeface(Typeface.create("serif", Typeface.ITALIC));
+
+                PdfPageState state = startPage(document, 1);
+                state.canvas.drawText("RECONSTRUCTED DOCUMENT", PDF_LEFT, 48, heading);
+                Paint subtitle = new Paint(Paint.ANTI_ALIAS_FLAG);
+                subtitle.setColor(0xff8a7768);
+                subtitle.setTextSize(8.5f);
+                subtitle.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+                state.canvas.drawText("Selectable text  •  Structured tables  •  Preserved equations", PDF_LEFT, 63, subtitle);
+                state.y = 88;
+
+                for (Block block : parseBlocks(source)) {
+                    if (block.type == Block.TABLE) {
+                        state = drawTable(document, state, block.rows, tableText);
+                    } else if (block.type == Block.RULE) {
+                        state = ensureSpace(document, state, 14);
+                        Paint rule = new Paint(Paint.ANTI_ALIAS_FLAG);
+                        rule.setColor(0xffd8dee8);
+                        rule.setStrokeWidth(0.8f);
+                        state.canvas.drawLine(PDF_LEFT, state.y, PDF_WIDTH - PDF_RIGHT, state.y, rule);
+                        state.y += 12;
+                    } else if (block.type == Block.HEADING) {
+                        state = ensureSpace(document, state, 28);
+                        state.y += 5;
+                        state.canvas.drawText(block.text, PDF_LEFT, state.y, heading);
+                        state.y += 19;
+                    } else {
+                        Paint selected = block.type == Block.EQUATION ? equation : body;
+                        String formatted = formatInline(block.text);
+                        java.util.List<String> lines = wrapText(formatted, selected, PDF_WIDTH - PDF_LEFT - PDF_RIGHT);
+                        float lineHeight = block.type == Block.EQUATION ? 17f : 14.5f;
+                        if (block.type == Block.BULLET) formatted = "•  " + formatted;
+                        if (block.type == Block.NUMBERED) formatted = block.text;
+                        lines = wrapText(formatted, selected, PDF_WIDTH - PDF_LEFT - PDF_RIGHT - (block.type == Block.BULLET ? 10 : 0));
+                        for (String line : lines) {
+                            state = ensureSpace(document, state, lineHeight);
+                            float x = PDF_LEFT;
+                            if (block.type == Block.EQUATION) {
+                                float width = selected.measureText(line);
+                                x = Math.max(PDF_LEFT, (PDF_WIDTH - width) / 2f);
+                            }
+                            state.canvas.drawText(line, x, state.y, selected);
+                            state.y += lineHeight;
                         }
-                        continue;
-                    }
-                    String remaining = paragraph;
-                    while (!remaining.isEmpty()) {
-                        int fit = paint.breakText(remaining, true, pageWidth - left - right, null);
-                        if (fit <= 0) fit = Math.min(1, remaining.length());
-                        int cut = fit;
-                        if (fit < remaining.length()) {
-                            int space = remaining.lastIndexOf(' ', fit - 1);
-                            if (space > Math.max(0, fit / 2)) cut = space;
-                        }
-                        String line = remaining.substring(0, cut).trim();
-                        if (y > pageHeight - bottom) {
-                            document.finishPage(page);
-                            pageNumber++;
-                            page = document.startPage(new PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create());
-                            canvas = page.getCanvas(); y = top;
-                        }
-                        canvas.drawText(line, left, y, paint);
-                        y += lineHeight;
-                        remaining = remaining.substring(cut).trim();
+                        state.y += block.type == Block.EQUATION ? 5 : 3;
                     }
                 }
-                document.finishPage(page);
+
+                finishPage(document, state);
                 ContentValues values = new ContentValues();
                 values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
                 values.put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf");
@@ -139,7 +182,7 @@ public class TextPdfReconstructionActivity extends Activity {
                 getContentResolver().update(uri, ready, null, null);
                 final String savedName = name;
                 runOnUiThread(() -> {
-                    status.setText("Done. Selectable-text PDF saved to Documents/PageForge/Reconstructed/" + savedName);
+                    status.setText("Done. Searchable, selectable PDF saved to Documents/PageForge/Reconstructed/" + savedName);
                     exportButton.setEnabled(true);
                     Toast.makeText(this, "Reconstructed PDF saved.", Toast.LENGTH_LONG).show();
                 });
@@ -155,30 +198,264 @@ public class TextPdfReconstructionActivity extends Activity {
         });
     }
 
-    // Reconstruction-only formatting. The saved OCR text is never changed.
-    private String prepareForPdf(String source) {
-        StringBuilder out = new StringBuilder();
-        String[] lines = source.replace("\r", "").split("\n", -1);
-        boolean inCode = false;
-        for (String raw : lines) {
-            String line = raw.trim();
-            if (line.startsWith("\u0060\u0060\u0060")) { inCode = !inCode; continue; }
-            if (inCode) continue;
-            if (line.startsWith("@ogspectrum") || line.startsWith("@ogspectrume")) continue;
-            if (line.matches("\\|\\s*:?-{3,}:?\\s*(\\|\\s*:?-{3,}:?\\s*)+\\|?")) continue;
-            if (line.startsWith("|") && line.contains("|")) {
-                String[] cells = line.replaceAll("^\\|", "").replaceAll("\\|$", "").split("\\|", -1);
-                StringBuilder row = new StringBuilder();
-                for (String cell : cells) {
-                    if (row.length() > 0) row.append("   │   ");
-                    row.append(formatInline(cell.trim()));
+    private PdfPageState startPage(PdfDocument document, int number) {
+        PdfPageState state = new PdfPageState();
+        state.number = number;
+        state.page = document.startPage(new PdfDocument.PageInfo.Builder(PDF_WIDTH, PDF_HEIGHT, number).create());
+        state.canvas = state.page.getCanvas();
+        state.y = 54;
+        Paint top = new Paint(Paint.ANTI_ALIAS_FLAG);
+        top.setColor(0xffe7ebf2);
+        top.setStrokeWidth(0.8f);
+        state.canvas.drawLine(PDF_LEFT, 32, PDF_WIDTH - PDF_RIGHT, 32, top);
+        Paint label = new Paint(Paint.ANTI_ALIAS_FLAG);
+        label.setColor(0xff9a6a4d);
+        label.setTextSize(7.5f);
+        label.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        state.canvas.drawText("PAGEFORGE  /  RECONSTRUCTED", PDF_LEFT, 24, label);
+        return state;
+    }
+
+    private void finishPage(PdfDocument document, PdfPageState state) {
+        Paint footer = new Paint(Paint.ANTI_ALIAS_FLAG);
+        footer.setColor(0xff9a9a9a);
+        footer.setTextSize(8f);
+        footer.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+        state.canvas.drawLine(PDF_LEFT, PDF_HEIGHT - 39, PDF_WIDTH - PDF_RIGHT, PDF_HEIGHT - 39, footer);
+        state.canvas.drawText("Reconstructed from extracted text", PDF_LEFT, PDF_HEIGHT - 24, footer);
+        String pageLabel = String.valueOf(state.number);
+        state.canvas.drawText(pageLabel, PDF_WIDTH - PDF_RIGHT - footer.measureText(pageLabel), PDF_HEIGHT - 24, footer);
+        document.finishPage(state.page);
+    }
+
+    private PdfPageState ensureSpace(PdfDocument document, PdfPageState state, float needed) {
+        if (state.y + needed <= PDF_HEIGHT - PDF_BOTTOM) return state;
+        finishPage(document, state);
+        return startPage(document, state.number + 1);
+    }
+
+    private java.util.List<String> wrapText(String text, Paint paint, float width) {
+        java.util.List<String> result = new java.util.ArrayList<>();
+        String[] paragraphs = text.split("\\n", -1);
+        for (String paragraph : paragraphs) {
+            String remaining = paragraph.trim();
+            if (remaining.isEmpty()) {
+                result.add("");
+                continue;
+            }
+            while (!remaining.isEmpty()) {
+                int fit = paint.breakText(remaining, true, width, null);
+                if (fit <= 0) fit = 1;
+                int cut = fit;
+                if (fit < remaining.length()) {
+                    int space = remaining.lastIndexOf(' ', fit - 1);
+                    if (space > Math.max(0, fit / 2)) cut = space;
                 }
-                out.append(row).append('\n');
-            } else {
-                out.append(formatInline(line)).append('\n');
+                result.add(remaining.substring(0, cut).trim());
+                remaining = remaining.substring(cut).trim();
             }
         }
-        return out.toString();
+        return result;
+    }
+
+    private PdfPageState drawTable(PdfDocument document, PdfPageState state,
+            java.util.List<String[]> rows, Paint basePaint) {
+        if (rows == null || rows.isEmpty()) return state;
+        float available = PDF_WIDTH - PDF_LEFT - PDF_RIGHT;
+        int columns = rows.get(0).length;
+        float[] widths = columns == 3
+            ? new float[]{available * 0.22f, available * 0.64f, available * 0.14f}
+            : new float[]{available / Math.max(1, columns), available / Math.max(1, columns), available / Math.max(1, columns)};
+        Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        Paint grid = new Paint(Paint.ANTI_ALIAS_FLAG);
+        grid.setColor(0xffcbd3df);
+        grid.setStrokeWidth(0.65f);
+        Paint headerPaint = new Paint(basePaint);
+        headerPaint.setColor(0xff203454);
+        headerPaint.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        float rowTop = 0;
+
+        for (int rowIndex = 0; rowIndex < rows.size(); rowIndex++) {
+            String[] cells = rows.get(rowIndex);
+            java.util.List<java.util.List<String>> wrapped = new java.util.ArrayList<>();
+            int maxLines = 1;
+            for (int column = 0; column < columns; column++) {
+                String cell = column < cells.length ? cells[column] : "";
+                Paint p = rowIndex == 0 ? headerPaint : basePaint;
+                java.util.List<String> lines = wrapText(formatInline(cell), p, widths[column] - 12);
+                wrapped.add(lines);
+                maxLines = Math.max(maxLines, lines.size());
+            }
+            float rowHeight = Math.max(22f, maxLines * 11.5f + 10f);
+            if (state.y + rowHeight > PDF_HEIGHT - PDF_BOTTOM) {
+                finishPage(document, state);
+                state = startPage(document, state.number + 1);
+                if (rowIndex > 0) {
+                    rowIndex = rowIndex - 1;
+                    continue;
+                }
+            }
+            rowTop = state.y - 12;
+            fill.setColor(rowIndex == 0 ? 0xffe8eef7 : (rowIndex % 2 == 0 ? 0xfff8fafc : 0xffffffff));
+            state.canvas.drawRect(PDF_LEFT, rowTop, PDF_WIDTH - PDF_RIGHT, rowTop + rowHeight, fill);
+            float x = PDF_LEFT;
+            for (int column = 0; column < columns; column++) {
+                Paint p = rowIndex == 0 ? headerPaint : basePaint;
+                float baseline = rowTop + 14;
+                for (String line : wrapped.get(column)) {
+                    if (!line.isEmpty()) state.canvas.drawText(line, x + 6, baseline, p);
+                    baseline += 11.5f;
+                }
+                x += widths[column];
+                state.canvas.drawLine(x, rowTop, x, rowTop + rowHeight, grid);
+            }
+            state.canvas.drawLine(PDF_LEFT, rowTop, PDF_WIDTH - PDF_RIGHT, rowTop, grid);
+            state.canvas.drawLine(PDF_LEFT, rowTop + rowHeight, PDF_WIDTH - PDF_RIGHT, rowTop + rowHeight, grid);
+            state.y = rowTop + rowHeight + 7;
+        }
+        return state;
+    }
+
+    private java.util.List<Block> parseBlocks(String source) {
+        String htmlText = source == null ? "" : source.replaceAll("(?i)<br\\s*/?>", "\\n");
+        String normalized = android.text.Html.fromHtml(htmlText, android.text.Html.FROM_HTML_MODE_LEGACY).toString();
+        normalized = normalized.replace("\\r", "");
+        normalized = normalized.replaceAll("(?i)\\[\\s*page\\s+\\d+\\s*\\]", "");
+        normalized = normalized.replaceAll("(?i)@ogspectrum[a-z]*", "");
+        String[] lines = normalized.split("\\n", -1);
+        java.util.List<Block> blocks = new java.util.ArrayList<>();
+        StringBuilder paragraph = new StringBuilder();
+
+        for (int i = 0; i < lines.length;) {
+            String line = lines[i].trim();
+            if (line.isEmpty()) {
+                flushParagraph(blocks, paragraph);
+                i++;
+                continue;
+            }
+            String[] cells = splitTableRow(line);
+            if (cells != null) {
+                flushParagraph(blocks, paragraph);
+                java.util.List<String[]> rows = new java.util.ArrayList<>();
+                while (i < lines.length) {
+                    String candidateLine = lines[i].trim();
+                    String[] candidate = splitTableRow(candidateLine);
+                    if (candidate == null) {
+                        if (candidateLine.matches("^\\d+[.)]\\s+.+") && !rows.isEmpty()) {
+                            rows.get(rows.size() - 1)[1] += "\\n" + candidateLine;
+                            i++;
+                            continue;
+                        }
+                        break;
+                    }
+                    boolean separator = true;
+                    for (String cell : candidate) if (!cell.matches(":?-{3,}:?")) separator = false;
+                    if (!separator) rows.add(candidate);
+                    i++;
+                }
+                repairUnitLabels(rows);
+                if (!rows.isEmpty()) {
+                    int count = 0;
+                    for (String[] row : rows) count = Math.max(count, row.length);
+                    java.util.List<String[]> padded = new java.util.ArrayList<>();
+                    for (String[] row : rows) {
+                        String[] fixed = new String[count];
+                        java.util.Arrays.fill(fixed, "");
+                        System.arraycopy(row, 0, fixed, 0, Math.min(row.length, count));
+                        padded.add(fixed);
+                    }
+                    blocks.add(new Block(padded));
+                }
+                continue;
+            }
+
+            if (line.matches("^[-_=*]{3,}$")) {
+                flushParagraph(blocks, paragraph);
+                blocks.add(new Block(Block.RULE, ""));
+                i++;
+                continue;
+            }
+            if (line.startsWith("#") || (line.equals(line.toUpperCase(Locale.ROOT)
+                    && line.matches(".*[A-Z].*") && line.length() <= 90)) {
+                flushParagraph(blocks, paragraph);
+                blocks.add(new Block(Block.HEADING, line.replaceFirst("^#{1,6}\\s*", "")));
+                i++;
+                continue;
+            }
+            if (line.startsWith("- ") || line.startsWith("• ") || line.startsWith("* ")) {
+                flushParagraph(blocks, paragraph);
+                blocks.add(new Block(Block.BULLET, line.substring(2).trim()));
+                i++;
+                continue;
+            }
+            if (line.matches("^\\d+[.)]\\s+.+")) {
+                flushParagraph(blocks, paragraph);
+                blocks.add(new Block(Block.NUMBERED, line));
+                i++;
+                continue;
+            }
+            if (line.startsWith("$$") || line.startsWith("\\[")) {
+                flushParagraph(blocks, paragraph);
+                StringBuilder equationText = new StringBuilder(line);
+                while (!equationText.toString().endsWith("$$") && !equationText.toString().endsWith("\\]") && i + 1 < lines.length) {
+                    i++;
+                    equationText.append(" ").append(lines[i].trim());
+                }
+                blocks.add(new Block(Block.EQUATION, equationText.toString()));
+                i++;
+                continue;
+            }
+            if (paragraph.length() > 0) paragraph.append(' ');
+            paragraph.append(line);
+            i++;
+        }
+        flushParagraph(blocks, paragraph);
+        return blocks;
+    }
+
+    private String[] splitTableRow(String line) {
+        if (!(line.contains("│") || (line.startsWith("|") && line.contains("|")))) return null;
+        String[] cells = line.split("[│|]", -1);
+        if (cells.length < 3) return null;
+        for (int i = 0; i < cells.length; i++) cells[i] = cells[i].trim();
+        return cells;
+    }
+
+    private void repairUnitLabels(java.util.List<String[]> rows) {
+        if (rows.isEmpty()) return;
+        String pending = "";
+        String[] header = rows.get(0);
+        if (header.length > 0) {
+            java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("(?i)\\b(UNIT\\s*[-–—]?\\s*[IVXLC]+)\\b").matcher(header[header.length - 1]);
+            if (matcher.find()) {
+                pending = matcher.group(1).toUpperCase(Locale.ROOT);
+                header[header.length - 1] = header[header.length - 1].replace(matcher.group(), "").trim();
+            }
+        }
+        java.util.regex.Pattern unit = java.util.regex.Pattern.compile("(?i)\\b(UNIT\\s*[-–—]?\\s*[IVXLC]+)\\b");
+        for (int i = 1; i < rows.size(); i++) {
+            String[] row = rows.get(i);
+            if (row.length == 0) continue;
+            if (!pending.isEmpty()) {
+                row[0] = pending + " " + row[0];
+                pending = "";
+            }
+            int last = row.length - 1;
+            java.util.regex.Matcher matcher = unit.matcher(row[last]);
+            if (matcher.find()) {
+                pending = matcher.group(1).toUpperCase(Locale.ROOT);
+                row[last] = matcher.replaceFirst("").trim();
+            }
+        }
+    }
+
+    private void flushParagraph(java.util.List<Block> blocks, StringBuilder paragraph) {
+        if (paragraph.length() == 0) return;
+        String text = paragraph.toString().trim();
+        boolean math = text.contains("\\") || text.contains("$") || text.contains("=")
+            || text.contains("√") || text.contains("∫") || text.contains("∑");
+        blocks.add(new Block(math ? Block.EQUATION : Block.PARAGRAPH, text));
+        paragraph.setLength(0);
     }
 
     private String formatInline(String input) {
