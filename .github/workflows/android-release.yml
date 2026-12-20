@@ -67,7 +67,7 @@ jobs:
           chmod 600 "$KEYSTORE_PATH"
           echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
 
-      - name: Build signed APK and Play bundle
+      - name: Build signed installable APK
         shell: bash
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -75,24 +75,20 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          gradle -p android-capture clean assembleRelease bundleRelease --no-daemon
+          gradle -p android-capture clean assembleRelease --no-daemon
 
       - name: Verify release outputs
         shell: bash
         run: |
           set -euo pipefail
           APK="android-capture/app/build/outputs/apk/release/app-release.apk"
-          AAB="android-capture/app/build/outputs/bundle/release/app-release.aab"
           test -s "$APK"
-          test -s "$AAB"
           unzip -t "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
-          jarsigner -verify -strict -certs "$AAB"
           BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
           printf '%s\n' "$BADGING" | grep -F "versionName='0.3.9'" >/dev/null
           cp "$APK" PageForge-0.3.9.apk
-          cp "$AAB" PageForge-0.3.9.aab
-          sha256sum PageForge-0.3.9.apk PageForge-0.3.9.aab > PageForge-0.3.9.sha256
+          sha256sum PageForge-0.3.9.apk > PageForge-0.3.9.sha256
 
       - name: Publish installable release
         uses: softprops/action-gh-release@v2
@@ -105,5 +101,4 @@ jobs:
           prerelease: false
           files: |
             PageForge-0.3.9.apk
-            PageForge-0.3.9.aab
             PageForge-0.3.9.sha256
