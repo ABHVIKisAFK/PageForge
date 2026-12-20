@@ -232,9 +232,32 @@ public class TextPdfReconstructionActivity extends Activity {
             if (denominatorEnd < 0) break;
             String numerator = value.substring(numeratorStart + 1, numeratorEnd);
             String denominator = value.substring(numeratorEnd + 2, denominatorEnd);
-            value = value.substring(0, start) + numerator + "⁄" + denominator + value.substring(denominatorEnd + 1);
+            String glyph = fractionGlyph(numerator, denominator);
+            value = value.substring(0, start) + (glyph == null ? numerator + "⁄" + denominator : glyph) + value.substring(denominatorEnd + 1);
         }
         return value;
+    }
+
+    private String fractionGlyph(String numerator, String denominator) {
+        String key = numerator.trim() + "/" + denominator.trim();
+        switch (key) {
+            case "1/2": return "½";
+            case "1/3": return "⅓";
+            case "2/3": return "⅔";
+            case "1/4": return "¼";
+            case "3/4": return "¾";
+            case "1/5": return "⅕";
+            case "2/5": return "⅖";
+            case "3/5": return "⅗";
+            case "4/5": return "⅘";
+            case "1/6": return "⅙";
+            case "5/6": return "⅚";
+            case "1/8": return "⅛";
+            case "3/8": return "⅜";
+            case "5/8": return "⅝";
+            case "7/8": return "⅞";
+            default: return null;
+        }
     }
 
     private int matchingBrace(String text, int open) {
