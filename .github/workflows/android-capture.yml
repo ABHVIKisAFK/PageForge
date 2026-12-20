@@ -8,6 +8,7 @@ on:
   push:
     branches:
       - main
+      - "cleanup/**"
       - feature/android-mediaprojection-capture
       - fix/ocr-progress-cancel-reliability
       - work/pageforge-0.3.3-ocr-reconstruction
