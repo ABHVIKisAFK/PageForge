@@ -12,7 +12,7 @@ export default async function handler(req, res) {
   }
   // The Android app sends one page per request. Keep OCR separate from chat
   // and allow a complete multi-page document to be processed in one run.
-  if (!allowRequest(req, Date.now(), 12, "ocr")) {
+  if (!allowRequest(req, Date.now(), 60, "ocr")) {
     res.setHeader("retry-after", "60");
     return sendJson(res, 429, { error: "OCR request limit reached. PageForge will retry after the limit resets." });
   }
