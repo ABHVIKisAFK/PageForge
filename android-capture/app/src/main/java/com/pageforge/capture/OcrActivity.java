@@ -152,7 +152,6 @@ public class OcrActivity extends Activity {
             workerThread=Thread.currentThread();
             StringBuilder all=new StringBuilder(resume ? prefs.getString("last_ocr_text","") : "");
             int startPage=resume ? Math.max(1,prefs.getInt("ocr_next_page",1)) : 1;
-            String modelUsed="";
             int failedPages=0;
             int retakePages=0;
             int fallbackPages=0;
@@ -215,7 +214,6 @@ public class OcrActivity extends Activity {
                                 if(isStopRequested()) throw new IOException("OCR stopped by you.");
                             }
                         }
-                        final int failedTotal=failedPages, retakeTotal=retakePages;
                         main.post(()->progressBar.setProgress(100));
                         if(pdf.getPageCount()>500)all.append("\n[Only the first 500 pages were processed. Import the remaining pages separately.]");
                     }
@@ -240,7 +238,6 @@ public class OcrActivity extends Activity {
                     prefs.edit().putBoolean("ocr_complete",true).putInt("ocr_next_page",1).apply();
                     main.post(()->{progressBar.setProgress(100);result.setText(all.toString());});
                 }
-                final String finalModel=modelUsed;
                 final int failedTotalForSummary=failedPages, retakeTotalForSummary=retakePages, fallbackTotalForSummary=fallbackPages;
                 String extracted=all.toString().trim();
                 if(extracted.isEmpty())throw new IllegalStateException("No readable text found. Try a clearer scan or image.");
