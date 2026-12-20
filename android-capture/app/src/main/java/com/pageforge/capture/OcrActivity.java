@@ -231,49 +231,94 @@ public class OcrActivity extends Activity {
                         PdfRenderer pdf=fd==null?null:new PdfRenderer(fd)) {
                         if(pdf==null)throw new IllegalStateException("Android could not open this PDF.");
                         int count=Math.min(pdf.getPageCount(),500);
-                        for(int n=startPage-1;n<count;n++){
+                        for(int batchStart=startPage-1;batchStart<count;batchStart+=2){
                             if(isStopRequested()) throw new IOException("OCR stopped by you.");
-                            final int currentPage=n+1, totalPages=count;
-                            batchCurrentPage=currentPage;
-                            batchTotalPages=totalPages;
-                            prefs.edit().putInt("ocr_current_page",currentPage).putInt("ocr_total_pages",totalPages)
-                                .putString("ocr_status","Preparing page "+currentPage+" of "+totalPages+"…").apply();
-                            main.post(()->{progressBar.setProgress(Math.round((currentPage-1)*100f/totalPages));status.setText("Preparing page "+currentPage+" of "+totalPages+"…");});
-                            try(PdfRenderer.Page page=pdf.openPage(n)){
-                                float scale=Math.min(3.0f,2400f/Math.max(page.getWidth(),page.getHeight()));
-                                Bitmap bitmap=Bitmap.createBitmap(Math.max(1,(int)(page.getWidth()*scale)),Math.max(1,(int)(page.getHeight()*scale)),Bitmap.Config.ARGB_8888);
-                                bitmap.eraseColor(Color.WHITE);
-                                page.render(bitmap,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
-                                OcrResult aiResult;
-                                try { aiResult=requestAiOcrWithFallback(bitmap); }
-                                finally { bitmap.recycle(); }
-                                String pageText=aiResult.text;
-                                if("ocr.space".equals(aiResult.provider)) fallbackPages++;
-                                if(pageText.startsWith("[IMAGE_QUALITY: RETAKE]")){
-                                    retakePages++;
-                                    pageText=pageText.substring("[IMAGE_QUALITY: RETAKE]".length()).trim();
-                                    if(pageText.isEmpty()) pageText="The photo is too blurred, dark, angled or cropped for reliable reading.";
+                            int batchCount=Math.min(2,count-batchStart);
+                            batchCurrentPage=batchStart+1;
+                            batchTotalPages=count;
+                            prefs.edit().putInt("ocr_current_page",batchStart+1).putInt("ocr_total_pages",count)
+                                .putString("ocr_status","Preparing pages "+(batchStart+1)+"–"+(batchStart+batchCount)+" of "+count+"…").apply();
+                            main.post(()->status.setText("Preparing the next "+batchCount+"-page OCR batch…"));
+
+                            java.util.ArrayList<Bitmap> pageBitmaps=new java.util.ArrayList<>();
+                            java.util.ArrayList<Exception> pageErrors=new java.util.ArrayList<>();
+                            java.util.ArrayList<Integer> pageNumbers=new java.util.ArrayList<>();
+                            java.util.ArrayList<OcrResult> pageResults=new java.util.ArrayList<>();
+                            for(int offset=0;offset<batchCount;offset++){
+                                int pageIndex=batchStart+offset;
+                                pageNumbers.add(pageIndex+1);
+                                Bitmap bitmap=null;
+                                Exception renderError=null;
+                                try(PdfRenderer.Page page=pdf.openPage(pageIndex)){
+                                    float scale=Math.min(3.0f,2400f/Math.max(page.getWidth(),page.getHeight()));
+                                    bitmap=Bitmap.createBitmap(Math.max(1,(int)(page.getWidth()*scale)),Math.max(1,(int)(page.getHeight()*scale)),Bitmap.Config.ARGB_8888);
+                                    bitmap.eraseColor(Color.WHITE);
+                                    page.render(bitmap,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+                                }catch(Exception error){renderError=error;}
+                                pageBitmaps.add(bitmap);
+                                pageErrors.add(renderError);
+                            }
+
+                            boolean canBatch=batchCount==2 && pageErrors.get(0)==null && pageErrors.get(1)==null;
+                            if(canBatch){
+                                try{
+                                    pageResults.addAll(requestAiOcrBatch(pageBitmaps));
+                                    pageErrors.set(0,null);
+                                    pageErrors.set(1,null);
+                                }catch(Exception batchError){
+                                    // A batch is an optimisation only. If the response is too large,
+                                    // malformed, overloaded or otherwise unusable, retain the
+                                    // original per-page OCR path for both pages.
+                                    pageResults.clear();
+                                    for(int offset=0;offset<batchCount;offset++){
+                                        if(isStopRequested())throw new IOException("OCR stopped by you.");
+                                        try{pageResults.add(requestAiOcrWithFallback(pageBitmaps.get(offset)));}
+                                        catch(Exception individualError){pageResults.add(null);pageErrors.set(offset,individualError);}
+                                    }
                                 }
-                                all.append("[Page ").append(currentPage).append("]\n").append(pageText).append("\n\n");
-                                savePartial(all.toString());
-                                prefs.edit().putInt("ocr_next_page",currentPage+1).putBoolean("ocr_complete",false).apply();
-                                final int completed=currentPage, failed=failedPages, retakes=retakePages;
-                                String progressMessage="Page "+completed+" of "+totalPages+" processed. "+failed+" failed, "+retakes+" need a clearer photo.";
-                                prefs.edit().putInt("ocr_current_page",completed+1).putInt("ocr_total_pages",totalPages).putString("ocr_status",progressMessage).apply();
-                                main.post(()->{progressBar.setProgress(Math.round(completed*100f/totalPages));result.setText(all.toString());status.setText(progressMessage);});
-                            } catch(Exception pageError) {
-                                if(stopRequested || isFatalBatchError(pageError)) throw pageError;
-                                failedPages++;
-                                String reason=pageError.getMessage()==null?"The page could not be read.":pageError.getMessage();
-                                all.append("[Page ").append(currentPage).append(" - OCR failed]\n")
-                                   .append("This page could not be recognised: ").append(reason)
-                                   .append("\nPlease retake this page with sharp focus, bright even lighting, the whole page visible and the camera held straight.\n\n");
-                                savePartial(all.toString());
-                                prefs.edit().putInt("ocr_next_page",currentPage+1).putBoolean("ocr_complete",false).apply();
-                                final int completed=currentPage, failed=failedPages;
-                                String progressMessage="Skipped unreadable page "+completed+" of "+totalPages+". Retake it with better focus and lighting. Continuing… ("+failed+" page(s) skipped)";
-                                prefs.edit().putInt("ocr_current_page",completed+1).putInt("ocr_total_pages",totalPages).putString("ocr_status",progressMessage).apply();
-                                main.post(()->{progressBar.setProgress(Math.round(completed*100f/totalPages));result.setText(all.toString());status.setText(progressMessage);});
+                            }else{
+                                for(int offset=0;offset<batchCount;offset++){
+                                    if(pageErrors.get(offset)!=null){pageResults.add(null);continue;}
+                                    if(isStopRequested())throw new IOException("OCR stopped by you.");
+                                    try{pageResults.add(requestAiOcrWithFallback(pageBitmaps.get(offset)));}
+                                    catch(Exception individualError){pageResults.add(null);pageErrors.set(offset,individualError);}
+                                }
+                            }
+
+                            try{
+                                for(int offset=0;offset<batchCount;offset++){
+                                    int currentPage=pageNumbers.get(offset);
+                                    Exception pageError=pageErrors.get(offset);
+                                    OcrResult aiResult=pageResults.get(offset);
+                                    if(pageError==null && aiResult==null)pageError=new IOException("The OCR batch returned no text for this page.");
+                                    if(pageError!=null){
+                                        if(stopRequested || isFatalBatchError(pageError))throw pageError;
+                                        failedPages++;
+                                        String reason=pageError.getMessage()==null?"The page could not be read.":pageError.getMessage();
+                                        all.append("[Page ").append(currentPage).append(" - OCR failed]\n")
+                                            .append("This page could not be recognised: ").append(reason)
+                                            .append("\nPlease retake this page with sharp focus, bright even lighting, the whole page visible and the camera held straight.\n\n");
+                                    }else{
+                                        String pageText=aiResult.text;
+                                        if("ocr.space".equals(aiResult.provider))fallbackPages++;
+                                        if(pageText.startsWith("[IMAGE_QUALITY: RETAKE]")){
+                                            retakePages++;
+                                            pageText=pageText.substring("[IMAGE_QUALITY: RETAKE]".length()).trim();
+                                            if(pageText.isEmpty())pageText="The photo is too blurred, dark, angled or cropped for reliable reading.";
+                                        }
+                                        all.append("[Page ").append(currentPage).append("]\n").append(pageText).append("\n\n");
+                                    }
+                                    savePartial(all.toString());
+                                    prefs.edit().putInt("ocr_next_page",currentPage+1).putBoolean("ocr_complete",false).apply();
+                                    final int completed=currentPage, failed=failedPages, retakes=retakePages, totalPages=count;
+                                    String progressMessage=pageError==null
+                                        ? "Page "+completed+" of "+totalPages+" processed. "+failed+" failed, "+retakes+" need a clearer photo."
+                                        : "Skipped unreadable page "+completed+" of "+totalPages+". Continuing… ("+failed+" page(s) skipped)";
+                                    prefs.edit().putInt("ocr_current_page",completed+1).putInt("ocr_total_pages",totalPages).putString("ocr_status",progressMessage).apply();
+                                    main.post(()->{progressBar.setProgress(Math.round(completed*100f/totalPages));result.setText(all.toString());status.setText(progressMessage);});
+                                }
+                            }finally{
+                                for(Bitmap bitmap:pageBitmaps)if(bitmap!=null&&!bitmap.isRecycled())bitmap.recycle();
                             }
                         }
                         main.post(()->progressBar.setProgress(100));
@@ -426,6 +471,86 @@ public class OcrActivity extends Activity {
         }
         if (isStopRequested()) throw new IOException("OCR stopped by you.");
         lastPrimaryOcrRequestAt = System.currentTimeMillis();
+    }
+
+    private java.util.List<OcrResult> requestAiOcrBatch(java.util.List<Bitmap> bitmaps) throws Exception {
+        if(bitmaps==null||bitmaps.size()!=2)throw new IOException("A batch must contain exactly two pages.");
+        waitForPrimaryOcrSlot();
+        org.json.JSONArray images=new org.json.JSONArray();
+        int totalEncodedLength=0;
+        for(Bitmap bitmap:bitmaps){
+            Bitmap scaled=bitmap;
+            try{
+                if(bitmap.getWidth()>2400||bitmap.getHeight()>2400){
+                    float factor=Math.min(2400f/bitmap.getWidth(),2400f/bitmap.getHeight());
+                    scaled=Bitmap.createScaledBitmap(bitmap,Math.max(1,Math.round(bitmap.getWidth()*factor)),Math.max(1,Math.round(bitmap.getHeight()*factor)),true);
+                }
+                ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+                int[] qualities={82,76,68,60};
+                for(int quality:qualities){
+                    bytes.reset();
+                    scaled.compress(Bitmap.CompressFormat.JPEG,quality,bytes);
+                    if(bytes.size()<=2_700_000)break;
+                }
+                if(bytes.size()>2_700_000)throw new IOException("A page is too large for a safe OCR batch.");
+                String data="data:image/jpeg;base64,"+Base64.encodeToString(bytes.toByteArray(),Base64.NO_WRAP);
+                totalEncodedLength+=data.length();
+                if(totalEncodedLength>3_650_000)throw new IOException("The two-page batch exceeds the safe request size. Using individual OCR.");
+                JSONObject item=new JSONObject();
+                item.put("image",data);
+                item.put("mimeType","image/jpeg");
+                images.put(item);
+            }finally{
+                if(scaled!=bitmap)scaled.recycle();
+            }
+        }
+        JSONObject body=new JSONObject();
+        body.put("images",images);
+        HttpURLConnection connection=null;
+        try{
+            connection=(HttpURLConnection)new URL(PageForgeApi.OCR_BATCH_URL).openConnection();
+            activeConnection=connection;
+            connection.setRequestMethod("POST");
+            connection.setConnectTimeout(20000);
+            connection.setReadTimeout(65000);
+            connection.setDoOutput(true);
+            connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
+            try(OutputStream out=connection.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}
+            int code=connection.getResponseCode();
+            InputStream stream=code>=200&&code<300?connection.getInputStream():connection.getErrorStream();
+            if(stream==null)throw new IOException("PageForge batch OCR returned an empty server response.");
+            StringBuilder raw=new StringBuilder();
+            try(BufferedReader reader=new BufferedReader(new InputStreamReader(stream,StandardCharsets.UTF_8))){
+                String line;while((line=reader.readLine())!=null)raw.append(line);
+            }
+            if(code<200||code>=300){
+                String message;
+                try{message=new JSONObject(raw.toString()).optString("error","Batch OCR failed (HTTP "+code+").");}
+                catch(Exception ignored){message="Batch OCR endpoint returned a non-JSON response (HTTP "+code+").";}
+                String retry=connection.getHeaderField("Retry-After");
+                if(code==429||(code==503&&retry!=null)){
+                    long seconds=60L;
+                    try{if(retry!=null)seconds=Long.parseLong(retry.trim());}catch(NumberFormatException ignored){}
+                    throw new RateLimitException(message,seconds*1000L);
+                }
+                throw new IOException(message);
+            }
+            JSONObject response=new JSONObject(raw.toString());
+            org.json.JSONArray pages=response.optJSONArray("pages");
+            if(pages==null||pages.length()!=2)throw new IOException("Batch OCR did not return two separate pages.");
+            String provider=response.optString("provider","gemini");
+            String model=response.optString("model","gemini-3.5-flash-lite");
+            java.util.ArrayList<OcrResult> results=new java.util.ArrayList<>();
+            for(int i=0;i<2;i++){
+                String pageText=pages.optString(i,"").trim();
+                if(pageText.isEmpty())throw new IOException("Batch OCR returned an empty page. Retrying individually.");
+                results.add(new OcrResult(pageText,provider,model));
+            }
+            return results;
+        }finally{
+            if(connection!=null)connection.disconnect();
+            if(activeConnection==connection)activeConnection=null;
+        }
     }
 
     private OcrResult requestAiOcrWithRetry(Bitmap bitmap) throws Exception {
