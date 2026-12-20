@@ -21,26 +21,26 @@ from reportlab.platypus import (
 from ..models import Document
 
 
-_HEADING_NUMBER = re.compile(r"^(?:chapter\\s+\\d+|\\d+(?:\\.\\d+)*[.)]?\\s+\\S.{0,90})$", re.I)
-_BULLET = re.compile(r"^\\s*[-*•▪◦]\\s+(.+)$")
-_NUMBERED = re.compile(r"^\\s*(\\d+)[.)]\\s+(.+)$")
-_PAGE_MARKER = re.compile(r"\\s*\\[\\s*page\\s+\\d+\\s*\\]", re.I)
-_UNIT_MARKER = re.compile(r"\\b(UNIT\\s*[-–—]?\\s*[IVXLC]+)\\b", re.I)
-_BR_TAG = re.compile(r"<\\s*br\\s*/?\\s*>", re.I)
-_BLOCK_TAG = re.compile(r"</?\\s*(?:p|div|li|tr|h[1-6])\\b[^>]*>", re.I)
+_HEADING_NUMBER = re.compile(r"^(?:chapter\s+\d+|\d+(?:\.\d+)*[.)]?\s+\S.{0,90})$", re.I)
+_BULLET = re.compile(r"^\s*[-*•▪◦]\s+(.+)$")
+_NUMBERED = re.compile(r"^\s*(\d+)[.)]\s+(.+)$")
+_PAGE_MARKER = re.compile(r"\s*\[\s*page\s+\d+\s*\]", re.I)
+_UNIT_MARKER = re.compile(r"\b(UNIT\s*[-–—]?\s*[IVXLC]+)\b", re.I)
+_BR_TAG = re.compile(r"<\s*br\s*/?\s*>", re.I)
+_BLOCK_TAG = re.compile(r"</?\s*(?:p|div|li|tr|h[1-6])\b[^>]*>", re.I)
 _ANY_TAG = re.compile(r"<[^>]+>")
 
 
 def _normalise_reconstruction_text(text: str) -> str:
     """Turn OCR HTML fragments into readable lines without changing source data."""
     value = html.unescape(str(text or ""))
-    value = _BR_TAG.sub("\\n", value)
-    value = _BLOCK_TAG.sub("\\n", value)
+    value = _BR_TAG.sub("\n", value)
+    value = _BLOCK_TAG.sub("\n", value)
     value = _ANY_TAG.sub("", value)
-    value = value.replace("\\xa0", " ").replace("\\r\\n", "\\n").replace("\\r", "\\n")
+    value = value.replace("\xa0", " ").replace("\r\n", "\n").replace("\r", "\n")
     value = _PAGE_MARKER.sub("", value)
-    lines = [re.sub(r"[ \\t]+", " ", line).strip() for line in value.split("\\n")]
-    return re.sub(r"\\n{3,}", "\\n\\n", "\\n".join(lines)).strip()
+    lines = [re.sub(r"[ \t]+", " ", line).strip() for line in value.split("\n")]
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
 
 
 def _split_table_row(line: str) -> list[str] | None:
@@ -84,7 +84,7 @@ def _repair_unit_labels(rows: list[list[str]]) -> list[list[str]]:
 
 def _blocks(text: str):
     """Yield conservative paragraph, heading, list and table blocks."""
-    lines = _normalise_reconstruction_text(text).split("\\n")
+    lines = _normalise_reconstruction_text(text).split("\n")
     paragraph: list[str] = []
 
     def flush():
