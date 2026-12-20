@@ -121,7 +121,7 @@ public class OcrActivity extends Activity {
                                 Bitmap bitmap=Bitmap.createBitmap(Math.max(1,(int)(page.getWidth()*scale)),Math.max(1,(int)(page.getHeight()*scale)),Bitmap.Config.ARGB_8888);
                                 bitmap.eraseColor(Color.WHITE);
                                 page.render(bitmap,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
-                                OcrResult aiResult=requestAiOcr(bitmap);
+                                OcrResult aiResult=requestAiOcrWithRetry(bitmap);
                                 String pageText=aiResult.text;
                                 modelUsed=aiResult.model;
                                 all.append("[Page ").append(n+1).append("]\n").append(pageText).append("\n\n");
@@ -138,7 +138,7 @@ public class OcrActivity extends Activity {
                     Bitmap bitmap;
                     try(InputStream in=getContentResolver().openInputStream(input)){bitmap=BitmapFactory.decodeStream(in);}
                     if(bitmap==null)throw new IllegalStateException("Could not decode the selected image.");
-                    OcrResult aiResult=requestAiOcr(bitmap);
+                    OcrResult aiResult=requestAiOcrWithRetry(bitmap);
                     modelUsed=aiResult.model;
                     all.append("[Page 1]\n").append(aiResult.text);
                     bitmap.recycle();
@@ -160,6 +160,35 @@ public class OcrActivity extends Activity {
         final String provider;
         final String model;
         OcrResult(String text,String provider,String model){this.text=text;this.provider=provider;this.model=model;}
+    }
+
+    // Retry transient Gemini/API failures without changing the OCR provider or image pipeline.
+    // The PDF loop remains capped at 500 pages; retries only repeat the current page.
+    private OcrResult requestAiOcrWithRetry(Bitmap bitmap) throws Exception {
+        Exception lastError = null;
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            try {
+                return requestAiOcr(bitmap);
+            } catch (Exception error) {
+                lastError = error;
+                String message = error.getMessage() == null ? "" : error.getMessage().toLowerCase(java.util.Locale.ROOT);
+                boolean rateLimited = message.contains("429") || message.contains("rate limit")
+                    || message.contains("quota") || message.contains("retry after the limit");
+                boolean transientFailure = rateLimited || message.contains("timed out")
+                    || message.contains("empty ocr result") || message.contains("empty server response")
+                    || message.contains("could not reach") || message.contains("502")
+                    || message.contains("503") || message.contains("no ocr return");
+                if (!transientFailure || attempt == 3) throw error;
+                long waitMs = rateLimited ? 60_000L : 5_000L * attempt;
+                try {
+                    Thread.sleep(waitMs);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new IOException("OCR retry was interrupted.", interrupted);
+                }
+            }
+        }
+        throw lastError == null ? new IOException("OCR request failed.") : lastError;
     }
 
     private OcrResult requestAiOcr(Bitmap bitmap) throws Exception {
