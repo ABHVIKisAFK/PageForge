@@ -82,14 +82,14 @@ public class TextPdfReconstructionActivity extends Activity {
                 Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
                 paint.setColor(0xff24201d);
                 paint.setTextSize(10.5f);
-                paint.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+                paint.setTypeface(Typeface.create("serif", Typeface.NORMAL));
                 float lineHeight = 15.5f;
                 int pageNumber = 1;
                 PdfDocument.Page page = document.startPage(
                     new PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create());
                 Canvas canvas = page.getCanvas();
                 float y = top;
-                String[] paragraphs = source.replace("\r", "").split("\n", -1);
+                String[] paragraphs = prepareForPdf(source).split("\n", -1);
                 for (String paragraph : paragraphs) {
                     if (paragraph.isEmpty()) {
                         y += lineHeight * 0.65f;
@@ -153,6 +153,134 @@ public class TextPdfReconstructionActivity extends Activity {
                 document.close();
             }
         });
+    }
+
+    // Reconstruction-only formatting. The saved OCR text is never changed.
+    private String prepareForPdf(String source) {
+        StringBuilder out = new StringBuilder();
+        String[] lines = source.replace("\r", "").split("\n", -1);
+        boolean inCode = false;
+        for (String raw : lines) {
+            String line = raw.trim();
+            if (line.startsWith("\x60\x60\x60")) { inCode = !inCode; continue; }
+            if (inCode) continue;
+            if (line.startsWith("@ogspectrum") || line.startsWith("@ogspectrume")) continue;
+            if (line.matches("\\|\\s*:?-{3,}:?\\s*(\\|\\s*:?-{3,}:?\\s*)+\\|?")) continue;
+            if (line.startsWith("|") && line.contains("|")) {
+                String[] cells = line.replaceAll("^\\|", "").replaceAll("\\|$", "").split("\\|", -1);
+                StringBuilder row = new StringBuilder();
+                for (String cell : cells) {
+                    if (row.length() > 0) row.append("   │   ");
+                    row.append(formatInline(cell.trim()));
+                }
+                out.append(row).append('\n');
+            } else {
+                out.append(formatInline(line)).append('\n');
+            }
+        }
+        return out.toString();
+    }
+
+    private String formatInline(String input) {
+        String value = input.replaceAll("^#{1,6}\\s*", "")
+            .replace("**", "").replace("__", "").replace("~~", "")
+            .replaceAll("(?<!\\\\*)\\*(?!\\\\*)", "");
+        value = value.replaceAll("\\\\$\\\\$", "").replace("$", "");
+        value = value.replaceAll("\\\\text\\s*\\{([^{}]*)\\}", "$1");
+        value = value.replaceAll("\\\\mathrm\\s*\\{([^{}]*)\\}", "$1");
+        value = value.replaceAll("\\\\mathbf\\s*\\{([^{}]*)\\}", "$1");
+        value = value.replaceAll("\\\\boxed\\s*\\{([^{}]*)\\}", "[$1]");
+        value = value.replaceAll("\\\\left\\s*", "").replaceAll("\\\\right\\s*", "");
+        value = value.replace("\\\\,", " ").replace("\\\\;", " ").replace("\\\\!", "");
+        value = value.replace("\\\\quad", "    ").replace("\\\\qquad", "        ");
+        value = value.replace("\\\\cdot", " · ").replace("\\\\times", " × ")
+            .replace("\\\\div", " ÷ ").replace("\\\\pm", " ± ")
+            .replace("\\\\leq", " ≤ ").replace("\\\\le", " ≤ ")
+            .replace("\\\\geq", " ≥ ").replace("\\\\ge", " ≥ ")
+            .replace("\\\\neq", " ≠ ").replace("\\\\approx", " ≈ ")
+            .replace("\\\\infty", "∞").replace("\\\\therefore", "∴")
+            .replace("\\\\angle", "∠").replace("\\\\circ", "°")
+            .replace("\\\\pi", "π").replace("\\\\theta", "θ")
+            .replace("\\\\alpha", "α").replace("\\\\beta", "β")
+            .replace("\\\\gamma", "γ").replace("\\\\delta", "δ")
+            .replace("\\\\lambda", "λ").replace("\\\\mu", "μ")
+            .replace("\\\\sigma", "σ").replace("\\\\phi", "φ")
+            .replace("\\\\omega", "ω").replace("\\\\Delta", "Δ")
+            .replace("\\\\sqrt", "√");
+        value = value.replace("\\\\sin", "sin").replace("\\\\cos", "cos")
+            .replace("\\\\tan", "tan").replace("\\\\csc", "cosec")
+            .replace("\\\\sec", "sec").replace("\\\\cot", "cot")
+            .replace("\\\\log", "log").replace("\\\\ln", "ln");
+        value = replaceFractions(value);
+        value = replaceScriptGroups(value, true);
+        value = replaceScriptGroups(value, false);
+        value = value.replace("\\\\%", "%").replace("\\\\_", "_")
+            .replace("\\\\{", "{").replace("\\\\}", "}");
+        return value.replaceAll("\\\\s{2,}", " ").trim();
+    }
+
+    private String replaceFractions(String text) {
+        String value = text;
+        for (int pass = 0; pass < 8; pass++) {
+            int start = value.indexOf("\\\\frac{");
+            if (start < 0) break;
+            int numeratorStart = start + 6;
+            int numeratorEnd = matchingBrace(value, numeratorStart);
+            if (numeratorEnd < 0 || numeratorEnd + 1 >= value.length() || value.charAt(numeratorEnd + 1) != '{') break;
+            int denominatorEnd = matchingBrace(value, numeratorEnd + 1);
+            if (denominatorEnd < 0) break;
+            String numerator = value.substring(numeratorStart + 1, numeratorEnd);
+            String denominator = value.substring(numeratorEnd + 2, denominatorEnd);
+            value = value.substring(0, start) + numerator + "⁄" + denominator + value.substring(denominatorEnd + 1);
+        }
+        return value;
+    }
+
+    private int matchingBrace(String text, int open) {
+        if (open >= text.length() || text.charAt(open) != '{') return -1;
+        int depth = 0;
+        for (int i = open; i < text.length(); i++) {
+            if (text.charAt(i) == '{') depth++;
+            else if (text.charAt(i) == '}' && --depth == 0) return i;
+        }
+        return -1;
+    }
+
+    private String replaceScriptGroups(String text, boolean superscript) {
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < text.length(); i++) {
+            char marker = text.charAt(i);
+            if ((superscript && marker == '^') || (!superscript && marker == '_')) {
+                int next = i + 1;
+                if (next >= text.length()) { out.append(marker); continue; }
+                int start = next, end;
+                if (text.charAt(next) == '{') {
+                    int close = matchingBrace(text, next);
+                    if (close < 0) { out.append(marker); continue; }
+                    start = next + 1;
+                    end = close;
+                    i = close;
+                } else {
+                    end = next + 1;
+                    i = next;
+                }
+                out.append(toScript(text.substring(start, end), superscript));
+            } else out.append(marker);
+        }
+        return out.toString();
+    }
+
+    private String toScript(String value, boolean superscript) {
+        String normal = "0123456789+-=()in";
+        String raised = "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁱⁿ";
+        String lowered = "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ᵢₙ";
+        String target = superscript ? raised : lowered;
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < value.length(); i++) {
+            int at = normal.indexOf(value.charAt(i));
+            out.append(at >= 0 ? target.charAt(at) : value.charAt(i));
+        }
+        return out.toString();
     }
 
     @Override protected void onDestroy() { super.onDestroy(); worker.shutdown(); }
