@@ -17,6 +17,7 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -39,6 +40,7 @@ public class OcrActivity extends Activity {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
     private TextView source, result, status;
+    private ProgressBar processingBar;
     private Button runButton, stopButton, askButton, pdfButton;
     private volatile boolean cancelRequested;
     private volatile Thread ocrThread;
@@ -71,6 +73,14 @@ public class OcrActivity extends Activity {
         LinearLayout.LayoutParams stopParams=new LinearLayout.LayoutParams(-2,-2); stopParams.leftMargin=dp(8); actionRow.addView(stopButton,stopParams);
         root.addView(actionRow,withBottom(10));
         stopButton.setOnClickListener(v->stopOcr());
+        processingBar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        processingBar.setMax(100); processingBar.setProgress(0); processingBar.setIndeterminate(false);
+        processingBar.setVisibility(View.GONE);
+        if(android.os.Build.VERSION.SDK_INT>=21){
+            processingBar.setProgressTintList(android.content.res.ColorStateList.valueOf(0xffe66725));
+            processingBar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xffffe5d4));
+        }
+        root.addView(processingBar,withBottom(8));
         status=text("Supports PDFs and common image formats. Handwriting recognition varies with image quality and writing style.",12,0xff7e6c5e,false);
         root.addView(status,withBottom(12));
         ScrollView previewScroll=new ScrollView(this);
@@ -109,6 +119,7 @@ public class OcrActivity extends Activity {
             source.setText(name==null?"Document selected":name);
             result.setText("Your extracted text will appear here.");
             getSharedPreferences("pageforge",MODE_PRIVATE).edit().remove("last_ocr_text").apply();
+            processingBar.setVisibility(View.GONE); processingBar.setIndeterminate(false); processingBar.setProgress(0);
             runButton.setText("Extract text");
             runButton.setEnabled(true);
             status.setText("New file selected. Ready to extract.");
@@ -123,6 +134,7 @@ public class OcrActivity extends Activity {
         if(running)return;
         if(selected==null){Toast.makeText(this,"Choose a PDF or image first.",Toast.LENGTH_SHORT).show();return;}
         cancelRequested=false;
+        processingBar.setVisibility(View.VISIBLE); processingBar.setIndeterminate(true); processingBar.setProgress(0);
         running=true;runButton.setEnabled(false);runButton.setText("Reading…");stopButton.setEnabled(true);askButton.setEnabled(false);pdfButton.setEnabled(false);
         status.setText("Preparing your page for Gemini Flash-Lite…");
         Uri input=selected;
@@ -137,6 +149,7 @@ public class OcrActivity extends Activity {
                         PdfRenderer pdf=fd==null?null:new PdfRenderer(fd)) {
                         if(pdf==null)throw new IllegalStateException("Android could not open this PDF.");
                         int count=Math.min(pdf.getPageCount(),500);
+                        main.post(()->{processingBar.setIndeterminate(false);processingBar.setMax(count);processingBar.setProgress(0);});
                         for(int n=0;n<count;n++){
                             if(cancelRequested) throw new InterruptedException("OCR stopped.");
                             try(PdfRenderer.Page page=pdf.openPage(n)){
@@ -153,8 +166,10 @@ public class OcrActivity extends Activity {
                                 String pageText=aiResult.text;
                                 modelUsed=aiResult.model;
                                 all.append("[Page ").append(n+1).append("]\n").append(pageText).append("\n\n");
+                                final String partialText=all.toString().trim();
+                                getSharedPreferences("pageforge",MODE_PRIVATE).edit().putString("last_ocr_text",partialText).apply();
                                 final String modelLabel=modelUsed;
-                                main.post(()->status.setText("Gemini "+modelLabel+": completed page "+progress+" of "+total+"…"));
+                                main.post(()->{processingBar.setProgress(progress);status.setText("Gemini "+modelLabel+": completed page "+progress+" of "+total+". Saved progress.");result.setText(partialText);pdfButton.setEnabled(true);});
                                 if(n+1<count)Thread.sleep(4100L);
                             }
                         }
@@ -164,21 +179,23 @@ public class OcrActivity extends Activity {
                     Bitmap bitmap;
                     try(InputStream in=getContentResolver().openInputStream(input)){bitmap=BitmapFactory.decodeStream(in);}
                     if(bitmap==null)throw new IllegalStateException("Could not decode the selected image.");
-                    main.post(()->status.setText("Image ready. Sending one OCR request to Gemini Flash-Lite…"));
+                    main.post(()->{processingBar.setIndeterminate(true);status.setText("Uploading image to Gemini Flash-Lite. Waiting for OCR…");});
                     OcrResult aiResult;
                     try { aiResult=requestAiOcrWithRetry(bitmap); }
                     finally { bitmap.recycle(); }
                     if(cancelRequested) throw new InterruptedException("OCR stopped.");
                     modelUsed=aiResult.model;
                     all.append("[Page 1]\n").append(aiResult.text);
+                    getSharedPreferences("pageforge",MODE_PRIVATE).edit().putString("last_ocr_text",all.toString().trim()).apply();
+                    main.post(()->{processingBar.setIndeterminate(false);processingBar.setProgress(1);processingBar.setMax(1);result.setText(all.toString().trim());});
                 }
                 final String finalModel=modelUsed;
                 String extracted=all.toString().trim();
                 if(extracted.isEmpty())throw new IllegalStateException("No readable text found. Try a clearer scan or image.");
                 getSharedPreferences("pageforge",MODE_PRIVATE).edit().putString("last_ocr_text",extracted).apply();
-                main.post(()->{if(cancelRequested)return;result.setText(extracted);status.setText("Done. Gemini "+finalModel+" returned "+extracted.length()+" characters. You can now reconstruct the text as a PDF.");runButton.setText("Extract again");runButton.setEnabled(true);stopButton.setEnabled(false);askButton.setEnabled(true);pdfButton.setEnabled(true);running=false;ocrThread=null;});
+                main.post(()->{if(cancelRequested)return;result.setText(extracted);status.setText("Done. Gemini "+finalModel+" returned "+extracted.length()+" characters. You can now reconstruct the text as a PDF.");processingBar.setIndeterminate(false);processingBar.setProgress(processingBar.getMax());runButton.setText("Extract again");runButton.setEnabled(true);stopButton.setEnabled(false);askButton.setEnabled(true);pdfButton.setEnabled(true);running=false;ocrThread=null;});
             } catch(Exception e) {
-                main.post(()->{if(cancelRequested){status.setText("OCR stopped. You can choose another file or try again.");}else{status.setText("OCR failed: "+(e.getMessage()==null?"Unknown error":e.getMessage()));}runButton.setText("Try again");runButton.setEnabled(true);stopButton.setEnabled(false);running=false;ocrThread=null;});
+                main.post(()->{if(cancelRequested){status.setText("OCR stopped. Completed pages are kept. You can resume by pressing Extract again.");}else{status.setText("OCR failed: "+(e.getMessage()==null?"Unknown error":e.getMessage()));}processingBar.setIndeterminate(false);runButton.setText("Try again");runButton.setEnabled(true);stopButton.setEnabled(false);askButton.setEnabled(!getSharedPreferences("pageforge",MODE_PRIVATE).getString("last_ocr_text","").trim().isEmpty());pdfButton.setEnabled(!getSharedPreferences("pageforge",MODE_PRIVATE).getString("last_ocr_text","").trim().isEmpty());running=false;ocrThread=null;});
             }
         });
     }
@@ -286,7 +303,8 @@ public class OcrActivity extends Activity {
         if(thread!=null) thread.interrupt();
         stopButton.setEnabled(false);
         runButton.setText("Stopping…");
-        status.setText("Stopping OCR and cancelling the active request…");
+        status.setText("Stopping OCR. Any pages already processed will be kept.");
+        processingBar.setIndeterminate(false);
     }
 
     @Override protected void onDestroy(){cancelRequested=true;HttpURLConnection connection=activeConnection;if(connection!=null)connection.disconnect();Thread thread=ocrThread;if(thread!=null)thread.interrupt();super.onDestroy();worker.shutdownNow();}
