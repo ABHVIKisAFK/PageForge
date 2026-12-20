@@ -124,7 +124,6 @@ public class OcrActivity extends Activity {
                                 OcrResult aiResult=requestAiOcrWithFallback(bitmap);
                                 if("ocr.space".equals(aiResult.provider))usedOcrSpaceFallback=true;
                                 String pageText=aiResult.text;
-                                modelUsed=aiResult.model;
                                 all.append("[Page ").append(n+1).append("]\n").append(pageText).append("\n\n");
                                 bitmap.recycle();
                                 final int progress=n+1, total=count;
