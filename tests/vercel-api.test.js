@@ -35,3 +35,11 @@ test("sendJson returns a JSON response with no-store headers", () => {
   assert.deepEqual(JSON.parse(res.body), { ok: true });
   assert.equal(headers["cache-control"], "no-store");
 });
+
+test("OCR request bucket can be capped at twelve requests per minute", () => {
+  const req = { headers: { "x-forwarded-for": "192.0.2.13" }, socket: {} };
+  let allowed = true;
+  for (let i = 0; i < 12; i++) allowed = allowRequest(req, 4000, 12, "ocr");
+  assert.equal(allowed, true);
+  assert.equal(allowRequest(req, 4000, 12, "ocr"), false);
+});
