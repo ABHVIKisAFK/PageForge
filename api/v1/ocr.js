@@ -1,7 +1,8 @@
-import { allowRequest, groqCompletion, sendJson } from "../../lib/ai.js";
+import { allowRequest, geminiVisionOcr, sendJson } from "../../lib/ai.js";
 
 export const config = {
-  api: { bodyParser: { sizeLimit: "4mb" } }
+  api: { bodyParser: { sizeLimit: "4mb" } },
+  maxDuration: 60
 };
 
 export default async function handler(req, res) {
@@ -9,8 +10,11 @@ export default async function handler(req, res) {
     res.setHeader("allow", "POST");
     return sendJson(res, 405, { error: "Use POST for OCR." });
   }
-  if (!allowRequest(req)) {
-    return sendJson(res, 429, { error: "Too many requests. Wait a minute and try again." });
+  // The Android app sends one page per request. Keep OCR separate from chat
+  // and allow a complete multi-page document to be processed in one run.
+  if (!allowRequest(req, Date.now(), 12, "ocr")) {
+    res.setHeader("retry-after", "60");
+    return sendJson(res, 429, { error: "OCR request limit reached. PageForge will retry after the limit resets." });
   }
 
   const image = typeof req.body?.image === "string" ? req.body.image : "";
@@ -21,26 +25,14 @@ export default async function handler(req, res) {
   }
 
   try {
-    const text = await groqCompletion({
-      model: process.env.OCR_MODEL || "qwen/qwen3.8-27b",
-      temperature: 0.1,
-      maxTokens: 3500,
-      messages: [
-        {
-          role: "system",
-          content: "You are a high-accuracy OCR engine. Transcribe all visible text from the supplied document page exactly. Prioritise handwritten notes, cursive writing, textbook pages, equations, headings and tables. Preserve paragraph order, line breaks, bullets, symbols and page structure. Do not summarise, explain, correct spelling, or invent unreadable words. Mark genuinely unreadable short spans as [unclear]. Return only the transcription."
-        },
-        {
-          role: "user",
-          content: [
-            { type: "text", text: "Transcribe this complete page. Include handwritten and printed content." },
-            { type: "image_url", image_url: { url: image } }
-          ]
-        }
-      ]
-    });
-    return sendJson(res, 200, { text, model: process.env.OCR_MODEL || "qwen/qwen3.8-27b" });
+    if (!process.env.GEMINI_API_KEY) {
+      return sendJson(res, 503, { error: "Gemini OCR is not configured on the PageForge server." });
+    }
+    const model = process.env.GEMINI_OCR_MODEL || "gemini-3.5-flash-lite";
+    const text = await geminiVisionOcr({ image, mimeType });
+    return sendJson(res, 200, { text, model, provider: "gemini" });
   } catch (error) {
+    if (error.status === 429) res.setHeader("retry-after", "60");
     return sendJson(res, error.status || 502, { error: error.message || "OCR request failed." });
   }
 }
