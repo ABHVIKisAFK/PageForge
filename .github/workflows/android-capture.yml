@@ -34,13 +34,13 @@ jobs:
         uses: android-actions/setup-android@v4
         with:
           packages: "platforms;android-35 build-tools;35.0.0"
-      - name: Verify 0.3.8 source and custom Hubhead font
+      - name: Verify 0.3.9 source and custom Hubhead font
         shell: bash
         run: |
           APP_VERSION="$(sed -nE 's/.*versionName "([^"]+)".*/\1/p' android-capture/app/build.gradle)"
           APP_CODE="$(sed -nE 's/.*versionCode ([0-9]+).*/\1/p' android-capture/app/build.gradle)"
-          test "$APP_VERSION" = "0.3.8" || { echo "Refusing to build unexpected version: $APP_VERSION"; exit 1; }
-          test "$APP_CODE" = "19" || { echo "Refusing to build unexpected version code: $APP_CODE"; exit 1; }
+          test "$APP_VERSION" = "0.3.9" || { echo "Refusing to build unexpected version: $APP_VERSION"; exit 1; }
+          test "$APP_CODE" = "20" || { echo "Refusing to build unexpected version code: $APP_CODE"; exit 1; }
           FONT="android-capture/app/src/main/assets/fonts/hubhead.otf"
           test -s "$FONT"
           test "$(stat -c%s "$FONT")" -gt 100000
@@ -105,8 +105,8 @@ jobs:
 
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
-          printf '%s\n' "$BADGING" | grep -F "versionName='0.3.8'" >/dev/null || { echo "APK is not version 0.3.6"; exit 1; }
-          echo "APK validation passed for PageForge 0.3.8: $(stat -c%s "$APK") bytes"
+          printf '%s\n' "$BADGING" | grep -F "versionName='0.3.9'" >/dev/null || { echo "APK version mismatch"; exit 1; }
+          echo "APK validation passed for PageForge 0.3.9: $(stat -c%s "$APK") bytes"
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
