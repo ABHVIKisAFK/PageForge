@@ -118,7 +118,7 @@ public class OcrActivity extends Activity {
         if(selected==null){Toast.makeText(this,"Choose a PDF or image first.",Toast.LENGTH_SHORT).show();return;}
         running=true;runButton.setEnabled(false);runButton.setText("Reading…");askButton.setEnabled(false);
         progressBar.setVisibility(View.VISIBLE);progressBar.setProgress(2);
-        status.setText("Sending pages to Gemini 3.5 Flash-Lite. Requests are paced to respect the free-tier rate limit.");
+        status.setText("Sending pages to Gemini 3.5 Flash-Lite. Pages are processed immediately; temporary rate limits are retried automatically.");
         Uri input=selected;
         worker.execute(()->{
             StringBuilder all=new StringBuilder();
@@ -149,7 +149,6 @@ public class OcrActivity extends Activity {
                                 final int percent=5+(int)(progress*90f/total);
                                 final String modelLabel=modelUsed;
                                 main.post(()->{progressBar.setProgress(percent);status.setText("Gemini "+modelLabel+": completed page "+progress+" of "+total+".");});
-                                if(n+1<count)Thread.sleep(4100L);
                             }
                         }
                         if(pdf.getPageCount()>500)all.append("\n[Only the first 500 pages were processed. Import the remaining pages separately.]");
