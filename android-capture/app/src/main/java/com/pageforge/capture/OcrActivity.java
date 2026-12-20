@@ -198,6 +198,21 @@ public class OcrActivity extends Activity {
                                 final int completed=currentPage, failed=failedPages;
                                 main.post(()->{progressBar.setProgress(Math.round(completed*100f/totalPages));result.setText(all.toString());status.setText("Skipped unreadable page "+completed+" of "+totalPages+". Retake it with better focus and lighting. Continuing… ("+failed+" page(s) skipped)");});
                             }
+                            if(currentPage < totalPages) {
+                                try {
+                                    long remaining=6200L;
+                                    while(remaining>0 && !isStopRequested()) {
+                                        long slice=Math.min(remaining,250L);
+                                        Thread.sleep(slice);
+                                        remaining-=slice;
+                                    }
+                                } catch(InterruptedException interrupted) {
+                                    if(isStopRequested()) throw new IOException("OCR stopped by you.",interrupted);
+                                    Thread.currentThread().interrupt();
+                                    throw new IOException("OCR pacing was interrupted.",interrupted);
+                                }
+                                if(isStopRequested()) throw new IOException("OCR stopped by you.");
+                            }
                         }
                         final int failedTotal=failedPages, retakeTotal=retakePages;
                         main.post(()->progressBar.setProgress(100));
