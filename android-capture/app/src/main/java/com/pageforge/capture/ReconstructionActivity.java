@@ -149,7 +149,7 @@ public final class ReconstructionActivity extends Activity {
     }
 
     private String cleanRepeatedHeaders(String input) {
-        input = input.replaceAll("(?i)\\\\[\\\\s*page\\\\s*\\\\d+\\\\s*\\\\]\\\\s*pageforge\\\\s*/\\\\s*reconstructed\\\\s*text", "");
+        input = input.replaceAll("(?i)\\[\\s*page\\s*\\d+\\s*\\]\\s*pageforge\\s*/\\s*reconstructed\\s*text", "");
         StringBuilder out = new StringBuilder();
         String previous = "";
         for (String raw : input.replace("\\r", "").split("\\n")) {
