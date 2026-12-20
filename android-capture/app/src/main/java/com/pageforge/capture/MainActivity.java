@@ -102,7 +102,7 @@ public class MainActivity extends Activity {
         addCard("AI READER", "Ask questions about your imported document and get answers with page references.", "Open AI Reader", () -> showTab(3));
         addCard("PDF CONVERTER", "Turn a local PDF into ordered page images, or rebuild a visual PDF.", "Open converter", () -> startActivity(new Intent(this,PdfSnapPageActivity.class)));
         addCard("YOUR LIBRARY", "Find captured pages and converted files in one place.", "Open saved files", () -> startActivity(new Intent(this,SavedFilesActivity.class)));
-        TextView note=body("PageForge keeps processing local to your device. It does not bypass secure-screen protection or access restrictions.");
+        TextView note=body("Your captures and exported files stay in your local library. Cloud OCR sends the selected pages securely to PageForge for text recognition. Do not upload sensitive documents.");
         note.setPadding(dp(4),dp(12),dp(4),0); content.addView(note);
     }
 
