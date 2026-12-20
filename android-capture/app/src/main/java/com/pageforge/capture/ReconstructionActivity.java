@@ -174,7 +174,6 @@ public final class ReconstructionActivity extends Activity {
     private String repairCommonOcrWords(String line) {
         line = line.replaceAll("(?i)\\barea\\s+of\\s+secervation\\b", "Area of a sector");
         line = line.replaceAll("(?i)\\barea\\s+of\\s+secer\\w*\\b", "area of a sector");
-        line = line.replaceAll("(?i)\\btopic:\\s*area\\s+of\\s+sector\\b", "Topic: Area of a sector");
         return line;
     }
 
