@@ -172,8 +172,6 @@ public final class ReconstructionActivity extends Activity {
     }
 
     private String repairCommonOcrWords(String line) {
-        line = line.replaceAll("(?i)\\barea\\s+of\\s+secervation\\b", "Area of a sector");
-        line = line.replaceAll("(?i)\\barea\\s+of\\s+secer\\w*\\b", "area of a sector");
         return line;
     }
 
@@ -181,12 +179,11 @@ public final class ReconstructionActivity extends Activity {
         Pattern brokenFraction = Pattern.compile("(?i)\\\\?frac\\s*pi\\s*(?:[₁1l]\\s*)?r\\s*(?:²|\\^\\s*2)\\s*θ\\s*360\\s*°?");
         Matcher m = brokenFraction.matcher(line);
         line = m.replaceAll(Matcher.quoteReplacement("\\frac{\\pi r^2 \\theta}{360^\\circ}"));
-        line = line.replaceAll("(?i)\\\\\\\\?frac\\s*pi\\s*r\\s*²\\s*θ\\s*360°", "\\frac{\\pi r^2 \\theta}{360^\\circ}");
         return line;
     }
 
     private boolean looksLikeHtml(String s) {
-        return Pattern.compile("(?is)<(?:p|div|h[1-6]|table|ul|ol|li|br|b|strong|i|em|sub|sup|blockquote|pre)\\b").matcher(s).find();
+        return Pattern.compile("(?is)<(?:p|div|h[1-6]|table|ul|ol|li|br|b|strong|i|em|sub|sup|blockquote|pre|math|mrow|mi|mn|mo|msup|msub)\\b").matcher(s).find();
     }
 
     private String sanitizeHtml(String input) {
@@ -198,7 +195,7 @@ public final class ReconstructionActivity extends Activity {
         StringBuffer out = new StringBuffer();
         while (tags.find()) {
             String tag = tags.group(1).toLowerCase();
-            boolean allowed = " p br h1 h2 h3 h4 h5 h6 b strong i em u s sub sup ul ol li blockquote pre code table thead tbody tfoot tr th td hr article section div span ".contains(" " + tag + " ");
+            boolean allowed = " p br h1 h2 h3 h4 h5 h6 b strong i em u s sub sup ul ol li blockquote pre code table thead tbody tfoot tr th td hr article section div span math mrow mi mn mo msup msub ".contains(" " + tag + " ");
             String replacement = allowed ? (tags.group().startsWith("</") ? "</" + tag + ">" : "<" + tag + ">") : "";
             tags.appendReplacement(out, Matcher.quoteReplacement(replacement));
         }
