@@ -23,9 +23,11 @@ import java.util.Date;
 import java.util.List;
 
 public class SavedFilesActivity extends Activity {
-    private static final int BG=Color.rgb(255,248,242), SURFACE=Color.WHITE,
-            ALT=Color.rgb(245,231,218), TEXT=Color.rgb(48,37,29),
-            MUTED=Color.rgb(126,108,94), ACCENT=Color.rgb(230,103,37);
+    private static final int ACCENT=Color.rgb(230,103,37);
+    private int bgColor(){return PageForgeStyle.background(this);}
+    private int surfaceColor(){return PageForgeStyle.surface(this);}
+    private int textColor(){return PageForgeStyle.primaryText(this);}
+    private int mutedColor(){return PageForgeStyle.mutedText(this);}
     private LinearLayout fileList, tabs;
     private TextView summary, pdfTab, photoTab;
     private View pdfIndicator, photoIndicator;
@@ -34,13 +36,12 @@ public class SavedFilesActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().setStatusBarColor(BG);
-        getWindow().setNavigationBarColor(BG);
-        getWindow().getDecorView().setSystemUiVisibility(
-                View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        getWindow().setStatusBarColor(bgColor());
+        getWindow().setNavigationBarColor(bgColor());
+        PageForgeStyle.applyBars(this);
         LinearLayout root=new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackground(gradient(new int[]{Color.rgb(255,249,244),Color.rgb(255,241,229),Color.rgb(255,248,242)}));
+        root.setBackgroundColor(bgColor());
 
         LinearLayout header=new LinearLayout(this);
         header.setOrientation(LinearLayout.VERTICAL);
@@ -48,10 +49,10 @@ public class SavedFilesActivity extends Activity {
         TextView eyebrow=text("YOUR DOCUMENT SPACE",11,ACCENT,true);
         eyebrow.setLetterSpacing(.08f);
         header.addView(eyebrow);
-        TextView title=text("Your library",29,TEXT,true);
+        TextView title=text("Your library",29,textColor(),true);
         LinearLayout.LayoutParams tp=wrap(); tp.topMargin=dp(9);
         header.addView(title,tp);
-        summary=text("Everything you have captured, together.",13,MUTED,false);
+        summary=text("Everything you have captured, together.",13,mutedColor(),false);
         LinearLayout.LayoutParams sp=wrap(); sp.topMargin=dp(5);
         header.addView(summary,sp);
         Button refresh=actionButton("Refresh");
@@ -73,7 +74,7 @@ public class SavedFilesActivity extends Activity {
             }
             @Override protected void onLayout(boolean c,int l,int t,int r,int b) {}
         };
-        divider.setBackgroundColor(Color.rgb(241,224,209));
+        divider.setBackgroundColor(PageForgeStyle.stroke(this));
         root.addView(divider,new LinearLayout.LayoutParams(-1,dp(1)));
 
         ScrollView scroll=new ScrollView(this);
@@ -92,7 +93,7 @@ public class SavedFilesActivity extends Activity {
         LinearLayout cell=new LinearLayout(this);
         cell.setOrientation(LinearLayout.VERTICAL);
         cell.setGravity(Gravity.CENTER);
-        TextView tab=text(label,14,MUTED,true);
+        TextView tab=text(label,14,mutedColor(),true);
         tab.setGravity(Gravity.CENTER);
         cell.addView(tab,new LinearLayout.LayoutParams(-1,dp(46)));
         View indicator=new View(this);
@@ -107,8 +108,8 @@ public class SavedFilesActivity extends Activity {
     private void renderTabs() {
         pdfTab.setText("PDFs  ·  "+pdfs.size());
         photoTab.setText("Photos  ·  "+photos.size());
-        pdfTab.setTextColor(selectedTab==0?TEXT:MUTED);
-        photoTab.setTextColor(selectedTab==1?TEXT:MUTED);
+        pdfTab.setTextColor(selectedTab==0?textColor():mutedColor());
+        photoTab.setTextColor(selectedTab==1?textColor():mutedColor());
         pdfIndicator.setBackgroundColor(selectedTab==0?ACCENT:Color.TRANSPARENT);
         photoIndicator.setBackgroundColor(selectedTab==1?ACCENT:Color.TRANSPARENT);
     }
@@ -139,7 +140,7 @@ public class SavedFilesActivity extends Activity {
             TextView message=text(selectedTab==0
                     ?"No PDFs saved yet. Finish a capture session or create a visual PDF from the converter."
                     :"No page images saved yet. Capture a viewer or convert a local PDF into images.",
-                    14,MUTED,false);
+                    14,mutedColor(),false);
             message.setLineSpacing(dp(4),1f);
             empty.addView(message,wrap());
             fileList.addView(empty,wrap());
@@ -171,12 +172,12 @@ public class SavedFilesActivity extends Activity {
 
     private void addFileCard(Entry e) {
         LinearLayout box=card();
-        TextView name=text(e.name,14,TEXT,true); name.setMaxLines(2);
+        TextView name=text(e.name,14,textColor(),true); name.setMaxLines(2);
         box.addView(name,wrap());
         String meta=formatSize(e.size)+"  ·  "+DateFormat.getDateTimeInstance(
                 DateFormat.MEDIUM,DateFormat.SHORT).format(new Date(e.date*1000L));
         LinearLayout.LayoutParams mp=wrap(); mp.topMargin=dp(5);
-        box.addView(text(meta,11,MUTED,false),mp);
+        box.addView(text(meta,11,mutedColor(),false),mp);
         LinearLayout actions=new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL); actions.setGravity(Gravity.END);
         Button open=actionButton("Open"), share=actionButton("Share");
@@ -208,20 +209,21 @@ public class SavedFilesActivity extends Activity {
     }
     private Button actionButton(String value) {
         Button b=new Button(this); b.setText(value); b.setAllCaps(false); b.setTextSize(12);
-        b.setTextColor(Color.rgb(177,77,29)); b.setTypeface(appFont(true));
-        b.setBackground(gradientRound(new int[]{Color.rgb(255,239,226),Color.rgb(255,226,203)},dp(13))); return b;
+        b.setTextColor(PageForgeStyle.dark(this)?0xffffc49c:Color.rgb(177,77,29)); b.setTypeface(appFont(true));
+        b.setBackground(roundRect(PageForgeStyle.dark(this)?0xff302b29:Color.rgb(255,239,226),dp(13))); return b;
     }
     private LinearLayout card() {
         LinearLayout b=new LinearLayout(this); b.setOrientation(LinearLayout.VERTICAL);
         b.setPadding(dp(17),dp(16),dp(17),dp(15));
-        GradientDrawable surface=gradientRound(new int[]{Color.WHITE,Color.rgb(255,252,249)},dp(17));
-        surface.setStroke(dp(1),Color.rgb(245,232,220));
+        GradientDrawable surface=roundRect(surfaceColor(),dp(17));
+        surface.setStroke(dp(1),PageForgeStyle.stroke(this));
         b.setBackground(surface);
         return b;
     }
     private TextView text(String value,int size,int color,boolean bold) {
-        TextView t=new TextView(this); t.setText(value); t.setTextSize(size); t.setTextColor(color);
-        t.setTypeface(appFont(bold)); return t;
+        TextView t=new TextView(this); t.setText(value); t.setTextSize(PageForgeStyle.font(this,size));
+        int resolved=color==Color.rgb(48,37,29)?textColor():color==Color.rgb(126,108,94)?mutedColor():color;
+        t.setTextColor(resolved); t.setTypeface(PageForgeStyle.typeface(this,bold?Typeface.BOLD:Typeface.NORMAL)); return t;
     }
     private Typeface appFont(boolean bold) {
         try {
