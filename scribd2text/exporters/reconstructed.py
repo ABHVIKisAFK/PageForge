@@ -1,6 +1,7 @@
 """Readable flow-layout PDF and DOCX exporters for reconstructed text."""
 from __future__ import annotations
 
+import html
 import re
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -20,14 +21,70 @@ from reportlab.platypus import (
 from ..models import Document
 
 
-_HEADING_NUMBER = re.compile(r"^(?:chapter\s+\d+|\d+(?:\.\d+)*[.)]?\s+\S.{0,90})$", re.I)
-_BULLET = re.compile(r"^\s*[-*•▪◦]\s+(.+)$")
-_NUMBERED = re.compile(r"^\s*(\d+)[.)]\s+(.+)$")
+_HEADING_NUMBER = re.compile(r"^(?:chapter\\s+\\d+|\\d+(?:\\.\\d+)*[.)]?\\s+\\S.{0,90})$", re.I)
+_BULLET = re.compile(r"^\\s*[-*•▪◦]\\s+(.+)$")
+_NUMBERED = re.compile(r"^\\s*(\\d+)[.)]\\s+(.+)$")
+_PAGE_MARKER = re.compile(r"\\s*\\[\\s*page\\s+\\d+\\s*\\]", re.I)
+_UNIT_MARKER = re.compile(r"\\b(UNIT\\s*[-–—]?\\s*[IVXLC]+)\\b", re.I)
+_BR_TAG = re.compile(r"<\\s*br\\s*/?\\s*>", re.I)
+_BLOCK_TAG = re.compile(r"</?\\s*(?:p|div|li|tr|h[1-6])\\b[^>]*>", re.I)
+_ANY_TAG = re.compile(r"<[^>]+>")
+
+
+def _normalise_reconstruction_text(text: str) -> str:
+    """Turn OCR HTML fragments into readable lines without changing source data."""
+    value = html.unescape(str(text or ""))
+    value = _BR_TAG.sub("\\n", value)
+    value = _BLOCK_TAG.sub("\\n", value)
+    value = _ANY_TAG.sub("", value)
+    value = value.replace("\\xa0", " ").replace("\\r\\n", "\\n").replace("\\r", "\\n")
+    value = _PAGE_MARKER.sub("", value)
+    lines = [re.sub(r"[ \\t]+", " ", line).strip() for line in value.split("\\n")]
+    return re.sub(r"\\n{3,}", "\\n\\n", "\\n".join(lines)).strip()
+
+
+def _split_table_row(line: str) -> list[str] | None:
+    """Recognise OCR tables using either Markdown pipes or box-drawing separators."""
+    if "│" in line:
+        cells = [cell.strip() for cell in line.split("│")]
+    elif line.count("|") >= 2:
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+    else:
+        return None
+    if len(cells) < 3:
+        return None
+    return cells
+
+
+def _repair_unit_labels(rows: list[list[str]]) -> list[list[str]]:
+    """Move UNIT labels accidentally appended to the marks column into column one."""
+    if not rows:
+        return rows
+    repaired = [list(row) for row in rows]
+    pending = ""
+    if repaired:
+        header = repaired[0]
+        if header:
+            match = _UNIT_MARKER.search(header[-1])
+            if match:
+                pending = match.group(1).upper().replace("  ", " ")
+                header[-1] = _UNIT_MARKER.sub("", header[-1]).strip()
+    for row in repaired[1:]:
+        if not row:
+            continue
+        if pending:
+            row[0] = f"{pending} {row[0]}".strip()
+            pending = ""
+        match = _UNIT_MARKER.search(row[-1])
+        if match:
+            pending = match.group(1).upper().replace("  ", " ")
+            row[-1] = _UNIT_MARKER.sub("", row[-1]).strip()
+    return repaired
 
 
 def _blocks(text: str):
-    """Yield conservative paragraph, heading, bullet and numbered-list blocks."""
-    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    """Yield conservative paragraph, heading, list and table blocks."""
+    lines = _normalise_reconstruction_text(text).split("\\n")
     paragraph: list[str] = []
 
     def flush():
@@ -49,20 +106,24 @@ def _blocks(text: str):
             yield ("rule", "")
             index += 1
             continue
-        if line.startswith("|") and line.endswith("|"):
+
+        row = _split_table_row(line)
+        if row:
             yield from flush()
             table_rows = []
             while index < len(lines):
-                candidate = lines[index].strip()
-                if not (candidate.startswith("|") and candidate.endswith("|")):
+                candidate = _split_table_row(lines[index].strip())
+                if not candidate:
                     break
-                cells = [cell.strip() for cell in candidate.strip("|").split("|")]
-                if not all(re.fullmatch(r":?-{3,}:?", cell or "") for cell in cells):
-                    table_rows.append(cells)
+                if not all(re.fullmatch(r":?-{3,}:?", cell or "") for cell in candidate):
+                    table_rows.append(candidate)
                 index += 1
+            table_rows = _repair_unit_labels(table_rows)
             if table_rows:
-                yield ("table", table_rows)
+                width = max(len(item) for item in table_rows)
+                yield ("table", [item + [""] * (width - len(item)) for item in table_rows])
             continue
+
         bullet = _BULLET.match(line)
         numbered = _NUMBERED.match(line)
         if bullet:
@@ -104,6 +165,24 @@ def _blocks(text: str):
     yield from flush()
 
 
+def _pdf_table(rows, styles):
+    data = [[Paragraph(escape(cell), styles["ReconstructedTableCell"]) for cell in row] for row in rows]
+    column_count = max(len(row) for row in rows)
+    table = Table(data, colWidths=None, repeatRows=1, hAlign="LEFT", splitByRow=1)
+    table.setStyle(TableStyle([
+        ("GRID", (0, 0), (-1, -1), 0.45, colors.HexColor("#CBD5E1")),
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#E8EEF7")),
+        ("TEXTCOLOR", (0, 0), (-1, 0), colors.HexColor("#172554")),
+        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 6),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+        ("TOPPADDING", (0, 0), (-1, -1), 5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+    ]))
+    return table
+
+
 def export_reconstructed_pdf(doc: Document, path: str | Path) -> Path:
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -117,10 +196,17 @@ def export_reconstructed_pdf(doc: Document, path: str | Path) -> Path:
         name="ReconstructedHeading", parent=styles["Heading2"],
         fontName="Helvetica-Bold", fontSize=13, leading=17,
         spaceBefore=12, spaceAfter=6, keepWithNext=True,
+        textColor=colors.HexColor("#172554"),
     ))
     styles.add(ParagraphStyle(
         name="ReconstructedTitle", parent=styles["Title"],
         alignment=TA_CENTER, fontSize=19, leading=24, spaceAfter=18,
+        textColor=colors.HexColor("#172554"),
+    ))
+    styles.add(ParagraphStyle(
+        name="ReconstructedTableCell", parent=styles["BodyText"],
+        fontName="Helvetica", fontSize=8.3, leading=11,
+        spaceAfter=0, allowWidows=0, allowOrphans=0,
     ))
     story = [Paragraph(escape(doc.title), styles["ReconstructedTitle"])]
     for page_index, page in enumerate(doc.pages):
@@ -144,18 +230,10 @@ def export_reconstructed_pdf(doc: Document, path: str | Path) -> Path:
                 ))
                 story.append(Spacer(1, 4))
             elif kind == "table":
-                data = [[Paragraph(escape(cell), styles["ReconstructedBody"]) for cell in row] for row in value]
-                table = Table(data, repeatRows=1, hAlign="LEFT")
-                table.setStyle(TableStyle([
-                    ("GRID", (0, 0), (-1, -1), 0.4, colors.grey),
-                    ("BACKGROUND", (0, 0), (-1, 0), colors.whitesmoke),
-                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                    ("LEFTPADDING", (0, 0), (-1, -1), 5),
-                    ("RIGHTPADDING", (0, 0), (-1, -1), 5),
-                ]))
-                story.extend([KeepTogether(table), Spacer(1, 8)])
+                story.extend([_pdf_table(value, styles), Spacer(1, 8)])
             elif kind == "rule":
                 story.append(Spacer(1, 5))
+
     def footer(canvas, _doc):
         canvas.saveState()
         canvas.setFont("Helvetica", 8)
@@ -163,9 +241,10 @@ def export_reconstructed_pdf(doc: Document, path: str | Path) -> Path:
         canvas.drawString(18 * mm, 12 * mm, "Reconstructed from extracted text")
         canvas.drawRightString(A4[0] - 18 * mm, 12 * mm, f"Page {canvas.getPageNumber()}")
         canvas.restoreState()
+
     SimpleDocTemplate(
-        str(target), pagesize=A4, rightMargin=18 * mm, leftMargin=18 * mm,
-        topMargin=18 * mm, bottomMargin=20 * mm,
+        str(target), pagesize=A4, rightMargin=16 * mm, leftMargin=16 * mm,
+        topMargin=17 * mm, bottomMargin=20 * mm,
         title=doc.title,
     ).build(story, onFirstPage=footer, onLaterPages=footer)
     return target
@@ -198,6 +277,7 @@ def export_reconstructed_docx(doc: Document, path: str | Path) -> Path:
             elif kind == "table":
                 table = out.add_table(rows=0, cols=max(len(row) for row in value))
                 table.style = "Light Shading Accent 1"
+                table.autofit = True
                 for row in value:
                     cells = table.add_row().cells
                     for cell_index, cell in enumerate(row):
