@@ -324,9 +324,28 @@ public class PdfSnapPageActivity extends Activity {
 
     private Spinner spinner(String[] values) {
         Spinner spinner = new Spinner(this);
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, values);
+        ArrayAdapter<String> adapter = new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, values) {
+            private TextView style(TextView view) {
+                view.setTextColor(PageForgeStyle.primaryText(PdfSnapPageActivity.this));
+                view.setTypeface(PageForgeStyle.typeface(PdfSnapPageActivity.this, Typeface.NORMAL));
+                return view;
+            }
+            @Override public View getView(int position, View convertView, ViewGroup parent) {
+                return style((TextView) super.getView(position, convertView, parent));
+            }
+            @Override public View getDropDownView(int position, View convertView, ViewGroup parent) {
+                TextView view=style((TextView) super.getDropDownView(position, convertView, parent));
+                view.setBackgroundColor(PageForgeStyle.surface(PdfSnapPageActivity.this));
+                return view;
+            }
+        };
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         spinner.setAdapter(adapter);
+        GradientDrawable background=new GradientDrawable();
+        background.setColor(PageForgeStyle.surface(this));
+        background.setCornerRadius(dp(12));
+        background.setStroke(dp(1),PageForgeStyle.stroke(this));
+        spinner.setBackground(background);
         return spinner;
     }
     private TextView fieldLabel(String value) {
