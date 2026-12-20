@@ -1,4 +1,4 @@
-name: PageForge Android app
+name: PageForge Android app # validate final reconstruction build
 
 on:
   push:
