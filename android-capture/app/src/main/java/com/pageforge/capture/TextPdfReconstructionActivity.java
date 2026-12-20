@@ -149,7 +149,7 @@ public class TextPdfReconstructionActivity extends Activity {
                         java.util.List<String> lines = wrapText(formatted, selected, PDF_WIDTH - PDF_LEFT - PDF_RIGHT);
                         float lineHeight = block.type == Block.EQUATION ? 17f : 14.5f;
                         if (block.type == Block.BULLET) formatted = "•  " + formatted;
-                        if (block.type == Block.NUMBERED) formatted = block.text;
+                        if (block.type == Block.NUMBERED) formatted = formatInline(block.text);
                         lines = wrapText(formatted, selected, PDF_WIDTH - PDF_LEFT - PDF_RIGHT - (block.type == Block.BULLET ? 10 : 0));
                         for (String line : lines) {
                             state = ensureSpace(document, state, lineHeight);
@@ -317,7 +317,7 @@ public class TextPdfReconstructionActivity extends Activity {
     }
 
     private java.util.List<Block> parseBlocks(String source) {
-        String htmlText = source == null ? "" : source.replaceAll("(?i)<br\\s*/?>", "\\n");
+        String htmlText = source == null ? "" : source.replaceAll("(?i)<br\\s*/?>", "\n");
         String normalized = android.text.Html.fromHtml(htmlText, android.text.Html.FROM_HTML_MODE_LEGACY).toString();
         normalized = normalized.replace("\r", "");
         normalized = normalized.replaceAll("(?i)\\[\\s*page\\s+\\d+\\s*\\]", "");
@@ -342,7 +342,7 @@ public class TextPdfReconstructionActivity extends Activity {
                     String[] candidate = splitTableRow(candidateLine);
                     if (candidate == null) {
                         if (candidateLine.matches("^\\d+[.)]\\s+.+") && !rows.isEmpty()) {
-                            rows.get(rows.size() - 1)[1] += "\\n" + candidateLine;
+                            rows.get(rows.size() - 1)[1] += "\n" + candidateLine;
                             i++;
                             continue;
                         }
