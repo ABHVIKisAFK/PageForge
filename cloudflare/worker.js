@@ -115,8 +115,8 @@ async function gemini(env, parts, instructions, batch = false) {
 }
 
 async function backupOcr(env, image) {
-  if (!env.OCR_SPACE_API_KEY) {
-    const error = new Error("Backup OCR is not configured. Add OCR_SPACE_API_KEY to the Cloudflare worker.");
+  if (!env.OCR_SPACE_BACKUP_KEY) {
+    const error = new Error("Backup OCR is not configured. Add OCR_SPACE_BACKUP_KEY to the Cloudflare worker.");
     error.status = 503;
     throw error;
   }
@@ -128,7 +128,7 @@ async function backupOcr(env, image) {
   form.append("isOverlayRequired", "false");
   const response = await fetch("https://api.ocr.space/parse/image", {
     method: "POST",
-    headers: { "apikey": env.OCR_SPACE_API_KEY },
+    headers: { "apikey": env.OCR_SPACE_BACKUP_KEY },
     body: form,
     signal: AbortSignal.timeout(30_000)
   });
