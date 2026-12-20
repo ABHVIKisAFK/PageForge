@@ -53,7 +53,7 @@ public class AiReaderActivity extends Activity {
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
         PageForgeStyle.applyBars(this);
-        documentText=getSharedPreferences("pageforge",MODE_PRIVATE).getString("last_ocr_text","");
+        documentText=getSharedPreferences("pageforge",MODE_PRIVATE).getString("last_ai_document_text",getSharedPreferences("pageforge",MODE_PRIVATE).getString("last_ocr_text",""));
         LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(16),dp(14),dp(16),dp(14));root.setBackgroundColor(PageForgeStyle.background(this));
         TextView brand=text("PageForge",26,PageForgeStyle.primaryText(this),true);brand.setGravity(Gravity.CENTER);root.addView(brand,withBottom(14));
         TextView eyebrow=text("AI READER",11,0xffe66725,true);root.addView(eyebrow);
@@ -92,7 +92,7 @@ public class AiReaderActivity extends Activity {
         worker.execute(()->{
             String extracted;
             try{extracted=extractPdfText(uri);if(extracted.trim().isEmpty())throw new Exception("No readable text was found in this PDF.");
-                getSharedPreferences("pageforge",MODE_PRIVATE).edit().putString("last_ocr_text",extracted).apply();
+                getSharedPreferences("pageforge",MODE_PRIVATE).edit().putString("last_ai_document_text",extracted).apply();
             }catch(Exception error){final String message=error.getMessage()==null?"PDF import failed.":error.getMessage();main.post(()->{documentStatus.setText("PDF import failed: "+message);importPdf.setEnabled(true);importPdf.setText("Import any PDF");});return;}
             final String loaded=extracted;
             main.post(()->{documentText=loaded;documentStatus.setText("PDF loaded · "+loaded.length()+" characters · ready for questions");send.setEnabled(true);importPdf.setEnabled(true);importPdf.setText("Import another PDF");addMessage("PageForge","PDF text extracted locally. Ask a question about the document.");});
@@ -110,7 +110,7 @@ public class AiReaderActivity extends Activity {
             PdfRenderer renderer=new PdfRenderer(descriptor)){
             TextRecognizer recognizer=TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
             try{
-                int count=Math.min(renderer.getPageCount(),120);
+                int count=Math.min(renderer.getPageCount(),500);
                 for(int i=0;i<count;i++){
                     try(PdfRenderer.Page page=renderer.openPage(i)){
                         float scale=Math.min(2.0f,1800f/Math.max(page.getWidth(),page.getHeight()));
@@ -127,7 +127,7 @@ public class AiReaderActivity extends Activity {
                     main.post(()->documentStatus.setText("Reading PDF · page "+done+" of "+total));
                     if(all.length()>180000)break;
                 }
-                if(renderer.getPageCount()>120)all.append("\n[Only the first 120 pages were imported.]");
+                if(renderer.getPageCount()>500)all.append("\n[Only the first 500 pages were imported.]");
             }finally{recognizer.close();}
         }finally{copy.delete();}
         return all.toString().trim();
