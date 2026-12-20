@@ -68,7 +68,9 @@ jobs:
             'Lcom/pageforge/capture/CaptureService;' \
             'Lcom/pageforge/capture/AutoScrollAccessibilityService;' \
             'Lcom/pageforge/capture/PdfSnapPageActivity;' \
-            'Lcom/pageforge/capture/OcrActivity;' \
+            'Lcom/pageforge/capture/OcrActivity;' \\
+            'Lcom/pageforge/capture/OcrKeepAliveService;' \\
+            'Lcom/pageforge/capture/TextPdfReconstructionActivity;' \
             'Lcom/pageforge/capture/AiReaderActivity;' \
             'Lcom/pageforge/capture/PageForgeStyle;' \
             'Lcom/pageforge/capture/PageForgeApi;'
