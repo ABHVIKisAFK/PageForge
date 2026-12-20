@@ -83,8 +83,24 @@ public class TextPdfReconstructionActivity extends Activity {
         fonts.add("Monospace");
         if(PageForgeStyle.hasCustomFont(this))fonts.add("Imported font");
         fontSpinner=new Spinner(this);
-        ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,fonts);
+        ArrayAdapter<String> adapter=new ArrayAdapter<String>(this,android.R.layout.simple_spinner_item,fonts){
+            @Override public android.view.View getView(int position,android.view.View convert,android.view.ViewGroup parent){
+                TextView v=(TextView)super.getView(position,convert,parent);
+                v.setTextColor(PageForgeStyle.primaryText(TextPdfReconstructionActivity.this));
+                v.setTypeface(PageForgeStyle.typeface(TextPdfReconstructionActivity.this,Typeface.NORMAL));
+                return v;
+            }
+            @Override public android.view.View getDropDownView(int position,android.view.View convert,android.view.ViewGroup parent){
+                TextView v=(TextView)super.getDropDownView(position,convert,parent);
+                v.setTextColor(PageForgeStyle.primaryText(TextPdfReconstructionActivity.this));
+                v.setBackgroundColor(PageForgeStyle.surface(TextPdfReconstructionActivity.this));
+                v.setTypeface(PageForgeStyle.typeface(TextPdfReconstructionActivity.this,Typeface.NORMAL));
+                v.setPadding(dp(12),dp(10),dp(12),dp(10));
+                return v;
+            }
+        };
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        fontSpinner.setBackground(round(PageForgeStyle.surface(this),dp(12)));
         fontSpinner.setAdapter(adapter);
         fontRow.addView(fontSpinner,new LinearLayout.LayoutParams(dp(150),dp(44)));
         root.addView(fontRow,withBottom(10));
