@@ -102,8 +102,8 @@ public class MainActivity extends Activity {
 
     private void buildHome() {
         addEyebrow("WORKSPACE");
-        addTitle("PageForge");
-        addBody("Choose what you want to do.");
+        addTitle("Start here.");
+        addBody("Choose one of the three main tools.");
         addCard("OCR", "Recognise text from a PDF or image, then export it as PDF or TXT.", "Open OCR", () -> startActivity(new Intent(this,OcrActivity.class)));
         addCard("EXTRACTION VIA PILL", "Use the floating extraction controls with a document viewer you can access normally.", "Open extraction", () -> showTab(1));
         addCard("PDF VIEWER", "Browse and open your saved PageForge PDFs and documents.", "Open PDF viewer", () -> startActivity(new Intent(this,SavedFilesActivity.class)));
@@ -198,16 +198,18 @@ public class MainActivity extends Activity {
 
     private void buildNav() {
         nav.removeAllViews();
-        String[] labels={"Home","Capture","OCR","AI","Settings"};
+        String[] labels={"Home","OCR","Settings"};
+        int[] targets={0,2,4};
         for(int i=0;i<labels.length;i++) {
-            final int target=i;
+            final int target=targets[i];
+            boolean selected = selectedTab==target || (i==0 && selectedTab==1) || (i==1 && selectedTab==3);
             TextView item=new TextView(this);
             item.setText(labels[i]);
             item.setTextSize(font(11));
             item.setGravity(Gravity.CENTER);
-            item.setTypeface(PageForgeStyle.typeface(this,i==selectedTab?Typeface.BOLD:Typeface.NORMAL));
-            item.setTextColor(i==selectedTab?ACCENT:mutedColor());
-            item.setBackground(round(i==selectedTab?(darkMode()?Color.rgb(75,48,35):Color.rgb(255,239,226)):surface(),dp(14)));
+            item.setTypeface(PageForgeStyle.typeface(this,selected?Typeface.BOLD:Typeface.NORMAL));
+            item.setTextColor(selected?ACCENT:mutedColor());
+            item.setBackground(round(selected?(darkMode()?Color.rgb(75,48,35):Color.rgb(255,239,226)):surface(),dp(14)));
             item.setOnClickListener(v->showTab(target));
             nav.addView(item,new LinearLayout.LayoutParams(0,-1,1f));
         }
