@@ -188,8 +188,8 @@ public final class ReconstructionActivity extends Activity {
         sourceText = filtered.toString()
             .replaceAll("[ \\t]+([,.;:!?])", "$1")
             .replaceAll("[ \\t]{2,}", " ")
-            .replaceAll("\\n[ \\t]+", "\\n")
-            .replaceAll("\\n{3,}", "\\n\\n")
+            .replaceAll("\\n[ \\t]+", "\n")
+            .replaceAll("\\n{3,}", "\n\n")
             .trim();
         prefs.edit().putString("last_ocr_text", sourceText).apply();
         render();
