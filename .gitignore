@@ -1,11 +1,5 @@
-__pycache__/
-*.py[cod]
-.venv/
-venv/
 .env
+*.log
 downloads/
 output/
-*.log
-.pytest_cache/
-
 .vercel

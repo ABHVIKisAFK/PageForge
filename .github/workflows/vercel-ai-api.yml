@@ -1,4 +1,4 @@
-name: PageForge API and Cloudflare OCR tests
+name: PageForge hosted service tests
 
 on:
   push:
