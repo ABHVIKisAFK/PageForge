@@ -8,6 +8,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application
         android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
         android:label="PageForge"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
@@ -21,15 +22,9 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity
-            android:name=".GestureRecorderActivity"
-            android:exported="false" />
-        <activity
-            android:name=".PdfSnapPageActivity"
-            android:exported="false" />
-        <activity
-            android:name=".SavedFilesActivity"
-            android:exported="false" />
+        <activity android:name=".GestureRecorderActivity" android:exported="false" />
+        <activity android:name=".PdfSnapPageActivity" android:exported="false" />
+        <activity android:name=".SavedFilesActivity" android:exported="false" />
         <activity
             android:name=".ProjectionPermissionActivity"
             android:excludeFromRecents="true"
