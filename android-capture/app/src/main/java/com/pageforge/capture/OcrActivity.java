@@ -183,7 +183,14 @@ public class OcrActivity extends Activity {
                     try { aiResult=requestAiOcrWithRetry(bitmap); }
                     finally { bitmap.recycle(); }
                     modelUsed=aiResult.model;
-                    all.append("[Page 1]\n").append(aiResult.text);
+                    String pageText=aiResult.text;
+                    if(pageText.startsWith("[IMAGE_QUALITY: RETAKE]")){
+                        pageText=pageText.substring("[IMAGE_QUALITY: RETAKE]".length()).trim();
+                        if(pageText.isEmpty()) pageText="The photo is too blurred, dark, angled or cropped for reliable reading.";
+                        final String retakeReason=pageText;
+                        main.post(()->status.setText("Photo needs to be retaken. Use sharp focus, bright even lighting, show all page edges and hold the camera straight. "+retakeReason));
+                    }
+                    all.append("[Page 1]\n").append(pageText);
                     savePartial(all.toString());
                     main.post(()->{progressBar.setProgress(100);result.setText(all.toString());});
                 }
