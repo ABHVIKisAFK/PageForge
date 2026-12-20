@@ -38,6 +38,29 @@ public class OcrActivity extends Activity {
     private static final int PICK_DOCUMENT = 7301;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
+    private final Runnable statePoll = new Runnable() {
+        @Override public void run() {
+            if (isFinishing()) return;
+            android.content.SharedPreferences p = getSharedPreferences("pageforge", MODE_PRIVATE);
+            String saved = p.getString("last_ocr_text", "");
+            if (!saved.trim().isEmpty() && result != null && !saved.equals(result.getText().toString())) result.setText(saved);
+            if (p.getBoolean("ocr_background_running", false)) {
+                running = true;
+                int current = p.getInt("ocr_current_page", 1), total = Math.max(1, p.getInt("ocr_total_pages", 1));
+                progressBar.setProgress(Math.max(0, Math.min(100, Math.round((current - 1) * 100f / total))));
+                status.setText(p.getString("ocr_status", "OCR is processing in the background…"));
+                runButton.setEnabled(false); runButton.setText("Reading in background…"); stopButton.setEnabled(true);
+                main.postDelayed(this, 900);
+            } else if (running) {
+                running = false;
+                runButton.setEnabled(true); runButton.setText(p.getBoolean("ocr_complete", false) ? "Extract again" : "Continue extraction");
+                stopButton.setEnabled(false);
+                askButton.setEnabled(!saved.trim().isEmpty());
+                status.setText(p.getString("ocr_status", "OCR is no longer running."));
+                if (p.getBoolean("ocr_complete", false)) progressBar.setProgress(100);
+            }
+        }
+    };
     private TextView source, result, status;
     private Button runButton, askButton, stopButton, reconstructButton;
     private ProgressBar progressBar;
@@ -269,6 +292,7 @@ public class OcrActivity extends Activity {
                 getSharedPreferences("pageforge",MODE_PRIVATE).edit().putString("last_ocr_text",extracted)
                     .putBoolean("ocr_background_running",false).putBoolean("ocr_complete",true).putBoolean("ocr_interrupted",false)
                     .putString("ocr_status","Extraction complete.").putInt("ocr_next_page",1).putInt("ocr_current_page",batchTotalPages).apply();
+                running=false;
                 stopService(new Intent(this,OcrKeepAliveService.class));
                 workerThread=null;
                 main.post(()->{result.setText(extracted);status.setText("Extraction complete. "+failedTotalForSummary+" page(s) could not be read; "+retakeTotalForSummary+" page(s) need clearer photos; backup recognition was used on "+fallbackTotalForSummary+" page(s). Your text is saved in PageForge.");runButton.setText("Extract again");runButton.setEnabled(true);askButton.setEnabled(true);stopButton.setEnabled(false);progressBar.setProgress(100);running=false;});
@@ -276,9 +300,10 @@ public class OcrActivity extends Activity {
                 workerThread=null;
                 String partial=all.toString().trim();
                 if(!partial.isEmpty()) savePartial(partial);
+                String terminalMessage=(stopRequested?"Stopped. ":"OCR failed: ")+(e.getMessage()==null?"Unknown error":e.getMessage());
+                running=false;
                 getSharedPreferences("pageforge",MODE_PRIVATE).edit().putBoolean("ocr_background_running",false)
-                    .putString("ocr_status",(stopRequested?"Stopped. ":"OCR failed: ")+(e.getMessage()==null?"Unknown error":e.getMessage()))
-                    .putBoolean("ocr_interrupted",false).apply();
+                    .putString("ocr_status",terminalMessage).putBoolean("ocr_interrupted",false).apply();
                 stopService(new Intent(this,OcrKeepAliveService.class));
                 main.post(()->{if(!partial.isEmpty()){result.setText(partial);askButton.setEnabled(true);}status.setText((stopRequested?"Stopped. ":"OCR failed: ")+(e.getMessage()==null?"Unknown error":e.getMessage())+(partial.isEmpty()?"":" Completed pages were kept."));runButton.setText("Continue with another extraction");runButton.setEnabled(true);stopButton.setEnabled(false);running=false;});
             }
@@ -546,9 +571,20 @@ public class OcrActivity extends Activity {
         finally{if(connection!=null)connection.disconnect();if(activeConnection==connection)activeConnection=null;}
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        restoreBackgroundJobState();
+        main.removeCallbacks(statePoll);
+        main.post(statePoll);
+    }
+
+    @Override protected void onPause() {
+        main.removeCallbacks(statePoll);
+        super.onPause();
+    }
+
     @Override protected void onDestroy(){
-        // Do not cancel the worker when the user leaves this screen. The foreground
-        // service keeps the process alive while OCR continues in the background.
+        // The foreground service and static worker state keep OCR alive when this screen closes.
         super.onDestroy();
     }
     private Button button(String s,boolean primary){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextSize(PageForgeStyle.font(this,14));b.setTextColor(primary?Color.WHITE:0xffb14d1d);b.setBackground(round(primary?0xffe65b1f:0xffffead9,dp(15)));return b;}
