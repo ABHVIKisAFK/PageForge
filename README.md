@@ -1,59 +1,40 @@
 # PageForge
 
-![PageForge app icon](icon/ic_launcher-web.png)
+PageForge is a document workspace that turns pages, PDFs and images into text you can search, edit, organise and understand.
 
-PageForge is an Android document workspace for capturing pages, extracting text, rebuilding documents and reading files with AI.
+It brings document capture, text recognition, document reconstruction, PDF reading and AI-assisted reading together in one app.
 
-The project is built around the Android app. There is no separate desktop or command-line edition.
+## What PageForge can do
 
-## What you can do
+### Capture pages
+Capture pages from a document viewer you can access normally. PageForge provides floating Extract and Stop controls, can assist with scrolling, avoids saving identical frames and combines captured pages into a PDF.
 
-- **Capture pages:** use Android screen capture and the floating PageForge controls with a document you can access normally.
-- **Recognise text:** import PDFs and images, run on-device text recognition, and use the hosted OCR service when needed.
-- **Reconstruct documents:** turn recognised text into a clean, editable document and export the result.
-- **Export text:** save extracted content as a TXT file.
-- **Read PDFs:** browse documents saved by PageForge and open them in the built-in viewer.
-- **Ask questions:** use the AI Reader to ask questions about a document.
-- **Customise the app:** switch appearance, adjust text size and choose a TTF or OTF font.
+### Extract text with OCR
+Import PDFs or images and recognise their text. PageForge can use on-device recognition or its hosted OCR service when an internet connection is available. OCR progress can be recovered after interruptions, and extracted text can be reviewed before export.
 
-## Android app
+### Rebuild documents
+Turn recognised text into a cleaner, more readable document. Review the result, adjust supported formatting and export it as a PDF or text file. Custom TTF and OTF fonts are supported in the reconstruction experience.
 
-The current Android app version is **0.3.9** (version code 20).
+### Read and manage documents
+Open saved PDFs in the built-in viewer, browse PageForge files, and access captured pages and generated documents. Supported files can also be shared from the app.
 
-PageForge keeps imported and generated documents on the device. OCR and AI features use separate services:
+### Understand documents with AI
+Ask the AI Reader questions about an imported PDF or extracted text. It uses relevant document content to help answer questions. This feature requires an internet connection and sends the selected content to PageForge's hosted AI service.
 
-- On-device text recognition is available directly in the app.
-- Hosted OCR uses the PageForge OCR service, with its configured fallback.
-- The AI Reader uses the PageForge API. Service keys are kept on the server and are not bundled in the Android app.
+### Make the app yours
+Choose light or dark appearance, adjust text size and use supported custom fonts.
 
-Network-based features need an internet connection. Availability and recognition quality depend on the document, network and configured service.
+## How it works
 
-## Get the app
+PageForge keeps imported files and generated documents on your device. Basic on-device text recognition is available without relying on the hosted services. Hosted OCR and the AI Reader require an internet connection.
 
-Open the repository's **Actions** tab and select a successful **PageForge Android app** run. Download the `pageforge-capture-debug-apk` artifact from that run to test the current development build.
+When a feature uses hosted OCR or AI, relevant document content is sent to the service to process your request. Do not submit sensitive documents unless you are comfortable with that processing.
 
-Debug builds are for testing. For a stable release, use the signed release workflow and follow the [Android release signing guide](android-capture/RELEASE_SIGNING.md). Do not disable Android security protections to install an app.
+## Important limitations
 
-## Build from Android Studio
-
-1. Open the `android-capture` folder as an Android project.
-2. Allow Android Studio to sync the Gradle project.
-3. Use a Java 17 toolchain and Android SDK 35.
-4. Select the app configuration and build the debug APK.
-5. The APK appears in the app module's debug output folder.
-
-The [Android app guide](android-capture/README.md) covers the app workflows, permissions, saved files and known limits.
-
-## Project layout
-
-- `android-capture/` — Android application source, resources and release guide.
-- `api/` and `lib/` — PageForge's hosted AI API.
-- `cloudflare/` — hosted OCR worker used by the Android app.
-- `docs/` — architecture, setup and troubleshooting notes.
-- `tests/` — automated tests for the hosted JavaScript services.
-
-## Privacy and responsible use
-
-PageForge stores documents and exports locally unless a feature explicitly sends selected content to a hosted OCR or AI service. Review the service behaviour before sending sensitive documents.
-
-Only capture or reproduce documents you own or are authorised to use. PageForge does not bypass DRM, subscriptions, secure-screen protections or other access controls.
+- OCR accuracy depends on image quality, language, handwriting and page layout. Always review important results.
+- Complex tables and handwriting may need manual correction.
+- Large or high-resolution documents can take longer and use significant storage.
+- Secure or protected screens cannot be captured.
+- PageForge does not bypass DRM, subscriptions, secure-screen protections or other access controls.
+- Only capture or reproduce documents you own or are authorised to use.
