@@ -92,7 +92,7 @@ def _blocks(text: str):
             and (
                 line.startswith("# ")
                 or _HEADING_NUMBER.match(line)
-                or (line.isupper() and any(ch.isalpha() for ch in line) and len(line.split()) <= 12)
+                or (line.isupper() and any(ch.isalpha() for ch in line) and len(line.split()) <= 8 and line.split()[-1].lower() not in {"at", "of", "to", "in", "for", "with", "by", "from"})
             )
         )
         if is_heading:
@@ -113,7 +113,7 @@ def _is_equation(value: str) -> bool:
 def _math_markup(value: str) -> str:
     """Escape OCR text, then typeset common chemical subscripts and math powers."""
     value = escape(value)
-    value = re.sub(r"(?<![A-Za-z])([A-Z][a-z]?)(\d+)", r"\1<sub>\2</sub>", value)
+    value = re.sub(r"([A-Z][a-z]?)(\d+)", r"\1<sub>\2</sub>", value)
     value = re.sub(r"([A-Za-z])\^(\d+)", r"\1<super>\2</super>", value)
     value = value.replace(r"\rightarrow", "→").replace(r"\times", "×")
     return value
