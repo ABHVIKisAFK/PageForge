@@ -107,7 +107,8 @@ public class OcrActivity extends Activity {
         Uri input=selected;
         worker.execute(()->{
             StringBuilder all=new StringBuilder();
-            String modelUsed="";\n            String providerUsed="";
+            String modelUsed="";
+            String providerUsed="";
             try {
                 String type=getContentResolver().getType(input);
                 if("application/pdf".equals(type) || input.toString().toLowerCase().endsWith(".pdf")) {
@@ -124,11 +125,13 @@ public class OcrActivity extends Activity {
                                 OcrResult aiResult=requestAiOcrWithRetry(bitmap);
                                 String pageText=aiResult.text;
                                 modelUsed=aiResult.model;
+                                providerUsed=aiResult.provider;
                                 all.append("[Page ").append(n+1).append("]\n").append(pageText).append("\n\n");
                                 bitmap.recycle();
                                 final int progress=n+1, total=count;
                                 final String modelLabel=modelUsed;
-                                main.post(()->status.setText("Gemini "+modelLabel+": reading page "+progress+" of "+total+"…"));
+                                final String providerLabel=providerUsed;
+                                main.post(()->status.setText(providerLabel+" "+modelLabel+": reading page "+progress+" of "+total+"…"));
                                 if(n+1<count)Thread.sleep(4100L);
                             }
                         }
@@ -140,10 +143,12 @@ public class OcrActivity extends Activity {
                     if(bitmap==null)throw new IllegalStateException("Could not decode the selected image.");
                     OcrResult aiResult=requestAiOcrWithRetry(bitmap);
                     modelUsed=aiResult.model;
+                    providerUsed=aiResult.provider;
                     all.append("[Page 1]\n").append(aiResult.text);
                     bitmap.recycle();
                 }
-                final String finalModel=modelUsed;\n                final String finalProvider=providerUsed;
+                final String finalModel=modelUsed;
+                final String finalProvider=providerUsed;
                 String extracted=all.toString().trim();
                 if(extracted.isEmpty())throw new IllegalStateException("No readable text found. Try a clearer scan or image.");
                 getSharedPreferences("pageforge",MODE_PRIVATE).edit().putString("last_ocr_text",extracted).apply();
@@ -153,7 +158,6 @@ public class OcrActivity extends Activity {
             }
         });
     }
-
 
     private static final class OcrResult {
         final String text;
