@@ -2,6 +2,11 @@ plugins {
     id "com.android.application"
 }
 
+// Firebase resource generation is enabled when google-services.json is supplied.
+if (file("google-services.json").exists()) {
+    apply plugin: "com.google.gms.google-services"
+}
+
 def pageforgeAiUrl = (System.getenv("PAGEFORGE_AI_URL") ?: findProperty("pageforgeAiUrl") ?: "").toString()
 
 android {
@@ -39,4 +44,11 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 }
-dependencies { implementation "com.google.mlkit:text-recognition:16.0.1" }
+dependencies {
+    implementation platform("com.google.firebase:firebase-bom:35.3.0")
+    implementation "com.google.firebase:firebase-ai"
+    implementation "com.google.firebase:firebase-appcheck-debug"
+    implementation "com.google.firebase:firebase-appcheck-playintegrity"
+    // Firebase AI Logic Java compatibility layer requires Guava ListenableFuture.
+    implementation "com.google.guava:guava:31.0.1-android"
+}

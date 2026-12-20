@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1026180606141",
+    "project_id": "pageforge-ocr",
+    "storage_bucket": "pageforge-ocr.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1026180606141:android:c4b853adec7a670968afd4",
+        "android_client_info": {
+          "package_name": "com.pageforge.capture"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCKVjjR0J2pkNMRHIeKnXwbFZEFPmAOfrM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
