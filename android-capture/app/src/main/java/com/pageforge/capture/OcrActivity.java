@@ -28,7 +28,7 @@ public class OcrActivity extends Activity {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
     private TextView source, result, status;
-    private Button runButton, askButton;
+    private Button runButton, askButton, reconstructButton;
     private Uri selected;
     private volatile boolean running;
 
@@ -63,6 +63,10 @@ public class OcrActivity extends Activity {
         LinearLayout.LayoutParams rp=wrap();rp.topMargin=dp(10);preview.addView(result,rp);
         previewScroll.addView(preview);
         root.addView(previewScroll,new LinearLayout.LayoutParams(-1,0,1f));
+        reconstructButton=button("Reconstruct into PDF",false);
+        reconstructButton.setEnabled(false);
+        LinearLayout.LayoutParams rebuildParams=wrap(); rebuildParams.topMargin=dp(10); root.addView(reconstructButton,rebuildParams);
+        reconstructButton.setOnClickListener(v->startActivity(new Intent(this,TextPdfReconstructionActivity.class)));
         askButton=button("Ask AI about this document",true); askButton.setEnabled(false);
         LinearLayout.LayoutParams ap=wrap();ap.topMargin=dp(12);root.addView(askButton,ap);
         askButton.setOnClickListener(v->startActivity(new Intent(this,AiReaderActivity.class)));
@@ -135,7 +139,7 @@ public class OcrActivity extends Activity {
                 String extracted=all.toString().trim();
                 if(extracted.isEmpty())throw new IllegalStateException("No readable text found. Try a clearer scan or image.");
                 getSharedPreferences("pageforge",MODE_PRIVATE).edit().putString("last_ocr_text",extracted).apply();
-                main.post(()->{result.setText(extracted);status.setText("Gemini cloud OCR complete. Text saved locally for the AI Reader.");runButton.setText("Extract again");runButton.setEnabled(true);askButton.setEnabled(true);running=false;});
+                main.post(()->{result.setText(extracted);result.setTypeface(PageForgeStyle.extractedTypeface(this,Typeface.NORMAL));status.setText("Gemini cloud OCR complete. Text saved locally for the AI Reader.");runButton.setText("Extract again");runButton.setEnabled(true);askButton.setEnabled(true);reconstructButton.setEnabled(true);running=false;});
             } catch(Exception e) {
                 main.post(()->{status.setText("OCR failed: "+(e.getMessage()==null?"Unknown error":e.getMessage()));runButton.setText("Try again");runButton.setEnabled(true);running=false;});
             }
