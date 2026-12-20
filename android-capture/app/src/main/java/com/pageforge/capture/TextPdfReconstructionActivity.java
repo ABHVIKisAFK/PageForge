@@ -73,7 +73,7 @@ public class TextPdfReconstructionActivity extends Activity {
         fontButton = button(fontLabel(), false);
         fontRow.addView(fontButton, new LinearLayout.LayoutParams(0, dp(46), 1f));
         fontButton.setOnClickListener(v -> {
-            PageForgeStyle.cycleFontFamily(this);
+            cycleReconstructionFont();
             fontButton.setText(fontLabel());
             updatePreview();
         });
@@ -148,13 +148,21 @@ public class TextPdfReconstructionActivity extends Activity {
         setContentView(root);
     }
 
+    private void cycleReconstructionFont() {
+        android.content.SharedPreferences prefs=getSharedPreferences("pageforge",MODE_PRIVATE);
+        String current=prefs.getString("reconstruction_font_family","serif");
+        String next="serif".equals(current)?"sans-serif":"sans-serif".equals(current)?"monospace":"serif";
+        prefs.edit().putString("reconstruction_font_family",next).remove("reconstruction_custom_font_path").remove("reconstruction_custom_font_name").apply();
+        customTypeface=null;
+    }
+
     private String customFontLabel() {
-        String name = getSharedPreferences("pageforge", MODE_PRIVATE).getString("custom_ocr_font_name", "");
+        String name = getSharedPreferences("pageforge", MODE_PRIVATE).getString("reconstruction_custom_font_name", "");
         return name.isEmpty() ? "Import .OTF / .TTF font" : "Custom font: " + name;
     }
 
     private Typeface selectedTypeface() {
-        String path = getSharedPreferences("pageforge", MODE_PRIVATE).getString("custom_ocr_font_path", "");
+        String path = getSharedPreferences("pageforge", MODE_PRIVATE).getString("reconstruction_custom_font_path", "");
         if (!path.isEmpty()) {
             try {
                 File file = new File(path);
@@ -164,7 +172,8 @@ public class TextPdfReconstructionActivity extends Activity {
                 }
             } catch (RuntimeException ignored) {}
         }
-        return PageForgeStyle.typeface(this, Typeface.NORMAL);
+        String family=getSharedPreferences("pageforge",MODE_PRIVATE).getString("reconstruction_font_family","serif");
+        return Typeface.create(family,Typeface.NORMAL);
     }
 
     private void pickCustomFont() {
@@ -204,8 +213,8 @@ public class TextPdfReconstructionActivity extends Activity {
             }
             customTypeface = Typeface.createFromFile(destination);
             getSharedPreferences("pageforge", MODE_PRIVATE).edit()
-                .putString("custom_ocr_font_path", destination.getAbsolutePath())
-                .putString("custom_ocr_font_name", displayName).apply();
+                .putString("reconstruction_custom_font_path", destination.getAbsolutePath())
+                .putString("reconstruction_custom_font_name", displayName).apply();
             customFontButton.setText(customFontLabel());
             updatePreview();
             status.setText("Custom font applied to the reconstruction preview and PDF export. OCR text is unchanged.");
