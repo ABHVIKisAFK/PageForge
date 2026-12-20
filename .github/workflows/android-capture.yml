@@ -1,4 +1,4 @@
-name: PageForge Android app
+name: PageForge Android app # build latest reconstruction changes
 
 on:
   push:
