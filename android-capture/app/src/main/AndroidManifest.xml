@@ -14,6 +14,7 @@
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity android:name=".PdfViewerActivity" android:exported="false" />
         <activity android:name=".OcrActivity" android:exported="false" />
+        <activity android:name=".TextPdfReconstructionActivity" android:exported="false" />
         <activity android:name=".AiReaderActivity" android:exported="false" />
         <activity
             android:name=".MainActivity"
