@@ -1,35 +1,24 @@
-# PageForge AI backend deployment
+# PageForge AI service
 
-PageForge's Android app uses the built-in production address:
-
-`https://pageforge-ai-api.vercel.app`
-
-The backend is a small Vercel Node.js API. It keeps `GROK_API_KEY` on the server and exposes:
-
-- `GET /api/health`
-- `POST /api/v1/ocr`
-- `POST /api/v1/chat`
+The Android AI Reader uses the PageForge API hosted on Vercel. The API keeps its provider credentials on the server and exposes health and chat endpoints.
 
 ## One-time setup
 
-1. Sign in to Vercel and choose **Add New → Project**.
-2. Import `ABHVIKisAFK/PageForge` from GitHub.
-3. Name the Vercel project exactly `pageforge-ai-api`.
-4. In **Project Settings → Environment Variables**, add `GROK_API_KEY` and paste the Groq key. Set it for Production and Preview if you want both environments to work.
-5. Optionally add `OCR_MODEL=qwen/qwen3.8-27b` and `GROQ_MODEL=openai/gpt-oss-20b`. These are already the defaults.
-6. Deploy. The Android app is already configured for the production domain; no endpoint needs to be pasted into PageForge.
+1. Import the PageForge repository into Vercel.
+2. Set the Vercel project to use the repository root.
+3. Add the required provider key as a server-side environment variable named `GROK_API_KEY`.
+4. Set the production domain to the address configured in `PageForgeApi.java`, or update that constant if the project uses a different domain.
+5. Deploy the project and verify that its health endpoint reports that the service is configured.
 
-Vercel will automatically redeploy the API when the connected repository's production branch changes.
+Never place the provider key in Android source, app settings, Gradle files or the APK.
 
-## Verify
+## OCR service
 
-Open `https://pageforge-ai-api.vercel.app/api/health`. A configured service returns JSON with `ok: true` and `configured: true`.
-
-If the project URL is different because the requested Vercel domain is unavailable, update `BASE_URL` in `PageForgeApi.java` and rebuild the APK. Do not put the Groq key in Android code, Gradle files, or the APK.
+Hosted OCR is a separate service. The Android app uses the Cloudflare Worker configured in `PageForgeApi.java` for single-page OCR, batch OCR and its backup route. See [the Cloudflare OCR guide](../cloudflare/README.md) for its deployment and secret configuration.
 
 ## Notes
 
-- OCR uses Groq's `qwen/qwen3.8-27b` vision model by default.
-- Document questions use `openai/gpt-oss-20b` by default.
-- The API applies a best-effort in-memory per-IP throttle. It resets when a serverless instance restarts and is not a global abuse-prevention system.
-- On-device ML Kit OCR remains the fallback when the hosted AI service cannot be reached.
+- The AI Reader requires an internet connection.
+- On-device ML Kit OCR remains available without the hosted AI service.
+- The API uses best-effort request throttling. It should not be treated as a substitute for a dedicated abuse-prevention system.
+- Do not send sensitive documents to a hosted service unless you are comfortable with its processing and retention policies.

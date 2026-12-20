@@ -2,8 +2,17 @@
   "version": 2,
   "framework": null,
   "functions": {
-    "api/health.js": { "maxDuration": 60 },
-    "api/v1/ocr.js": { "maxDuration": 60 },
-    "api/v1/chat.js": { "maxDuration": 60 }
+    "api/health.js": {
+      "maxDuration": 60
+    },
+    "api/v1/ocr.js": {
+      "maxDuration": 60
+    },
+    "api/v1/chat.js": {
+      "maxDuration": 60
+    },
+    "api/v1/ocr/batch.js": {
+      "maxDuration": 60
+    }
   }
 }

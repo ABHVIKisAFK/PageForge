@@ -1,6 +1,11 @@
 package com.pageforge.capture;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
+import android.graphics.Bitmap;
+import android.graphics.pdf.PdfRenderer;
+import android.os.ParcelFileDescriptor;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
@@ -19,6 +24,8 @@ import org.json.JSONObject;
 
 import java.io.BufferedReader;
 import java.io.InputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
@@ -26,41 +33,111 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import com.google.android.gms.tasks.Tasks;
+import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.text.TextRecognition;
+import com.google.mlkit.vision.text.TextRecognizer;
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 
 public class AiReaderActivity extends Activity {
+    private static final int PICK_AI_PDF = 7403;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final Handler main=new Handler(Looper.getMainLooper());
     private LinearLayout messages;
     private EditText question;
-    private Button send;
+    private Button send, importPdf;
+    private TextView documentStatus;
     private String documentText="";
     private boolean busy=false;
 
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
         PageForgeStyle.applyBars(this);
-        documentText=getSharedPreferences("pageforge",MODE_PRIVATE).getString("last_ocr_text","");
-        LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(16),dp(18),dp(16),dp(14));root.setBackgroundColor(PageForgeStyle.background(this));
-        TextView eyebrow=text("PAGEFORGE  /  AI READER",11,0xffe66725,true);root.addView(eyebrow);
+        documentText=getSharedPreferences("pageforge",MODE_PRIVATE).getString("last_ai_document_text",getSharedPreferences("pageforge",MODE_PRIVATE).getString("last_ocr_text",""));
+        LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(16),dp(14),dp(16),dp(14));root.setBackgroundColor(PageForgeStyle.background(this));
+        TextView brand=text("PageForge",26,PageForgeStyle.primaryText(this),true);brand.setGravity(Gravity.CENTER);root.addView(brand,withBottom(14));
+        TextView eyebrow=text("AI READER",11,0xffe66725,true);root.addView(eyebrow);
         TextView title=text("Ask your document.",27,0xff30251d,true);LinearLayout.LayoutParams tp=wrap();tp.topMargin=dp(7);root.addView(title,tp);
-        TextView doc=text(documentText.isEmpty()?"No OCR text found. Import a PDF or image in the OCR tab first.":"Document loaded · "+documentText.length()+" characters",12,0xff7e6c5e,false);
+        documentStatus=text(documentText.isEmpty()?"No document loaded. Import any PDF below or use saved OCR text.":"Saved text loaded · "+documentText.length()+" characters",12,0xff7e6c5e,false);
+        TextView doc=documentStatus;
         LinearLayout.LayoutParams dp=wrap();dp.topMargin=dp(5);dp.bottomMargin=dp(6);root.addView(doc,dp);
         TextView privacy=text("Privacy: when you ask a question, extracted page text is sent securely to PageForge AI and Groq. Keep sensitive documents offline.",12,0xff7e6c5e,false);
         LinearLayout.LayoutParams privacyParams=wrap();privacyParams.bottomMargin=dp(10);root.addView(privacy,privacyParams);
-        TextView connection=text("AI connection is built in. No URL or key setup is needed in the app.",12,0xff7e6c5e,false);root.addView(connection,withBottom(10));
+        TextView connection=text("AI connection is built in. No URL or key setup is needed in the app.",12,0xff7e6c5e,false);root.addView(connection,withBottom(8));
+        importPdf=button("Import any PDF",false);
+        root.addView(importPdf,withBottom(10));
+        importPdf.setOnClickListener(v->choosePdf());
         ScrollView scroll=new ScrollView(this);messages=new LinearLayout(this);messages.setOrientation(1);scroll.addView(messages);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1f));
-        question=new EditText(this);question.setHint("Ask something about this document…");question.setTextSize(14);question.setMinLines(2);question.setMaxLines(4);question.setGravity(Gravity.TOP);question.setBackground(round(Color.WHITE,dp(14)));question.setPadding(dp(13),dp(10),dp(13),dp(10));LinearLayout.LayoutParams qp=wrap();qp.topMargin=dp(10);root.addView(question,qp);
+        question=new EditText(this);question.setHint("Ask something about this document…");question.setTextSize(PageForgeStyle.font(this,14));question.setTextColor(PageForgeStyle.primaryText(this));question.setHintTextColor(PageForgeStyle.mutedText(this));question.setTypeface(PageForgeStyle.typeface(this,android.graphics.Typeface.NORMAL));question.setMinLines(2);question.setMaxLines(4);question.setGravity(Gravity.TOP);question.setBackground(round(PageForgeStyle.surface(this),dp(14)));question.setPadding(dp(13),dp(10),dp(13),dp(10));LinearLayout.LayoutParams qp=wrap();qp.topMargin=dp(10);root.addView(question,qp);
         send=button("Ask Groq",true);LinearLayout.LayoutParams bp=wrap();bp.topMargin=dp(8);root.addView(send,bp);send.setOnClickListener(v->submit());
-        addMessage("PageForge","Answers are based on the text extracted in the OCR tab. Page references are included when available.");
+        addMessage("PageForge","Import any PDF or use saved OCR text. PDF pages are read locally on this device before relevant text is sent to the AI service.");
         if(documentText.isEmpty())send.setEnabled(false);
         setContentView(root);
+    }
+
+    private void choosePdf(){
+        Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("application/pdf");
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(intent,PICK_AI_PDF);
+    }
+
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
+        super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode!=PICK_AI_PDF||resultCode!=RESULT_OK||data==null||data.getData()==null)return;
+        Uri uri=data.getData();
+        importPdf.setEnabled(false);importPdf.setText("Reading PDF…");
+        documentStatus.setText("Importing PDF and extracting text locally…");
+        worker.execute(()->{
+            String extracted;
+            try{extracted=extractPdfText(uri);if(extracted.trim().isEmpty())throw new Exception("No readable text was found in this PDF.");
+                getSharedPreferences("pageforge",MODE_PRIVATE).edit().putString("last_ai_document_text",extracted).apply();
+            }catch(Exception error){final String message=error.getMessage()==null?"PDF import failed.":error.getMessage();main.post(()->{documentStatus.setText("PDF import failed: "+message);importPdf.setEnabled(true);importPdf.setText("Import any PDF");});return;}
+            final String loaded=extracted;
+            main.post(()->{documentText=loaded;documentStatus.setText("PDF loaded · "+loaded.length()+" characters · ready for questions");send.setEnabled(true);importPdf.setEnabled(true);importPdf.setText("Import another PDF");addMessage("PageForge","PDF text extracted locally. Ask a question about the document.");});
+        });
+    }
+
+    private String extractPdfText(Uri uri)throws Exception{
+        File copy=new File(getCacheDir(),"ai_reader_import.pdf");
+        try(InputStream in=getContentResolver().openInputStream(uri);FileOutputStream out=new FileOutputStream(copy)){
+            if(in==null)throw new Exception("Could not open the selected PDF.");
+            byte[] buffer=new byte[16384];int count;while((count=in.read(buffer))!=-1)out.write(buffer,0,count);
+        }
+        StringBuilder all=new StringBuilder();
+        try(ParcelFileDescriptor descriptor=ParcelFileDescriptor.open(copy,ParcelFileDescriptor.MODE_READ_ONLY);
+            PdfRenderer renderer=new PdfRenderer(descriptor)){
+            TextRecognizer recognizer=TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+            try{
+                int count=Math.min(renderer.getPageCount(),500);
+                for(int i=0;i<count;i++){
+                    try(PdfRenderer.Page page=renderer.openPage(i)){
+                        float scale=Math.min(2.0f,1800f/Math.max(page.getWidth(),page.getHeight()));
+                        int width=Math.max(1,Math.round(page.getWidth()*scale));
+                        int height=Math.max(1,Math.round(page.getHeight()*scale));
+                        Bitmap bitmap=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);
+                        try{
+                            page.render(bitmap,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+                            com.google.mlkit.vision.text.Text result=Tasks.await(recognizer.process(InputImage.fromBitmap(bitmap,0)));
+                            all.append("[Page ").append(i+1).append("]\n").append(result.getText()).append("\n\n");
+                        }finally{bitmap.recycle();}
+                    }
+                    final int done=i+1,total=count;
+                    main.post(()->documentStatus.setText("Reading PDF · page "+done+" of "+total));
+                    if(all.length()>180000)break;
+                }
+                if(renderer.getPageCount()>500)all.append("\n[Only the first 500 pages were imported.]");
+            }finally{recognizer.close();}
+        }finally{copy.delete();}
+        return all.toString().trim();
     }
 
     private void submit(){
         if(busy)return;
         String q=question.getText().toString().trim();
         
-        if(documentText.isEmpty()){Toast.makeText(this,"Import a document in OCR first.",Toast.LENGTH_SHORT).show();return;}
+        if(documentText.isEmpty()){Toast.makeText(this,"Import a PDF or run OCR first.",Toast.LENGTH_SHORT).show();return;}
         if(q.isEmpty()){question.setError("Enter a question");return;}
         String context=selectRelevantPages(documentText,q,22000);
         addMessage("You",q);question.setText("");addMessage("PageForge","Thinking…");
@@ -101,7 +178,7 @@ public class AiReaderActivity extends Activity {
     }
 
     private void addMessage(String who,String value){LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(13),dp(11),dp(13),dp(11));card.setBackground(round(PageForgeStyle.surface(this),dp(15)));TextView name=text(who,11,0xffe66725,true);card.addView(name,wrap());TextView body=text(value,14,0xff30251d,false);LinearLayout.LayoutParams p=wrap();p.topMargin=dp(5);card.addView(body,p);LinearLayout.LayoutParams cp=wrap();cp.bottomMargin=dp(9);messages.addView(card,cp);}
-    private Button button(String s,boolean primary){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextSize(PageForgeStyle.font(this,14));b.setTextColor(primary?Color.WHITE:0xffb14d1d);b.setBackground(round(primary?0xffe65b1f:0xffffead9,dp(14)));return b;}
+    private Button button(String s,boolean primary){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextSize(PageForgeStyle.font(this,14));b.setTypeface(PageForgeStyle.typeface(this,android.graphics.Typeface.BOLD));b.setTextColor(primary?Color.WHITE:(PageForgeStyle.dark(this)?0xffffc49c:0xffb14d1d));b.setBackground(round(primary?0xffe65b1f:(PageForgeStyle.dark(this)?0xff302b29:0xffffead9),dp(14)));return b;}
     private TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(PageForgeStyle.font(this,size));t.setTextColor(color==0xff30251d?PageForgeStyle.primaryText(this):color==0xff7e6c5e?PageForgeStyle.mutedText(this):color);t.setTypeface(PageForgeStyle.typeface(this,bold?1:0));t.setLineSpacing(dp(3),1f);return t;}
     private GradientDrawable round(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(radius);d.setStroke(dp(1),PageForgeStyle.stroke(this));return d;}
     private LinearLayout.LayoutParams wrap(){return new LinearLayout.LayoutParams(-1,-2);}
