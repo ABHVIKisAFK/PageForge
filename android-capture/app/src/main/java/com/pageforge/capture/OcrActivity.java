@@ -181,6 +181,11 @@ public class OcrActivity extends Activity {
             status.setText(prefs.getString("ocr_status", "OCR is continuing in the background. Completed pages are saved."));
         } else if (prefs.getBoolean("ocr_interrupted", false)) {
             status.setText(prefs.getString("ocr_status", "The previous OCR run was interrupted. Completed pages are saved. Tap Extract text to continue."));
+        } else if (prefs.getBoolean("ocr_complete", false)) {
+            progressBar.setProgress(100);
+            status.setText(prefs.getString("ocr_status", "Extraction complete. Your text is saved in PageForge."));
+            runButton.setText("Extract again");
+            askButton.setEnabled(!saved.trim().isEmpty());
         }
     }
 
