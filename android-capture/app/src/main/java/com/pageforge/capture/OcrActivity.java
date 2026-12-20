@@ -310,6 +310,12 @@ public class OcrActivity extends Activity {
     // at least 6.1 seconds apart, but let the OCR processing time count toward
     // that interval instead of sleeping a fixed amount after every page.
     private void waitForPrimaryOcrSlot() throws IOException {
+        // A batch of up to nine pages fits inside the server's ten-request
+        // minute window, so do not slow down short PDFs unnecessarily.
+        if (batchTotalPages <= 9) {
+            lastPrimaryOcrRequestAt = System.currentTimeMillis();
+            return;
+        }
         long remaining = PRIMARY_OCR_MIN_INTERVAL_MS - (System.currentTimeMillis() - lastPrimaryOcrRequestAt);
         while (remaining > 0 && !isStopRequested()) {
             long seconds = Math.max(1L, (remaining + 999L) / 1000L);
