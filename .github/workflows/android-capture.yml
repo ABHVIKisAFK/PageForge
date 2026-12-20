@@ -1,5 +1,8 @@
 name: PageForge Android app
 
+permissions:
+  contents: write
+
 concurrency:
   group: pageforge-android-${{ github.ref }}
   cancel-in-progress: true
@@ -116,3 +119,27 @@ jobs:
           path: android-capture/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish permanent preview release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="android-capture/app/build/outputs/apk/debug/app-debug.apk"
+          VERSION="$(sed -nE 's/.*versionName "([^"]+)".*/\1/p' android-capture/app/build.gradle)"
+          TAG="preview-v${VERSION}"
+          cp "$APK" "PageForge-${VERSION}-preview-unsigned.apk"
+          sha256sum "PageForge-${VERSION}-preview-unsigned.apk" > "PageForge-${VERSION}-preview-unsigned.apk.sha256"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Preview release $TAG already exists; refusing to overwrite it."
+            exit 1
+          fi
+          gh release create "$TAG" \
+            "PageForge-${VERSION}-preview-unsigned.apk#PageForge ${VERSION} preview APK (unsigned)" \
+            "PageForge-${VERSION}-preview-unsigned.apk.sha256#SHA-256 checksum" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "PageForge ${VERSION} Preview (unsigned)" \
+            --prerelease \
+            --notes "Temporary unsigned debug preview for testing. Not the signed public release. Android or Play Protect may warn or block installation. Keep Play Protect enabled and do not bypass security blocks. The source code for this tag is available in GitHub's automatically generated Source code (zip) and Source code (tar.gz) archives. A signed release will replace this preview after release signing is configured."
