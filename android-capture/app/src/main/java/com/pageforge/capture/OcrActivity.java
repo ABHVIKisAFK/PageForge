@@ -149,7 +149,22 @@ public class OcrActivity extends Activity {
                 getSharedPreferences("pageforge",MODE_PRIVATE).edit().putString("last_ocr_text",extracted).apply();
                 main.post(()->{result.setText(extracted);status.setText("Extraction complete using Gemini "+finalModel+". Text saved locally for the AI Reader.");runButton.setText("Extract again");runButton.setEnabled(true);askButton.setEnabled(true);running=false;});
             } catch(Exception e) {
-                main.post(()->{status.setText("OCR failed: "+(e.getMessage()==null?"Unknown error":e.getMessage()));runButton.setText("Try again");runButton.setEnabled(true);running=false;});
+                String partial=all.toString().trim();
+                if(!partial.isEmpty()) {
+                    getSharedPreferences("pageforge",MODE_PRIVATE).edit().putString("last_ocr_text",partial).apply();
+                }
+                main.post(()->{
+                    if(!partial.isEmpty()) {
+                        result.setText(partial);
+                        askButton.setEnabled(true);
+                        status.setText("OCR paused after a temporary page failure. Completed pages have been saved. Retry to continue; your extracted text is preserved. "+(e.getMessage()==null?"":e.getMessage()));
+                    } else {
+                        status.setText("OCR failed: "+(e.getMessage()==null?"Unknown error":e.getMessage()));
+                    }
+                    runButton.setText("Try again");
+                    runButton.setEnabled(true);
+                    running=false;
+                });
             }
         });
     }
