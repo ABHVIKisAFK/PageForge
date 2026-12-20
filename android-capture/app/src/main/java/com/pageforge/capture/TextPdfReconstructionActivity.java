@@ -225,7 +225,7 @@ public class TextPdfReconstructionActivity extends Activity {
         for (int pass = 0; pass < 8; pass++) {
             int start = value.indexOf("\\frac{");
             if (start < 0) break;
-            int numeratorStart = start + 6;
+            int numeratorStart = start + 5;
             int numeratorEnd = matchingBrace(value, numeratorStart);
             if (numeratorEnd < 0 || numeratorEnd + 1 >= value.length() || value.charAt(numeratorEnd + 1) != '{') break;
             int denominatorEnd = matchingBrace(value, numeratorEnd + 1);
