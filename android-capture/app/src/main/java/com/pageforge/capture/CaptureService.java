@@ -46,8 +46,6 @@ import java.util.zip.CRC32;
 public class CaptureService extends Service {
     public static final String EXTRA_RESULT_CODE = "capture_result_code";
     public static final String EXTRA_RESULT_DATA = "capture_result_data";
-    public static final String EXTRA_INTERVAL_MS = "capture_interval_ms";
-    public static final String EXTRA_SCROLL_MODE = "capture_scroll_mode";
     public static final String ACTION_STOP = "com.pageforge.capture.STOP";
 
     private static final String TAG = "PageForgeCapture";
@@ -65,15 +63,14 @@ public class CaptureService extends Service {
     private ImageReader imageReader;
     private HandlerThread captureThread;
     private Handler captureHandler;
-    private long intervalMs = 1500;
-    private long lastSavedAt;
     private long lastImageHash = Long.MIN_VALUE;
     private long acceptFramesAfter;
     private final AtomicInteger callbackCount = new AtomicInteger(0);
     private String sessionFolder;
     private boolean stopping;
     private boolean autoScrollActive;
-    private boolean useMappedScroll;
+    private static volatile CaptureService activeInstance;
+    private volatile boolean captureRequested = true;
     private int autoScrollStartAttempts;
     private final Runnable autoScrollStartRunnable = this::tryStartAutoScroll;
 
@@ -106,8 +103,7 @@ public class CaptureService extends Service {
             return START_NOT_STICKY;
         }
 
-        intervalMs = Math.max(1500, intent.getLongExtra(EXTRA_INTERVAL_MS, 1500));
-        useMappedScroll = "mapped".equals(intent.getStringExtra(EXTRA_SCROLL_MODE));
+        activeInstance = this;
         sessionFolder = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
         createNotificationChannel();
         startForeground(NOTIFICATION_ID, buildNotification());
@@ -139,7 +135,7 @@ public class CaptureService extends Service {
     private void tryStartAutoScroll() {
         if (stopping || projection == null || captureHandler == null) return;
         autoScrollStartAttempts++;
-        boolean started = AutoScrollAccessibilityService.startAutoScroll(useMappedScroll);
+        boolean started = AutoScrollAccessibilityService.startAutoScroll();
         if (started) {
             autoScrollActive = true;
             Log.i(TAG, "Automatic downward scrolling scheduled after " + autoScrollStartAttempts + " attempt(s).");
@@ -194,6 +190,14 @@ public class CaptureService extends Service {
         updateNotification();
     }
 
+    public static void requestPageCapture() {
+        CaptureService service = activeInstance;
+        if (service != null && !service.stopping) {
+            service.captureRequested = true;
+            Log.i(TAG, "Page capture requested after scroll settled.");
+        }
+    }
+
     private void captureLatestImage(ImageReader reader) {
         Image image = null;
         Bitmap bitmap = null;
@@ -222,10 +226,7 @@ public class CaptureService extends Service {
                 if (stopping) {
                     return;
                 }
-                long now = SystemClock.elapsedRealtime();
-                if (now - lastSavedAt < intervalMs) {
-                    return;
-                }
+                if (!captureRequested) return;
                 bitmap = imageToBitmap(image);
                 if (bitmap == null) {
                     Log.w(TAG, "Frame conversion returned null.");
@@ -245,8 +246,8 @@ public class CaptureService extends Service {
                 if (savedUri != null) {
                     savedImages.add(savedUri);
                     savedCount.set(nextNumber);
-                    lastSavedAt = now;
                     lastImageHash = imageHash;
+                    captureRequested = false;
                     Log.i(TAG, "Saved PNG #" + nextNumber + " at " + savedUri);
                     updateNotification();
                 } else {

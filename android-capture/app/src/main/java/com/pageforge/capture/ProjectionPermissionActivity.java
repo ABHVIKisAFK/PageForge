@@ -1,7 +1,6 @@
 package com.pageforge.capture;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.media.projection.MediaProjectionManager;
@@ -11,7 +10,6 @@ import android.widget.Toast;
 
 public class ProjectionPermissionActivity extends Activity {
     private static final int REQUEST_CAPTURE = 4301;
-    private String selectedScrollMode = "default";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -23,20 +21,7 @@ public class ProjectionPermissionActivity extends Activity {
             finish();
             return;
         }
-        boolean hasMapped=getSharedPreferences("pageforge",MODE_PRIVATE).getString("gesture_points","").length()>0;
-        String[] modes=hasMapped?new String[]{"Default scroll","My mapped scroll"}:new String[]{"Default scroll","My mapped scroll (not saved yet)"};
-        new AlertDialog.Builder(this)
-                .setTitle("Choose extraction scroll")
-                .setMessage("How should PageForge move through the document?")
-                .setSingleChoiceItems(modes,0,(dialog,which)->selectedScrollMode=which==1?"mapped":"default")
-                .setNegativeButton("Cancel",(dialog,which)->finish())
-                .setPositiveButton("Continue",(dialog,which)->{
-                    if("mapped".equals(selectedScrollMode)&&!hasMapped){
-                        Toast.makeText(this,"Record and save a mapped swipe first.",Toast.LENGTH_LONG).show();
-                        startActivity(new Intent(this,GestureRecorderActivity.class));finish();return;
-                    }
-                    requestCapture();
-                }).show();
+        requestCapture();
     }
 
     private void requestCapture(){
@@ -60,8 +45,6 @@ public class ProjectionPermissionActivity extends Activity {
         Intent service = new Intent(this, CaptureService.class);
         service.putExtra(CaptureService.EXTRA_RESULT_CODE, resultCode);
         service.putExtra(CaptureService.EXTRA_RESULT_DATA, data);
-        service.putExtra(CaptureService.EXTRA_INTERVAL_MS, 1500L);
-        service.putExtra(CaptureService.EXTRA_SCROLL_MODE,selectedScrollMode);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             startForegroundService(service);
         } else {

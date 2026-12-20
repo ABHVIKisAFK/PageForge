@@ -9,6 +9,12 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.database.Cursor;
+import android.provider.OpenableColumns;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.util.Locale;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
@@ -24,6 +30,7 @@ import android.widget.Toast;
 
 public class MainActivity extends Activity {
     private static final int ACCENT = Color.rgb(230,103,37);
+    private static final int PICK_APP_FONT = 7402;
     private int bg(){return darkMode()?Color.rgb(25,25,27):Color.rgb(255,248,242);}
     private int surface(){return darkMode()?Color.rgb(38,38,41):Color.WHITE;}
     private int textColor(){return darkMode()?Color.rgb(245,240,235):Color.rgb(48,37,29);}
@@ -40,7 +47,7 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         getWindow().setStatusBarColor(bg());
         getWindow().setNavigationBarColor(bg());
-        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        getWindow().getDecorView().setSystemUiVisibility(darkMode()?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(bg());
@@ -51,10 +58,13 @@ public class MainActivity extends Activity {
         scroll.addView(content);
         nav = new LinearLayout(this);
         nav.setOrientation(LinearLayout.HORIZONTAL);
-        nav.setPadding(dp(8),dp(8),dp(8),dp(8));
-        nav.setBackgroundColor(surface());
-        root.addView(nav,new LinearLayout.LayoutParams(-1,dp(58)));
+        nav.setPadding(dp(10),dp(8),dp(10),dp(8));
+        nav.setBackground(round(surface(),dp(20)));
+        nav.setElevation(dp(5));
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1f));
+        LinearLayout.LayoutParams navParams=new LinearLayout.LayoutParams(-1,dp(66));
+        navParams.setMargins(dp(12),dp(5),dp(12),dp(10));
+        root.addView(nav,navParams);
         setContentView(root);
         if(state!=null) selectedTab=state.getInt("selected_tab",0);
         showTab(selectedTab);
@@ -68,35 +78,49 @@ public class MainActivity extends Activity {
     private void showTab(int tab) {
         selectedTab=tab;
         content.removeAllViews();
-        content.setPadding(dp(20),dp(24),dp(20),dp(24));
+        content.setPadding(dp(20),dp(18),dp(20),dp(28));
+        addBrandHeader();
         switch(tab) {
             case 0: buildHome(); break;
             case 1: buildCapture(); break;
             case 2: buildOcr(); break;
             case 3: buildAi(); break;
             case 4: buildSettings(); break;
+            case 5: buildFiles(); break;
         }
         buildNav();
     }
 
+    private void addBrandHeader() {
+        TextView brand=new TextView(this);
+        brand.setText("PageForge");
+        brand.setTextSize(font(25));
+        brand.setTextColor(textColor());
+        brand.setTypeface(PageForgeStyle.typeface(this,Typeface.BOLD));
+        brand.setGravity(Gravity.CENTER);
+        brand.setLetterSpacing(.015f);
+        LinearLayout.LayoutParams p=params(0,2);
+        content.addView(brand,p);
+        TextView subtitle=body("DOCUMENT WORKSPACE  ·  OCR  ·  RECONSTRUCTION");
+        subtitle.setGravity(Gravity.CENTER);
+        subtitle.setTextSize(font(9));
+        subtitle.setLetterSpacing(.11f);
+        content.addView(subtitle,params(0,22));
+    }
+
     private void buildHome() {
-        addEyebrow("PAGEFORGE  /  WORKSPACE");
-        addTitle("Everything in\none place.");
-        addBody("Choose a workspace below. Each tool has its own focused screen, so the app stays tidy.");
-        addCard("GET STARTED", "1. Choose OCR and import a PDF or image. 2. Extract text on your device. 3. Open AI Reader and ask questions with page references.", "Start with OCR", () -> showTab(2));
-        addCard("CAPTURE", "Capture pages from a viewer you can access normally. Use the built-in scrolling controls without setting up a custom gesture profile.", "Open capture", () -> showTab(1));
-        addCard("OCR WORKSPACE", "Extract readable text from PDFs and images, then use it in the AI Reader.", "Open OCR", () -> showTab(2));
-        addCard("AI READER", "Ask questions about your imported document and get answers with page references.", "Open AI Reader", () -> showTab(3));
-        addCard("PDF CONVERTER", "Turn a local PDF into ordered page images, or rebuild a visual PDF.", "Open converter", () -> startActivity(new Intent(this,PdfSnapPageActivity.class)));
-        addCard("YOUR LIBRARY", "Find captured pages and converted files in one place.", "Open saved files", () -> startActivity(new Intent(this,SavedFilesActivity.class)));
-        TextView note=body("PageForge keeps processing local to your device. It does not bypass secure-screen protection or access restrictions.");
-        note.setPadding(dp(4),dp(12),dp(4),0); content.addView(note);
+        addEyebrow("WORKSPACE");
+        addTitle("Start here.");
+        addBody("Choose one of the three main tools.");
+        addCard("OCR", "Recognise text from a PDF or image, then export it as PDF or TXT.", "Open OCR", () -> startActivity(new Intent(this,OcrActivity.class)));
+        addCard("EXTRACTION VIA PILL", "Use the floating extraction controls with a document viewer you can access normally.", "Open extraction", () -> showTab(1));
+        addCard("VIEWER", "Browse and open your saved PDFs, text documents and captured pages.", "Open Viewer", () -> startActivity(new Intent(this,SavedFilesActivity.class)));
     }
 
     private void buildCapture() {
         addEyebrow("WORKSPACE  /  CAPTURE");
         addTitle("Viewer capture");
-        addBody("Use the built-in scrolling controls with a document you are authorised to reproduce. Map a swipe once, then choose Default or My mapped scroll each time you extract.");
+        addBody("PageForge automatically scrolls, waits for the page to settle, then captures it. Use this with a document you are authorised to reproduce.");
         LinearLayout c=card();
         c.addView(label("PERMISSION CHECK"));
         authorizationCheck=new CheckBox(this);
@@ -105,7 +129,6 @@ public class MainActivity extends Activity {
         authorizationCheck.setButtonTintList(ColorStateList.valueOf(ACCENT));
         c.addView(authorizationCheck);
         content.addView(c,params(0,14));
-        addCard("SCROLL MAPPER","Record and save a custom swipe pattern. You can choose it before each extraction.","Open scroll mapper",()->startActivity(new Intent(this,GestureRecorderActivity.class)));
         addCard("AUTO-SCROLL ACCESS","Enable PageForge's accessibility service for automatic scrolling.","Accessibility settings",()->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         addCard("FLOATING CONTROLS","Enable the extraction controls after confirming permission.","Enable extraction tool",()->enablePill());
         statusText=body("Capture status and permission guidance will appear here.");
@@ -115,7 +138,7 @@ public class MainActivity extends Activity {
     private void buildOcr() {
         addEyebrow("WORKSPACE  /  OCR");
         addTitle("Extract readable text.");
-        addBody("Import a PDF or image. PageForge uses Groq vision OCR for handwriting and difficult scans when connected, with on-device OCR as a fallback.");
+        addBody("Import a PDF or image. PageForge processes pages individually, saves progress automatically and can resume after temporary service limits.");
         addCard("OCR DOCUMENTS", "Recognise printed text in PDF pages and images. Handwriting may need manual correction.", "Open OCR workspace", () -> startActivity(new Intent(this,OcrActivity.class)));
         addCard("PDF CONVERTER", "The original page-to-image converter remains available.", "Open converter", () -> startActivity(new Intent(this,PdfSnapPageActivity.class)));
     }
@@ -123,8 +146,8 @@ public class MainActivity extends Activity {
     private void buildAi() {
         addEyebrow("WORKSPACE  /  AI READER");
         addTitle("Ask your document.");
-        addBody("Use Groq to ask questions about text extracted in the OCR workspace. Answers are grounded in the selected document excerpts.");
-        addCard("GROQ AI", "PageForge connects to its hosted AI service automatically. The Groq API key stays on the server, never inside the APK.", "Open AI Reader", () -> startActivity(new Intent(this,AiReaderActivity.class)));
+        addBody("Ask questions about imported PDFs or text extracted in the OCR workspace. PDFs can be read directly in the AI Reader.");
+        addCard("AI READER", "Import any PDF or use saved extracted text, then ask questions about its contents.", "Open AI Reader", () -> startActivity(new Intent(this,AiReaderActivity.class)));
     }
 
     private void buildConvert() {
@@ -137,9 +160,9 @@ public class MainActivity extends Activity {
 
     private void buildFiles() {
         addEyebrow("WORKSPACE  /  LIBRARY");
-        addTitle("Saved files");
-        addBody("Your captures and converted documents, organised in one place.");
-        addCard("PAGEFORGE LIBRARY","Browse images and finished PDFs saved by PageForge.","Open library",()->startActivity(new Intent(this,SavedFilesActivity.class)));
+        addTitle("Viewer");
+        addBody("Open saved PDFs, exported text files and captured pages.");
+        addCard("DOCUMENT LIBRARY","Browse and open your saved documents.","Open Viewer",()->startActivity(new Intent(this,SavedFilesActivity.class)));
     }
 
     private void buildSettings() {
@@ -150,7 +173,8 @@ public class MainActivity extends Activity {
             getSharedPreferences("pageforge",MODE_PRIVATE).edit().putBoolean("dark_mode",!darkMode()).apply();
             recreate();
         });
-        addCard("FONT FAMILY", "Current font: "+PageForgeStyle.fontFamilyLabel(this)+". Cycle between sans, serif and monospace.", "Change font", () -> { PageForgeStyle.cycleFontFamily(this); recreate(); });
+        addCard("FONT FAMILY", "Current font: "+(getSharedPreferences("pageforge",MODE_PRIVATE).getString("custom_app_font_name","").isEmpty()?PageForgeStyle.fontFamilyLabel(this):getSharedPreferences("pageforge",MODE_PRIVATE).getString("custom_app_font_name",""))+". Choose a built-in font or import your own.", "Change built-in font", () -> { getSharedPreferences("pageforge",MODE_PRIVATE).edit().remove("custom_app_font_path").remove("custom_app_font_name").apply(); PageForgeStyle.cycleFontFamily(this); recreate(); });
+        addCard("CUSTOM APP FONT", "Import a .TTF or .OTF font. This changes the app interface only, not reconstructed PDF typography.", "Import TTF / OTF", () -> pickAppFont());
         LinearLayout fontCard=card();
         fontCard.addView(label("TEXT SIZE"));
         TextView sizeValue=body("Text scale: "+Math.round(fontScale()*100)+"%");
@@ -167,7 +191,7 @@ public class MainActivity extends Activity {
         });
         content.addView(fontCard,params(0,14));
         addCard("RESET DISPLAY", "Return the app to its default font size and light appearance.", "Reset appearance", () -> {
-            getSharedPreferences("pageforge",MODE_PRIVATE).edit().putBoolean("dark_mode",false).putFloat("font_scale",1.0f).putString("font_family","sans-serif").apply();
+            getSharedPreferences("pageforge",MODE_PRIVATE).edit().putBoolean("dark_mode",false).putFloat("font_scale",1.0f).putString("font_family","hubhead").remove("custom_app_font_path").remove("custom_app_font_name").apply();
             recreate();
         });
         addCard("ACCESSIBILITY","Enable or disable the auto-scroll service in Android settings.","Accessibility settings",()->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
@@ -182,17 +206,19 @@ public class MainActivity extends Activity {
 
     private void buildNav() {
         nav.removeAllViews();
-        String[] labels={"Home","Capture","OCR","AI","Settings"};
+        String[] labels={"Home","OCR","AI","Viewer","Settings"};
+        int[] targets={0,2,3,5,4};
         for(int i=0;i<labels.length;i++) {
-            final int target=i;
+            final int target=targets[i];
+            boolean selected = selectedTab==target || (i==0 && selectedTab==1);
             TextView item=new TextView(this);
             item.setText(labels[i]);
             item.setTextSize(font(11));
             item.setGravity(Gravity.CENTER);
-            item.setTypeface(PageForgeStyle.typeface(this,i==selectedTab?Typeface.BOLD:Typeface.NORMAL));
-            item.setTextColor(i==selectedTab?ACCENT:mutedColor());
-            item.setBackground(round(i==selectedTab?(darkMode()?Color.rgb(75,48,35):Color.rgb(255,239,226)):Color.TRANSPARENT,dp(13)));
-            item.setOnClickListener(v->showTab(target));
+            item.setTypeface(PageForgeStyle.typeface(this,selected?Typeface.BOLD:Typeface.NORMAL));
+            item.setTextColor(selected?ACCENT:mutedColor());
+            item.setBackground(round(selected?(darkMode()?Color.rgb(75,48,35):Color.rgb(255,239,226)):surface(),dp(14)));
+            item.setOnClickListener(v->{if(target==5)startActivity(new Intent(this,SavedFilesActivity.class));else showTab(target);});
             nav.addView(item,new LinearLayout.LayoutParams(0,-1,1f));
         }
     }
@@ -212,10 +238,48 @@ public class MainActivity extends Activity {
         content.addView(c,params(0,14));
     }
 
-    private LinearLayout card(){ LinearLayout c=new LinearLayout(this); c.setOrientation(LinearLayout.VERTICAL); c.setPadding(dp(17),dp(17),dp(17),dp(17)); c.setBackground(round(surface(),dp(18))); return c; }
+    private LinearLayout card(){ LinearLayout c=new LinearLayout(this); c.setOrientation(LinearLayout.VERTICAL); c.setPadding(dp(18),dp(18),dp(18),dp(18)); c.setBackground(round(surface(),dp(20))); c.setElevation(dp(2)); return c; }
     private GradientDrawable round(int color,int radius){ GradientDrawable d=new GradientDrawable(); d.setColor(color); d.setCornerRadius(radius); d.setStroke(dp(1),darkMode()?Color.rgb(65,58,53):Color.rgb(245,232,220)); return d; }
     private LinearLayout.LayoutParams params(int top,int bottom){ LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=dp(top); p.bottomMargin=dp(bottom); return p; }
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
+
+
+    private void pickAppFont() {
+        Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        intent.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"font/otf","font/ttf","application/x-font-otf","application/x-font-ttf"});
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(intent,PICK_APP_FONT);
+    }
+
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
+        super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode!=PICK_APP_FONT||resultCode!=RESULT_OK||data==null||data.getData()==null)return;
+        Uri uri=data.getData();
+        try {
+            String displayName="custom-font.ttf";
+            try(Cursor cursor=getContentResolver().query(uri,null,null,null,null)) {
+                if(cursor!=null&&cursor.moveToFirst()) {
+                    int index=cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                    if(index>=0)displayName=cursor.getString(index);
+                }
+            }
+            String lower=displayName.toLowerCase(Locale.ROOT);
+            if(!lower.endsWith(".ttf")&&!lower.endsWith(".otf"))throw new IllegalArgumentException("Choose a .TTF or .OTF file.");
+            File target=new File(getFilesDir(),"pageforge_app_font"+(lower.endsWith(".otf")?".otf":".ttf"));
+            try(InputStream in=getContentResolver().openInputStream(uri);FileOutputStream out=new FileOutputStream(target)) {
+                if(in==null)throw new IllegalStateException("Could not read the font.");
+                byte[] buffer=new byte[8192];int count;while((count=in.read(buffer))!=-1)out.write(buffer,0,count);
+            }
+            Typeface.createFromFile(target);
+            getSharedPreferences("pageforge",MODE_PRIVATE).edit().putString("custom_app_font_path",target.getAbsolutePath()).putString("custom_app_font_name",displayName).apply();
+            Toast.makeText(this,"App font applied: "+displayName,Toast.LENGTH_LONG).show();
+            recreate();
+        } catch(Exception error) {
+            Toast.makeText(this,"Could not import font: "+error.getMessage(),Toast.LENGTH_LONG).show();
+        }
+    }
 
     private void enablePill() {
         if(authorizationCheck==null || !authorizationCheck.isChecked()) {
