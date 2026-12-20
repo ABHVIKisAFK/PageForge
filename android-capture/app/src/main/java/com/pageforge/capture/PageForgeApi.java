@@ -3,7 +3,7 @@ package com.pageforge.capture;
 /** Built-in HTTPS endpoints for PageForge services. */
 public final class PageForgeApi {
     private PageForgeApi() {}
-    public static final String BASE_URL = "https://page-forge-woad.vercel.app";
+    public static final String BASE_URL = "https://pageforge-ocr.gfff52294.workers.dev";
     public static final String OCR_SPACE_URL = "https://pageforge-ocr.gfff52294.workers.dev";
     public static final String OCR_URL = OCR_SPACE_URL + "/api/v1/ocr";
     public static final String OCR_BATCH_URL = OCR_SPACE_URL + "/api/v1/ocr/batch";
