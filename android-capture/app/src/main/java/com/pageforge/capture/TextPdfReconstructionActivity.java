@@ -49,7 +49,7 @@ public class TextPdfReconstructionActivity extends Activity {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(15), dp(15), dp(15), dp(15));
-        card.setBackground(PageForgeStyle.cardBackground(this));
+        card.setBackground(round(PageForgeStyle.surface(this), dp(18)));
         preview = text(extracted.isEmpty() ? "No OCR text is saved yet. Run OCR first, then return here." : extracted, 13, 0xff30251d, false);
         card.addView(preview, wrap());
         scroll.addView(card);
@@ -166,9 +166,9 @@ public class TextPdfReconstructionActivity extends Activity {
         Button b = new Button(this); b.setText(value); b.setAllCaps(false);
         b.setTextSize(PageForgeStyle.font(this, 14));
         b.setTextColor(primary ? 0xffffffff : 0xffb14d1d);
-        b.setBackground(PageForgeStyle.buttonBackground(this, primary));
+        b.setBackground(round(primary ? 0xffe65b1f : 0xffffead9, dp(15)));
         return b;
     }
-    private LinearLayout.LayoutParams wrap() { return new LinearLayout.LayoutParams(-1, -2); }
+    private android.graphics.drawable.GradientDrawable round(int color, int radius) {\n        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();\n        d.setColor(color); d.setCornerRadius(radius); d.setStroke(dp(1), PageForgeStyle.stroke(this)); return d;\n    }\n    private LinearLayout.LayoutParams wrap() { return new LinearLayout.LayoutParams(-1, -2); }
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
 }
