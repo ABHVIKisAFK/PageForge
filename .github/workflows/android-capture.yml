@@ -36,7 +36,9 @@ jobs:
         shell: bash
         run: |
           APP_VERSION="$(sed -nE 's/.*versionName "([^"]+)".*/\1/p' android-capture/app/build.gradle)"
+          APP_CODE="$(sed -nE 's/.*versionCode ([0-9]+).*/\1/p' android-capture/app/build.gradle)"
           test "$APP_VERSION" = "0.3.5" || { echo "Refusing to build unexpected version: $APP_VERSION"; exit 1; }
+          test "$APP_CODE" = "16" || { echo "Refusing to build unexpected version code: $APP_CODE"; exit 1; }
           FONT="android-capture/app/src/main/assets/fonts/hubhead.otf"
           test -s "$FONT"
           test "$(stat -c%s "$FONT")" -gt 100000
