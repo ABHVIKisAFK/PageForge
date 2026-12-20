@@ -4,6 +4,14 @@ PageForge is a document workspace that turns pages, PDFs and images into text yo
 
 It brings document capture, text recognition, document reconstruction, PDF reading and AI-assisted reading together in one app.
 
+## Install PageForge
+
+**Download the latest signed Android APK:** [PageForge for Android](https://github.com/ABHVIKisAFK/PageForge/releases/latest)
+
+Open the latest release and download `PageForge-0.3.9.apk`. Check the SHA-256 checksum file published beside it if you want to verify the download. Install only releases published by this repository. Android may ask you to confirm installation from your browser or file manager. Keep Play Protect enabled.
+
+If no release is published yet, the maintainer must configure the four Android signing secrets described in [the release signing guide](android-capture/RELEASE_SIGNING.md), then run **Actions → PageForge signed Android release**. The debug APK in Actions is for development and testing, not the recommended public install.
+
 ## What PageForge can do
 
 ### Capture pages
@@ -24,11 +32,13 @@ Ask the AI Reader questions about an imported PDF or extracted text. It uses rel
 ### Make the app yours
 Choose light or dark appearance, adjust text size and use supported custom fonts.
 
-## How it works
+## Privacy and security
 
-PageForge keeps imported files and generated documents on your device. Basic on-device text recognition is available without relying on the hosted services. Hosted OCR and the AI Reader require an internet connection.
+PageForge keeps imported files and generated documents on your device by default. Basic on-device text recognition is available without relying on hosted services. Hosted OCR and the AI Reader require an internet connection.
 
-When a feature uses hosted OCR or AI, relevant document content is sent to the service to process your request. Do not submit sensitive documents unless you are comfortable with that processing.
+When a feature uses hosted OCR or AI, relevant document content is sent to the configured PageForge service for processing. Do not submit sensitive documents unless you are comfortable with that processing. Never share signing keys, passwords or service credentials.
+
+PageForge uses Android's system permission prompts for screen capture and requires the relevant overlay and accessibility capabilities for its user-initiated floating capture and scrolling features. These permissions are disclosed in the app documentation. Keep Android and Play Protect protections enabled.
 
 ## Important limitations
 
