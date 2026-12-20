@@ -170,7 +170,7 @@ public class OcrActivity extends Activity {
                                 getSharedPreferences("pageforge",MODE_PRIVATE).edit().putString("last_ocr_text",partialText).apply();
                                 final String modelLabel=modelUsed;
                                 main.post(()->{processingBar.setProgress(progress);status.setText("Gemini "+modelLabel+": completed page "+progress+" of "+total+". Saved progress.");result.setText(partialText);pdfButton.setEnabled(true);});
-                                if(n+1<count)Thread.sleep(4100L);
+                                if(n+1<count)Thread.sleep(5100L);
                             }
                         }
                         if(pdf.getPageCount()>500)all.append("\n[Only the first 500 pages were processed. Import the remaining pages separately.]");
@@ -233,25 +233,43 @@ public class OcrActivity extends Activity {
         OcrResult(String text,String provider,String model){this.text=text;this.provider=provider;this.model=model;}
     }
 
-    // Never leave users waiting through a one-minute quota backoff.
-    // Retry one fast empty/temporary response only; surface quota and timeout errors immediately.
+    // Stay below the server's 12-requests-per-minute limit. If its rolling
+    // window is already full, wait for that window to reset and retry this page.
+    // Provider quota errors are surfaced immediately; completed pages stay saved.
     private OcrResult requestAiOcrWithRetry(Bitmap bitmap) throws Exception {
         try {
             return requestAiOcr(bitmap);
         } catch (Exception error) {
             String message = error.getMessage() == null ? "" : error.getMessage().toLowerCase(java.util.Locale.ROOT);
-            boolean rateLimited = message.contains("429") || message.contains("rate limit")
-                || message.contains("quota") || message.contains("retry after the limit");
-            boolean timedOut = message.contains("timed out") || message.contains("timeout");
-            boolean retryable = !rateLimited && !timedOut && (message.contains("empty ocr result")
-                || message.contains("empty server response") || message.contains("502")
-                || message.contains("503") || message.contains("no ocr return"));
+            boolean pageForgeWindowFull = message.contains("ocr request limit reached")
+                || message.contains("pageforge will retry after the limit resets");
+            if (pageForgeWindowFull) {
+                main.post(() -> status.setText("Request window full. Waiting 60 seconds, then resuming this page. Completed pages are saved."));
+                try {
+                    Thread.sleep(61_000L);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new IOException("OCR stopped while waiting for the request window to reset.", interrupted);
+                }
+                if (cancelRequested) throw new IOException("OCR stopped.");
+                return requestAiOcr(bitmap);
+            }
+
+            String messageLower = message;
+            boolean rateLimited = messageLower.contains("429") || messageLower.contains("rate limit")
+                || messageLower.contains("quota");
+            boolean timedOut = messageLower.contains("timed out") || messageLower.contains("timeout");
+            boolean retryable = !rateLimited && !timedOut && (messageLower.contains("empty ocr result")
+                || messageLower.contains("empty server response") || messageLower.contains("502")
+                || messageLower.contains("503") || messageLower.contains("no ocr return"));
             if (!retryable) throw error;
-            try { Thread.sleep(1200L); }
-            catch (InterruptedException interrupted) {
+            try {
+                Thread.sleep(1500L);
+            } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
                 throw new IOException("OCR retry was interrupted.", interrupted);
             }
+            if (cancelRequested) throw new IOException("OCR stopped.");
             return requestAiOcr(bitmap);
         }
     }
