@@ -6,6 +6,7 @@ on:
       - feature/android-mediaprojection-capture
       - fix/ocr-progress-cancel-reliability
       - feat/math-pdf-reconstruction
+      - fix/reconstruction-build-check
   pull_request:
     paths:
       - "android-capture/**"
