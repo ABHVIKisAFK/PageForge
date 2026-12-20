@@ -2,6 +2,11 @@ plugins {
     id "com.android.application"
 }
 
+// Firebase configuration is supplied by google-services.json when the project is connected.
+if (file("google-services.json").exists()) {
+    apply plugin: "com.google.gms.google-services"
+}
+
 def releaseKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
 
 android {
@@ -48,5 +53,8 @@ android {
 }
 
 dependencies {
-    implementation "com.google.mlkit:text-recognition:16.0.1"
+    implementation platform("com.google.firebase:firebase-bom:35.3.0")
+    implementation "com.google.firebase:firebase-ai"
+    implementation "com.google.firebase:firebase-appcheck-debug"
+    implementation "com.google.firebase:firebase-appcheck-playintegrity"
 }
