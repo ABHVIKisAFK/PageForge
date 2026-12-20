@@ -7,6 +7,12 @@ import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.pdf.PdfDocument;
 import android.net.Uri;
+import android.content.Intent;
+import android.database.Cursor;
+import java.io.InputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
@@ -35,7 +41,9 @@ import java.util.regex.Pattern;
 public class TextPdfReconstructionActivity extends Activity {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private TextView preview, status;
-    private Button exportButton, fontButton;
+    private Button exportButton, fontButton, customFontButton, txtExportButton;
+    private static final int PICK_CUSTOM_FONT = 7401;
+    private Typeface customTypeface;
     private EditText removeWordsInput;
     private String extracted = "";
 
@@ -69,7 +77,12 @@ public class TextPdfReconstructionActivity extends Activity {
             fontButton.setText(fontLabel());
             updatePreview();
         });
-        root.addView(fontRow, withBottom(10));
+        root.addView(fontRow, withBottom(8));
+
+        customFontButton = button("Import .OTF / .TTF font", false);
+        customFontButton.setText(customFontLabel());
+        customFontButton.setOnClickListener(v -> pickCustomFont());
+        root.addView(customFontButton, withBottom(10));
 
         // Post-OCR text cleanup only. This never changes the OCR recognition pipeline.
         LinearLayout filterPanel = new LinearLayout(this);
@@ -124,10 +137,119 @@ public class TextPdfReconstructionActivity extends Activity {
         LinearLayout.LayoutParams ep = wrap(); ep.topMargin = dp(9); root.addView(exportButton, ep);
         exportButton.setOnClickListener(v -> export(extracted));
 
+        txtExportButton = button("Export plain TXT", false);
+        txtExportButton.setEnabled(!extracted.trim().isEmpty());
+        LinearLayout.LayoutParams txp = wrap(); txp.topMargin = dp(7); root.addView(txtExportButton, txp);
+        txtExportButton.setOnClickListener(v -> exportTxt(extracted));
+
         Button renderer = button("Open original page-image renderer", false);
         LinearLayout.LayoutParams rp = wrap(); rp.topMargin = dp(7); root.addView(renderer, rp);
         renderer.setOnClickListener(v -> startActivity(new android.content.Intent(this, PdfSnapPageActivity.class)));
         setContentView(root);
+    }
+
+    private String customFontLabel() {
+        String name = getSharedPreferences("pageforge", MODE_PRIVATE).getString("custom_ocr_font_name", "");
+        return name.isEmpty() ? "Import .OTF / .TTF font" : "Custom font: " + name;
+    }
+
+    private Typeface selectedTypeface() {
+        String path = getSharedPreferences("pageforge", MODE_PRIVATE).getString("custom_ocr_font_path", "");
+        if (!path.isEmpty()) {
+            try {
+                File file = new File(path);
+                if (file.isFile() && file.length() > 0) {
+                    if (customTypeface == null) customTypeface = Typeface.createFromFile(file);
+                    return customTypeface;
+                }
+            } catch (RuntimeException ignored) {}
+        }
+        return PageForgeStyle.typeface(this, Typeface.NORMAL);
+    }
+
+    private void pickCustomFont() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"font/otf", "font/ttf", "application/x-font-otf", "application/x-font-ttf"});
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(intent, PICK_CUSTOM_FONT);
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != PICK_CUSTOM_FONT || resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        try {
+            getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            String displayName = "custom-font";
+            try (Cursor cursor = getContentResolver().query(uri, null, null, null, null)) {
+                if (cursor != null && cursor.moveToFirst()) {
+                    int index = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+                    if (index >= 0) displayName = cursor.getString(index);
+                }
+            }
+            String lower = displayName.toLowerCase(Locale.ROOT);
+            if (!lower.endsWith(".otf") && !lower.endsWith(".ttf")) {
+                status.setText("Choose an .OTF or .TTF font file.");
+                return;
+            }
+            File destination = new File(getFilesDir(), "pageforge_custom_font" + (lower.endsWith(".otf") ? ".otf" : ".ttf"));
+            try (InputStream in = getContentResolver().openInputStream(uri);
+                 FileOutputStream out = new FileOutputStream(destination)) {
+                if (in == null) throw new IOException("Could not read the selected font.");
+                byte[] buffer = new byte[8192];
+                int count;
+                while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+            }
+            customTypeface = Typeface.createFromFile(destination);
+            getSharedPreferences("pageforge", MODE_PRIVATE).edit()
+                .putString("custom_ocr_font_path", destination.getAbsolutePath())
+                .putString("custom_ocr_font_name", displayName).apply();
+            customFontButton.setText(customFontLabel());
+            updatePreview();
+            status.setText("Custom font applied to the reconstruction preview and PDF export. OCR text is unchanged.");
+        } catch (Exception error) {
+            status.setText("Could not load this font: " + error.getMessage());
+        }
+    }
+
+    private void exportTxt(String source) {
+        if (source == null || source.trim().isEmpty()) return;
+        txtExportButton.setEnabled(false);
+        status.setText("Saving plain text…");
+        worker.execute(() -> {
+            String name = "PageForge_OCR_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date()) + ".txt";
+            Uri uri = null;
+            try {
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                values.put(MediaStore.MediaColumns.MIME_TYPE, "text/plain");
+                values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOCUMENTS + "/PageForge/Reconstructed/");
+                values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+                uri = getContentResolver().insert(MediaStore.Files.getContentUri("external"), values);
+                if (uri == null) throw new IllegalStateException("Could not create the TXT file.");
+                try (OutputStream out = getContentResolver().openOutputStream(uri, "w")) {
+                    if (out == null) throw new IllegalStateException("Could not write the TXT file.");
+                    out.write(source.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                }
+                ContentValues ready = new ContentValues();
+                ready.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                getContentResolver().update(uri, ready, null, null);
+                final String savedName = name;
+                runOnUiThread(() -> {
+                    status.setText("Saved plain text to Documents/PageForge/Reconstructed/" + savedName);
+                    txtExportButton.setEnabled(true);
+                    Toast.makeText(this, "TXT file saved.", Toast.LENGTH_LONG).show();
+                });
+            } catch (Exception error) {
+                if (uri != null) try { getContentResolver().delete(uri, null, null); } catch (Exception ignored) {}
+                runOnUiThread(() -> {
+                    status.setText("TXT export failed: " + error.getMessage());
+                    txtExportButton.setEnabled(true);
+                });
+            }
+        });
     }
 
     private void removeWords() {
@@ -171,6 +293,7 @@ public class TextPdfReconstructionActivity extends Activity {
             .putString("last_ocr_text", extracted).apply();
         updatePreview();
         exportButton.setEnabled(!extracted.trim().isEmpty());
+        if (txtExportButton != null) txtExportButton.setEnabled(!extracted.trim().isEmpty());
         status.setText("Removed " + removed + " matching occurrence(s). Changes saved to OCR text.");
         Toast.makeText(this, "Removed " + removed + " occurrence(s).", Toast.LENGTH_SHORT).show();
     }
@@ -186,12 +309,13 @@ public class TextPdfReconstructionActivity extends Activity {
             .remove("last_ocr_text_before_pdf_filter").apply();
         updatePreview();
         exportButton.setEnabled(!extracted.trim().isEmpty());
+        if (txtExportButton != null) txtExportButton.setEnabled(!extracted.trim().isEmpty());
         status.setText("Original extracted text restored.");
     }
 
     private void updatePreview() {
         if (preview == null) return;
-        preview.setTypeface(PageForgeStyle.typeface(this, Typeface.NORMAL));
+        preview.setTypeface(selectedTypeface());
         preview.setText(buildPreview(extracted));
     }
 
@@ -222,7 +346,7 @@ public class TextPdfReconstructionActivity extends Activity {
         exportButton.setEnabled(false);
         fontButton.setEnabled(false);
         status.setText("Formatting headings, paragraphs and equations…");
-        final Typeface selectedTypeface = PageForgeStyle.typeface(this, Typeface.NORMAL);
+        final Typeface selectedTypeface = selectedTypeface();
         worker.execute(() -> {
             String name = "PageForge_Reconstructed_" +
                 new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date()) + ".pdf";
@@ -243,7 +367,7 @@ public class TextPdfReconstructionActivity extends Activity {
                 Paint equation = new Paint(Paint.ANTI_ALIAS_FLAG);
                 equation.setColor(0xff20242a);
                 equation.setTextSize(12f);
-                equation.setTypeface(Typeface.create("serif", Typeface.BOLD));
+                equation.setTypeface(Typeface.create(selectedTypeface, Typeface.BOLD));
 
                 String[] lines = normalizeSource(source).split("\n", -1);
                 for (String raw : lines) {
