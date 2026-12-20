@@ -7,6 +7,9 @@ test("Cloudflare worker health check identifies primary and backup OCR routes", 
   assert.equal(response.status, 200);
   const body = await response.json();
   assert.equal(body.ok, true);
+  assert.equal(body.service, "PageForge");
+  assert.ok(body.routes.includes("/api/health"));
+  assert.ok(body.routes.includes("/api/v1/chat"));
   assert.ok(body.routes.includes("/api/v1/ocr"));
   assert.ok(body.routes.includes("/api/v1/ocr/batch"));
   assert.ok(body.routes.includes("/backup"));
@@ -41,4 +44,16 @@ test("Cloudflare backup endpoint rejects malformed image data", async () => {
   });
   const response = await worker.fetch(request, {});
   assert.equal(response.status, 400);
+});
+
+
+test("Cloudflare AI Reader rejects missing question and document text", async () => {
+  const request = new Request("https://worker.test/api/v1/chat", {
+    method: "POST",
+    headers: { "content-type": "application/json", "cf-connecting-ip": "192.0.2.14" },
+    body: JSON.stringify({ question: "", documentText: "" })
+  });
+  const response = await worker.fetch(request, {});
+  assert.equal(response.status, 400);
+  assert.match((await response.json()).error, /question/i);
 });
