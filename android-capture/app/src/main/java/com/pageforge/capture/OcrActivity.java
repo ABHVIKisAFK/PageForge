@@ -185,6 +185,7 @@ public class OcrActivity extends Activity {
                     modelUsed=aiResult.model;
                     String pageText=aiResult.text;
                     if(pageText.startsWith("[IMAGE_QUALITY: RETAKE]")){
+                        retakePages++;
                         pageText=pageText.substring("[IMAGE_QUALITY: RETAKE]".length()).trim();
                         if(pageText.isEmpty()) pageText="The photo is too blurred, dark, angled or cropped for reliable reading.";
                         final String retakeReason=pageText;
