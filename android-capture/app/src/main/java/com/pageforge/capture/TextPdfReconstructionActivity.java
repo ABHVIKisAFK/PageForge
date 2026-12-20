@@ -101,7 +101,7 @@ public class TextPdfReconstructionActivity extends Activity {
 
     private CharSequence buildPreview(String source) {
         SpannableStringBuilder out = new SpannableStringBuilder();
-        String[] lines = source.replace("\r", "").split("\n", -1);
+        String[] lines = normalizeSource(source).split("\n", -1);
         for (String raw : lines) {
             String line = formatMath(raw);
             int start = out.length();
@@ -149,7 +149,7 @@ public class TextPdfReconstructionActivity extends Activity {
                 equation.setTextSize(12f);
                 equation.setTypeface(Typeface.create("serif", Typeface.BOLD));
 
-                String[] lines = source.replace("\r", "").split("\n", -1);
+                String[] lines = normalizeSource(source).split("\n", -1);
                 for (String raw : lines) {
                     String trimmed = raw.trim();
                     if (trimmed.isEmpty()) {
@@ -305,6 +305,9 @@ public class TextPdfReconstructionActivity extends Activity {
     private static String formatMath(String input) {
         String value = input == null ? "" : input.trim();
         value = value.replace("**", "").replace("__", "").replace("\\$", "$");
+        value = replaceHtmlScript(value, "sub", false);
+        value = replaceHtmlScript(value, "sup", true);
+        value = value.replace("&nbsp;", " ").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&").replace("&deg;", "°");
         value = value.replace("$", "").replace("\\(", "").replace("\\)", "")
             .replace("\\[", "").replace("\\]", "");
         value = value.replace("\\left", "").replace("\\right", "");
@@ -318,7 +321,7 @@ public class TextPdfReconstructionActivity extends Activity {
             .replace("\\theta", "θ").replace("\\alpha", "α")
             .replace("\\beta", "β").replace("\\Delta", "Δ")
             .replace("\\sum", "∑").replace("\\int", "∫")
-            .replace("\\angle", "∠").replace("\\degree", "°")
+            .replace("\\angle", "∠").replace("\\degree", "°").replace("\\circ", "°")
             .replace("^\\circ", "°").replace("\\%", "%");
         value = unwrapLatex(value, "text");
         value = unwrapLatex(value, "mathrm");
@@ -328,9 +331,28 @@ public class TextPdfReconstructionActivity extends Activity {
         value = replaceScript(value, Pattern.compile("\\^([0-9+\\-=()]+)"), true);
         value = replaceScript(value, Pattern.compile("_\\{([^{}]+)\\}"), false);
         value = replaceScript(value, Pattern.compile("_([0-9+\\-=()]+)"), false);
+        value = value.replaceAll("(?i)</?(?:b|strong|i|em|u|span|math|mrow|mi|mn|mo|msup|msub)(?:\\s+[^>]*)?>", "");
         value = value.replace("{", "").replace("}", "");
         value = value.replaceAll("\\s+", " ").trim();
         return value;
+    }
+
+    private static String normalizeSource(String source) {
+        if (source == null) return "";
+        return source.replace("\\r", "")
+            .replaceAll("(?i)<br\\s*/?>", "\\n")
+            .replaceAll("(?i)</(?:p|div|li|tr|h[1-6])\\s*>", "\\n")
+            .replaceAll("(?i)<(?:p|div|li|tr|h[1-6])(?:\\s+[^>]*)?>", "")
+            .replaceAll("(?i)</?(?:ul|ol|table|tbody|thead|html|body)(?:\\s+[^>]*)?>", "");
+    }
+
+    private static String replaceHtmlScript(String value, String tag, boolean superscript) {
+        Pattern pattern = Pattern.compile("(?i)<" + tag + ">([^<]+)</" + tag + ">");
+        Matcher matcher = pattern.matcher(value);
+        StringBuffer out = new StringBuffer();
+        while (matcher.find()) matcher.appendReplacement(out, Matcher.quoteReplacement(toScript(matcher.group(1), superscript)));
+        matcher.appendTail(out);
+        return out.toString();
     }
 
     private static String unwrapLatex(String value, String command) {
