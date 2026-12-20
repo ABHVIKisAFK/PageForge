@@ -228,8 +228,8 @@ public class MainActivity extends Activity {
             getSharedPreferences(PREFS,MODE_PRIVATE).edit().putBoolean("dark_mode",!darkMode()).apply();
             returnHomeAfterSetting();
         });
-        addCard("CUSTOM FONT","Current font: "+PageForgeStyle.fontFamilyLabel(this)+". Import your own .ttf or .otf file.",PageForgeStyle.hasCustomFont(this)?"Choose another font":"Import .ttf / .otf font",()->pickFont());
-        if(PageForgeStyle.hasCustomFont(this)) addCard("FONT RESET","Remove the imported font and return to the system sans-serif font.","Use default font",()->{
+        addCard("EXTRACTED TEXT FONT","Hubhead remains the main app font. Import a .ttf or .otf file to make it available in the reconstruction font selector.",PageForgeStyle.hasCustomFont(this)?"Replace imported font":"Import .ttf / .otf font",()->pickFont());
+        if(PageForgeStyle.hasCustomFont(this)) addCard("FONT RESET","Remove the optional font from the extracted-text font selector. Hubhead remains the app font.","Remove imported font",()->{
             PageForgeStyle.clearCustomFont(this);
             returnHomeAfterSetting();
         });
@@ -281,7 +281,7 @@ public class MainActivity extends Activity {
                 }
                 Typeface.createFromFile(target);
                 getSharedPreferences(PREFS,MODE_PRIVATE).edit().putString("custom_font_path",target.getAbsolutePath()).putString("custom_font_name",name).apply();
-                Toast.makeText(this,"Font imported. PageForge is applying it.",Toast.LENGTH_SHORT).show();
+                Toast.makeText(this,"Font imported. Select it in PDF reconstruction.",Toast.LENGTH_SHORT).show();
             }catch(Exception e){
                 Toast.makeText(this,"Could not use that font. Choose a valid TTF or OTF file.",Toast.LENGTH_LONG).show();
             }
