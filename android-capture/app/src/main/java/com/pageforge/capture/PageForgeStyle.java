@@ -19,7 +19,7 @@ final class PageForgeStyle {
     static int stroke(Context c) { return dark(c) ? Color.rgb(65,58,53) : Color.rgb(242,228,216); }
     private static Typeface hubhead;
     private static Typeface importedAppFont;
-    private static String importedAppFontPath = "";\n    private static Typeface importedAppFont;\n    private static String importedAppFontPath = "";
+    private static String importedAppFontPath = "";
     static String fontFamily(Context c) {
         return c.getSharedPreferences("pageforge",Context.MODE_PRIVATE).getString("font_family","hubhead");
     }
