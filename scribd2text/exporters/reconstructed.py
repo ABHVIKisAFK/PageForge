@@ -118,7 +118,7 @@ def _blocks(text: str):
                     # OCR often puts each chapter on a separate line inside one table cell.
                     continuation = _NUMBERED.match(candidate_line)
                     if continuation and table_rows and len(table_rows[-1]) > 1:
-                        table_rows[-1][1] = (table_rows[-1][1] + "\\n" + candidate_line).strip()
+                        table_rows[-1][1] = (table_rows[-1][1] + "\n" + candidate_line).strip()
                         index += 1
                         continue
                     break
