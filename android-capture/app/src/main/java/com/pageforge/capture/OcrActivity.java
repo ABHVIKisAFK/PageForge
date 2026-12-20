@@ -58,7 +58,7 @@ public class OcrActivity extends Activity {
         root.addView(eyebrow);
         TextView title = text("Turn pages into text.",28,0xff30251d,true);
         LinearLayout.LayoutParams tp=wrap(); tp.topMargin=dp(8); root.addView(title,tp);
-        TextView intro=text("Import a PDF or image. PageForge reads scanned pages and handwriting, preserves page labels and saves progress as it works.",14,0xff7e6c5e,false);
+        TextView intro=text("Import a PDF or image. PageForge cloud OCR reads scanned pages and handwriting, preserves page labels and saves progress as it works.",14,0xff7e6c5e,false);
         LinearLayout.LayoutParams ip=wrap(); ip.topMargin=dp(7); ip.bottomMargin=dp(16); root.addView(intro,ip);
         LinearLayout sourceCard=card();
         source=text("No document selected.",13,0xff7e6c5e,false);
