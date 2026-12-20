@@ -339,9 +339,9 @@ public class TextPdfReconstructionActivity extends Activity {
 
     private static String normalizeSource(String source) {
         if (source == null) return "";
-        return source.replace("\\r", "")
-            .replaceAll("(?i)<br\\s*/?>", "\\n")
-            .replaceAll("(?i)</(?:p|div|li|tr|h[1-6])\\s*>", "\\n")
+        return source.replace("\r", "")
+            .replaceAll("(?i)<br\\s*/?>", "\n")
+            .replaceAll("(?i)</(?:p|div|li|tr|h[1-6])\\s*>", "\n")
             .replaceAll("(?i)<(?:p|div|li|tr|h[1-6])(?:\\s+[^>]*)?>", "")
             .replaceAll("(?i)</?(?:ul|ol|table|tbody|thead|html|body)(?:\\s+[^>]*)?>", "");
     }
