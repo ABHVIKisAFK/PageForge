@@ -143,15 +143,16 @@ public class OcrActivity extends Activity {
                                 modelUsed=aiResult.model;
                                 all.append("[Page ").append(n+1).append("]\n").append(pageText).append("\n\n");
                                 bitmap.recycle();
+                                savePartial(all.toString());
                                 final int progress=n+1, total=count;
                                 final String modelLabel=modelUsed;
-                                main.post(()->status.setText("Gemini "+modelLabel+": reading page "+progress+" of "+total+"…"));
-                                if(n+1<count)Thread.sleep(4100L);
+                                main.post(()->{progressBar.setProgress(Math.round(progress*100f/total));result.setText(all.toString());status.setText("Gemini "+modelLabel+": completed page "+progress+" of "+total+".");});
                             }
                         }
                         if(pdf.getPageCount()>500)all.append("\n[Only the first 500 pages were processed. Import the remaining pages separately.]");
                     }
                 } else {
+                    if(stopRequested) throw new IOException("OCR stopped by you.");
                     if(stopRequested) throw new IOException("OCR stopped by you.");
                     Bitmap bitmap;
                     try(InputStream in=getContentResolver().openInputStream(input)){bitmap=BitmapFactory.decodeStream(in);}
@@ -160,6 +161,8 @@ public class OcrActivity extends Activity {
                     modelUsed=aiResult.model;
                     all.append("[Page 1]\n").append(aiResult.text);
                     bitmap.recycle();
+                    savePartial(all.toString());
+                    main.post(()->{progressBar.setProgress(100);result.setText(all.toString());});
                 }
                 final String finalModel=modelUsed;
                 String extracted=all.toString().trim();
