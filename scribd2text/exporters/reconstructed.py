@@ -105,17 +105,17 @@ def _blocks(text: str):
 
 
 def _is_equation(value: str) -> bool:
-    return len(value) <= 180 and bool(re.search(r"(?:→|↔|⇌|=|\\\\rightarrow|\\\\leftrightarrow)", value)) and bool(
-        re.search(r"[A-Z][a-z]?(?:[0-9]|\\s*[+→=])", value)
+    return len(value) <= 180 and bool(re.search(r"(?:→|↔|⇌|=|\\rightarrow|\\leftrightarrow)", value)) and bool(
+        re.search(r"[A-Z][a-z]?(?:[0-9]|\s*[+→=])", value)
     )
 
 
 def _math_markup(value: str) -> str:
     """Escape OCR text, then typeset common chemical subscripts and math powers."""
     value = escape(value)
-    value = re.sub(r"(?<![A-Za-z])([A-Z][a-z]?)(\\d+)", r"\\1<sub>\\2</sub>", value)
-    value = re.sub(r"([A-Za-z])\\^(\\d+)", r"\\1<super>\\2</super>", value)
-    value = value.replace(r"\\\\rightarrow", "→").replace(r"\\\\times", "×")
+    value = re.sub(r"(?<![A-Za-z])([A-Z][a-z]?)(\d+)", r"\1<sub>\2</sub>", value)
+    value = re.sub(r"([A-Za-z])\^(\d+)", r"\1<super>\2</super>", value)
+    value = value.replace(r"\\rightarrow", "→").replace(r"\\times", "×")
     return value
 
 
