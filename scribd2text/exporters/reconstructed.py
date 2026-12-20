@@ -8,7 +8,7 @@ from xml.sax.saxutils import escape
 from docx import Document as WordDocument
 from docx.shared import Inches
 from reportlab.lib import colors
-from reportlab.lib.enums import TA_CENTER, TA_LEFT
+from reportlab.lib.enums import TA_CENTER
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import mm
@@ -105,7 +105,7 @@ def _blocks(text: str):
 
 
 def _is_equation(value: str) -> bool:
-    return len(value) <= 180 and bool(re.search(r"(?:→|↔|⇌|=|\\\\rightarrow|\\\\leftrightarrow)", value)) and bool(
+    return len(value) <= 180 and bool(re.search(r"(?:→|↔|⇌|=|\\rightarrow|\\leftrightarrow)", value)) and bool(
         re.search(r"[A-Z][a-z]?(?:[0-9]|\\s*[+→=])", value)
     )
 
@@ -144,7 +144,8 @@ def export_reconstructed_pdf(doc: Document, path: str | Path) -> Path:
         alignment=TA_CENTER, backColor=colors.HexColor("#F4F5F7"),
         borderColor=colors.HexColor("#E5E7EB"), borderWidth=0.5,
         borderPadding=8, spaceBefore=5, spaceAfter=12,
-    ))    story = [Paragraph(escape(doc.title), styles["ReconstructedTitle"])]
+    ))
+    story = [Paragraph(escape(doc.title), styles["ReconstructedTitle"])]
     for page_index, page in enumerate(doc.pages):
         if page_index:
             story.append(PageBreak())
@@ -160,7 +161,7 @@ def export_reconstructed_pdf(doc: Document, path: str | Path) -> Path:
                 story.append(Paragraph(escape(value), styles["ReconstructedHeading"]))
             elif kind in {"bullet_list", "numbered_list"}:
                 items = [
-                    ListItem(Paragraph(escape(item), styles["ReconstructedBody"]), leftIndent=10)
+                    ListItem(Paragraph(_math_markup(item), styles["ReconstructedBody"]), leftIndent=10)
                     for item in value
                 ]
                 story.append(ListFlowable(
