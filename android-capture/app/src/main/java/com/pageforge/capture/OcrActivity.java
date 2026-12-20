@@ -671,7 +671,7 @@ public class OcrActivity extends Activity {
             JSONObject body = new JSONObject();
             body.put("image", "data:image/jpeg;base64," + encoded);
             body.put("mimeType", "image/jpeg");
-            connection = (HttpURLConnection) new URL(PageForgeApi.OCR_SPACE_URL).openConnection();
+            connection = (HttpURLConnection) new URL(PageForgeApi.OCR_BACKUP_URL).openConnection();
             activeConnection = connection;
             connection.setRequestMethod("POST");
             connection.setConnectTimeout(20000);
