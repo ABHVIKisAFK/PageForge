@@ -163,7 +163,7 @@ public class MainActivity extends Activity {
             getSharedPreferences("pageforge",MODE_PRIVATE).edit().putBoolean("dark_mode",!darkMode()).apply();
             recreate();
         });
-        addCard("FONT FAMILY", "Current font: "+PageForgeStyle.fontFamilyLabel(this)+". Cycle between sans, serif and monospace.", "Change font", () -> { PageForgeStyle.cycleFontFamily(this); recreate(); });
+        addCard("FONT FAMILY", "Current font: "+PageForgeStyle.fontFamilyLabel(this)+". Choose Hubhead, Sans, Serif or Monospace.", "Change font", () -> { PageForgeStyle.cycleFontFamily(this); recreate(); });
         LinearLayout fontCard=card();
         fontCard.addView(label("TEXT SIZE"));
         TextView sizeValue=body("Text scale: "+Math.round(fontScale()*100)+"%");
