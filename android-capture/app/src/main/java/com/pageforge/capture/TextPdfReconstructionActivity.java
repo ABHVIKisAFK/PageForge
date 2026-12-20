@@ -11,6 +11,8 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.text.SpannableStringBuilder;
+import android.text.InputType;
+import android.widget.EditText;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.RelativeSizeSpan;
 import android.text.style.StyleSpan;
@@ -34,6 +36,7 @@ public class TextPdfReconstructionActivity extends Activity {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private TextView preview, status;
     private Button exportButton, fontButton;
+    private EditText removeWordsInput;
     private String extracted = "";
 
     @Override protected void onCreate(Bundle state) {
@@ -68,6 +71,40 @@ public class TextPdfReconstructionActivity extends Activity {
         });
         root.addView(fontRow, withBottom(10));
 
+        // Post-OCR text cleanup only. This never changes the OCR recognition pipeline.
+        LinearLayout filterPanel = new LinearLayout(this);
+        filterPanel.setOrientation(LinearLayout.VERTICAL);
+        filterPanel.setPadding(dp(12), dp(9), dp(12), dp(10));
+        filterPanel.setBackground(round(PageForgeStyle.surface(this), dp(14)));
+        TextView filterTitle = text("REMOVE WORDS FROM EXTRACTED TEXT", 10, 0xffe66725, true);
+        filterPanel.addView(filterTitle, wrap());
+        removeWordsInput = new EditText(this);
+        removeWordsInput.setSingleLine(true);
+        removeWordsInput.setTextSize(PageForgeStyle.font(this, 13));
+        removeWordsInput.setTextColor(PageForgeStyle.primaryText(this));
+        removeWordsInput.setHintTextColor(PageForgeStyle.mutedText(this));
+        removeWordsInput.setHint("Words or phrases, separated by commas");
+        removeWordsInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        removeWordsInput.setPadding(dp(10), 0, dp(10), 0);
+        removeWordsInput.setBackground(round(PageForgeStyle.background(this), dp(10)));
+        LinearLayout.LayoutParams filterInputParams = wrap();
+        filterInputParams.topMargin = dp(6);
+        filterPanel.addView(removeWordsInput, filterInputParams);
+        LinearLayout filterActions = new LinearLayout(this);
+        filterActions.setOrientation(LinearLayout.HORIZONTAL);
+        Button removeWordsButton = button("Remove words", true);
+        Button undoWordsButton = button("Undo", false);
+        filterActions.addView(removeWordsButton, new LinearLayout.LayoutParams(0, dp(42), 1f));
+        LinearLayout.LayoutParams undoWordsParams = new LinearLayout.LayoutParams(0, dp(42), 1f);
+        undoWordsParams.leftMargin = dp(8);
+        filterActions.addView(undoWordsButton, undoWordsParams);
+        LinearLayout.LayoutParams filterActionsParams = wrap();
+        filterActionsParams.topMargin = dp(7);
+        filterPanel.addView(filterActions, filterActionsParams);
+        root.addView(filterPanel, withBottom(10));
+        removeWordsButton.setOnClickListener(v -> removeWords());
+        undoWordsButton.setOnClickListener(v -> undoWordRemoval());
+
         ScrollView scroll = new ScrollView(this);
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
@@ -91,6 +128,65 @@ public class TextPdfReconstructionActivity extends Activity {
         LinearLayout.LayoutParams rp = wrap(); rp.topMargin = dp(7); root.addView(renderer, rp);
         renderer.setOnClickListener(v -> startActivity(new android.content.Intent(this, PdfSnapPageActivity.class)));
         setContentView(root);
+    }
+
+    private void removeWords() {
+        String requested = removeWordsInput.getText().toString().trim();
+        if (requested.isEmpty()) {
+            Toast.makeText(this, "Enter at least one word to remove.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        StringBuilder alternatives = new StringBuilder();
+        for (String part : requested.split("[,\\n]+")) {
+            String term = part.trim();
+            if (term.isEmpty()) continue;
+            if (alternatives.length() > 0) alternatives.append("|");
+            alternatives.append(Pattern.quote(term));
+        }
+        if (alternatives.length() == 0) return;
+
+        Pattern pattern = Pattern.compile("(?<![\\p{L}\\p{N}_])(?:" + alternatives
+            + ")(?![\\p{L}\\p{N}_])", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+        Matcher matcher = pattern.matcher(extracted);
+        StringBuffer filtered = new StringBuffer();
+        int removed = 0;
+        while (matcher.find()) {
+            removed++;
+            matcher.appendReplacement(filtered, "");
+        }
+        matcher.appendTail(filtered);
+        if (removed == 0) {
+            Toast.makeText(this, "No matching whole words were found.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        getSharedPreferences("pageforge", MODE_PRIVATE).edit()
+            .putString("last_ocr_text_before_pdf_filter", extracted).apply();
+        extracted = filtered.toString()
+            .replaceAll("[ \\t]+([,.;:!?])", "$1")
+            .replaceAll("[ \\t]{2,}", " ")
+            .replaceAll("\\n[ \\t]+", "\n")
+            .replaceAll("\\n{3,}", "\n\n").trim();
+        getSharedPreferences("pageforge", MODE_PRIVATE).edit()
+            .putString("last_ocr_text", extracted).apply();
+        updatePreview();
+        exportButton.setEnabled(!extracted.trim().isEmpty());
+        status.setText("Removed " + removed + " matching occurrence(s). Changes saved to OCR text.");
+        Toast.makeText(this, "Removed " + removed + " occurrence(s).", Toast.LENGTH_SHORT).show();
+    }
+
+    private void undoWordRemoval() {
+        android.content.SharedPreferences prefs = getSharedPreferences("pageforge", MODE_PRIVATE);
+        if (!prefs.contains("last_ocr_text_before_pdf_filter")) {
+            Toast.makeText(this, "There is no word removal to undo.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        extracted = prefs.getString("last_ocr_text_before_pdf_filter", extracted);
+        prefs.edit().putString("last_ocr_text", extracted)
+            .remove("last_ocr_text_before_pdf_filter").apply();
+        updatePreview();
+        exportButton.setEnabled(!extracted.trim().isEmpty());
+        status.setText("Original extracted text restored.");
     }
 
     private void updatePreview() {

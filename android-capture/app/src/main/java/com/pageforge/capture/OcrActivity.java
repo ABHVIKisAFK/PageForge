@@ -46,6 +46,10 @@ public class OcrActivity extends Activity {
     private volatile Thread workerThread;
     private Uri selected;
     private volatile boolean running;
+    private volatile long lastPrimaryOcrRequestAt;
+    private volatile int batchCurrentPage = 1;
+    private volatile int batchTotalPages = 1;
+    private static final long PRIMARY_OCR_MIN_INTERVAL_MS = 6_100L;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -168,6 +172,8 @@ public class OcrActivity extends Activity {
                         for(int n=startPage-1;n<count;n++){
                             if(isStopRequested()) throw new IOException("OCR stopped by you.");
                             final int currentPage=n+1, totalPages=count;
+                            batchCurrentPage=currentPage;
+                            batchTotalPages=totalPages;
                             main.post(()->{progressBar.setProgress(Math.round((currentPage-1)*100f/totalPages));status.setText("Preparing page "+currentPage+" of "+totalPages+"…");});
                             try(PdfRenderer.Page page=pdf.openPage(n)){
                                 float scale=Math.min(3.0f,2400f/Math.max(page.getWidth(),page.getHeight()));
@@ -200,21 +206,6 @@ public class OcrActivity extends Activity {
                                 prefs.edit().putInt("ocr_next_page",currentPage+1).putBoolean("ocr_complete",false).apply();
                                 final int completed=currentPage, failed=failedPages;
                                 main.post(()->{progressBar.setProgress(Math.round(completed*100f/totalPages));result.setText(all.toString());status.setText("Skipped unreadable page "+completed+" of "+totalPages+". Retake it with better focus and lighting. Continuing… ("+failed+" page(s) skipped)");});
-                            }
-                            if(currentPage < totalPages) {
-                                try {
-                                    long remaining=6200L;
-                                    while(remaining>0 && !isStopRequested()) {
-                                        long slice=Math.min(remaining,250L);
-                                        Thread.sleep(slice);
-                                        remaining-=slice;
-                                    }
-                                } catch(InterruptedException interrupted) {
-                                    if(isStopRequested()) throw new IOException("OCR stopped by you.",interrupted);
-                                    Thread.currentThread().interrupt();
-                                    throw new IOException("OCR pacing was interrupted.",interrupted);
-                                }
-                                if(isStopRequested()) throw new IOException("OCR stopped by you.");
                             }
                         }
                         main.post(()->progressBar.setProgress(100));
@@ -315,11 +306,43 @@ public class OcrActivity extends Activity {
 
     // Respect the server's Retry-After header instead of terminating a long PDF
     // after the server's 12-requests-per-minute OCR window is exhausted.
+    // The OCR endpoint allows 10 requests per minute per IP. Start requests
+    // at least 6.1 seconds apart, but let the OCR processing time count toward
+    // that interval instead of sleeping a fixed amount after every page.
+    private void waitForPrimaryOcrSlot() throws IOException {
+        // A batch of up to nine pages fits inside the server's ten-request
+        // minute window, so do not slow down short PDFs unnecessarily.
+        if (batchTotalPages <= 9) {
+            lastPrimaryOcrRequestAt = System.currentTimeMillis();
+            return;
+        }
+        long remaining = PRIMARY_OCR_MIN_INTERVAL_MS - (System.currentTimeMillis() - lastPrimaryOcrRequestAt);
+        while (remaining > 0 && !isStopRequested()) {
+            long seconds = Math.max(1L, (remaining + 999L) / 1000L);
+            final int page = batchCurrentPage;
+            final int total = batchTotalPages;
+            main.post(() -> status.setText("Balancing OCR speed · page " + page + " of " + total
+                + " · next request in about " + seconds + "s"));
+            try {
+                long slice = Math.min(remaining, 250L);
+                Thread.sleep(slice);
+            } catch (InterruptedException interrupted) {
+                if (isStopRequested()) throw new IOException("OCR stopped by you.", interrupted);
+                Thread.currentThread().interrupt();
+                throw new IOException("OCR pacing was interrupted.", interrupted);
+            }
+            remaining = PRIMARY_OCR_MIN_INTERVAL_MS - (System.currentTimeMillis() - lastPrimaryOcrRequestAt);
+        }
+        if (isStopRequested()) throw new IOException("OCR stopped by you.");
+        lastPrimaryOcrRequestAt = System.currentTimeMillis();
+    }
+
     private OcrResult requestAiOcrWithRetry(Bitmap bitmap) throws Exception {
         int transientRetries = 0;
         int rateLimitRetries = 0;
         while (!isStopRequested()) {
             try {
+                waitForPrimaryOcrSlot();
                 return requestAiOcr(bitmap);
             } catch (Exception error) {
                 if (isStopRequested()) throw new IOException("OCR stopped by you.", error);
