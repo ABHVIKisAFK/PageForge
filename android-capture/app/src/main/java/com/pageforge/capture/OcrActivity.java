@@ -8,6 +8,8 @@ import android.util.Base64;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.content.ContentValues;
+import android.provider.MediaStore;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -202,26 +204,57 @@ public class OcrActivity extends Activity {
 
 
 
+    // Build the PDF directly in Downloads. Do not route this action to the
+    // in-app PDF renderer or show a document-picker instead of creating it.
     private void createReconstructedPdf() {
         String extracted=getSharedPreferences("pageforge",MODE_PRIVATE).getString("last_ocr_text","");
-        if(extracted.trim().isEmpty()){Toast.makeText(this,"Extract text first.",Toast.LENGTH_SHORT).show();return;}
-        Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);
-        intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("application/pdf");
-        intent.putExtra(Intent.EXTRA_TITLE,"PageForge-Reconstructed.pdf");
-        startActivityForResult(intent,CREATE_PDF);
-    }
-
-    private void exportReconstructedPdf(Uri destination) {
-        String extracted=getSharedPreferences("pageforge",MODE_PRIVATE).getString("last_ocr_text","");
-        pdfButton.setEnabled(false);pdfButton.setText("Creating PDF…");
-        status.setText("Reconstructing headings, paragraphs and page layout locally…");
+        if(extracted.trim().isEmpty()){
+            Toast.makeText(this,"Extract text first.",Toast.LENGTH_SHORT).show();
+            return;
+        }
+        pdfButton.setEnabled(false);
+        pdfButton.setText("Creating PDF…");
+        status.setText("Reconstructing your OCR text into a formatted PDF…");
         worker.execute(()->{
+            Uri destination=null;
             try {
+                ContentValues values=new ContentValues();
+                values.put(MediaStore.MediaColumns.DISPLAY_NAME,"PageForge-Reconstructed-"+System.currentTimeMillis()+".pdf");
+                values.put(MediaStore.MediaColumns.MIME_TYPE,"application/pdf");
+                values.put(MediaStore.MediaColumns.RELATIVE_PATH,"Download/PageForge");
+                values.put(MediaStore.MediaColumns.IS_PENDING,1);
+                destination=getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,values);
+                if(destination==null) throw new IOException("Android could not create the PDF in Downloads.");
                 ReconstructedPdf.write(this,destination,extracted);
-                main.post(()->{pdfButton.setEnabled(true);pdfButton.setText("Reconstruct into PDF");status.setText("PDF created successfully. It is saved at the location you selected.");Toast.makeText(this,"Reconstructed PDF saved.",Toast.LENGTH_LONG).show();});
+                ContentValues ready=new ContentValues();
+                ready.put(MediaStore.MediaColumns.IS_PENDING,0);
+                getContentResolver().update(destination,ready,null,null);
+                Uri completed=destination;
+                main.post(()->{
+                    pdfButton.setEnabled(true);
+                    pdfButton.setText("Reconstruct into PDF");
+                    status.setText("Beautiful reconstructed PDF saved in Downloads/PageForge.");
+                    Toast.makeText(this,"PDF created in Downloads/PageForge.",Toast.LENGTH_LONG).show();
+                    Intent open=new Intent(Intent.ACTION_VIEW);
+                    open.setDataAndType(completed,"application/pdf");
+                    open.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    try {
+                        startActivity(Intent.createChooser(open,"Open reconstructed PDF"));
+                    } catch(android.content.ActivityNotFoundException noViewer) {
+                        status.setText("PDF saved in Downloads/PageForge. Install or choose a PDF viewer to open it.");
+                    }
+                });
             } catch(Exception error) {
-                main.post(()->{pdfButton.setEnabled(true);pdfButton.setText("Reconstruct into PDF");status.setText("PDF export failed: "+(error.getMessage()==null?"Unknown error":error.getMessage()));});
+                if(destination!=null) {
+                    try { getContentResolver().delete(destination,null,null); } catch(Exception ignored) {}
+                }
+                String message=error.getMessage()==null?"Unknown error":error.getMessage();
+                main.post(()->{
+                    pdfButton.setEnabled(true);
+                    pdfButton.setText("Reconstruct into PDF");
+                    status.setText("PDF export failed: "+message);
+                    Toast.makeText(this,"PDF export failed: "+message,Toast.LENGTH_LONG).show();
+                });
             }
         });
     }
