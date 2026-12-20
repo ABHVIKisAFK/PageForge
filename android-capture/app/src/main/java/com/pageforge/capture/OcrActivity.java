@@ -126,6 +126,8 @@ public class OcrActivity extends Activity {
             workerThread=Thread.currentThread();
             StringBuilder all=new StringBuilder();
             String modelUsed="gemini-3.5-flash-lite";
+            int failedPages=0;
+            int retakePages=0;
             try {
                 String type=getContentResolver().getType(input);
                 if("application/pdf".equals(type) || input.toString().toLowerCase().endsWith(".pdf")) {
@@ -135,6 +137,8 @@ public class OcrActivity extends Activity {
                         int count=Math.min(pdf.getPageCount(),500);
                         for(int n=0;n<count;n++){
                             if(stopRequested) throw new IOException("OCR stopped by you.");
+                            final int currentPage=n+1, totalPages=count;
+                            main.post(()->{progressBar.setProgress(Math.round((currentPage-1)*100f/totalPages));status.setText("Preparing page "+currentPage+" of "+totalPages+"…");});
                             try(PdfRenderer.Page page=pdf.openPage(n)){
                                 float scale=Math.min(3.0f,2400f/Math.max(page.getWidth(),page.getHeight()));
                                 Bitmap bitmap=Bitmap.createBitmap(Math.max(1,(int)(page.getWidth()*scale)),Math.max(1,(int)(page.getHeight()*scale)),Bitmap.Config.ARGB_8888);
@@ -145,34 +149,59 @@ public class OcrActivity extends Activity {
                                 finally { bitmap.recycle(); }
                                 String pageText=aiResult.text;
                                 modelUsed=aiResult.model;
-                                all.append("[Page ").append(n+1).append("]\n").append(pageText).append("\n\n");
+                                if(pageText.startsWith("[IMAGE_QUALITY: RETAKE]")){
+                                    retakePages++;
+                                    pageText=pageText.substring("[IMAGE_QUALITY: RETAKE]".length()).trim();
+                                    if(pageText.isEmpty()) pageText="The photo is too blurred, dark, angled or cropped for reliable reading.";
+                                }
+                                all.append("[Page ").append(currentPage).append("]\n").append(pageText).append("\n\n");
                                 savePartial(all.toString());
-                                final int progress=n+1, total=count;
+                                final int completed=currentPage, failed=failedPages, retakes=retakePages;
                                 final String modelLabel=modelUsed;
-                                main.post(()->{progressBar.setProgress(Math.round(progress*100f/total));result.setText(all.toString());status.setText("Gemini "+modelLabel+": completed page "+progress+" of "+total+".");});
+                                main.post(()->{progressBar.setProgress(Math.round(completed*100f/totalPages));result.setText(all.toString());status.setText("Gemini "+modelLabel+": page "+completed+" of "+totalPages+" processed. "+failed+" failed, "+retakes+" need a clearer photo.");});
+                            } catch(Exception pageError) {
+                                if(stopRequested || isFatalBatchError(pageError)) throw pageError;
+                                failedPages++;
+                                String reason=pageError.getMessage()==null?"The page could not be read.":pageError.getMessage();
+                                all.append("[Page ").append(currentPage).append(" - OCR failed]\n")
+                                   .append("This page could not be recognised: ").append(reason)
+                                   .append("\nPlease retake this page with sharp focus, bright even lighting, the whole page visible and the camera held straight.\n\n");
+                                savePartial(all.toString());
+                                final int completed=currentPage, failed=failedPages;
+                                main.post(()->{progressBar.setProgress(Math.round(completed*100f/totalPages));result.setText(all.toString());status.setText("Skipped unreadable page "+completed+" of "+totalPages+". Retake it with better focus and lighting. Continuing… ("+failed+" page(s) skipped)");});
                             }
                         }
+                        final int failedTotal=failedPages, retakeTotal=retakePages;
+                        main.post(()->progressBar.setProgress(100));
                         if(pdf.getPageCount()>500)all.append("\n[Only the first 500 pages were processed. Import the remaining pages separately.]");
                     }
                 } else {
                     if(stopRequested) throw new IOException("OCR stopped by you.");
-                    Bitmap bitmap;
-                    try(InputStream in=getContentResolver().openInputStream(input)){bitmap=BitmapFactory.decodeStream(in);}
-                    if(bitmap==null)throw new IllegalStateException("Could not decode the selected image.");
+                    Bitmap bitmap=decodeImageSampled(input);
+                    if(bitmap==null)throw new IllegalStateException("Could not decode the selected image. Try a standard JPEG or PNG photo.");
                     OcrResult aiResult;
                     try { aiResult=requestAiOcrWithRetry(bitmap); }
                     finally { bitmap.recycle(); }
                     modelUsed=aiResult.model;
-                    all.append("[Page 1]\n").append(aiResult.text);
+                    String pageText=aiResult.text;
+                    if(pageText.startsWith("[IMAGE_QUALITY: RETAKE]")){
+                        retakePages++;
+                        pageText=pageText.substring("[IMAGE_QUALITY: RETAKE]".length()).trim();
+                        if(pageText.isEmpty()) pageText="The photo is too blurred, dark, angled or cropped for reliable reading.";
+                        final String retakeReason=pageText;
+                        main.post(()->status.setText("Photo needs to be retaken. Use sharp focus, bright even lighting, show all page edges and hold the camera straight. "+retakeReason));
+                    }
+                    all.append("[Page 1]\n").append(pageText);
                     savePartial(all.toString());
                     main.post(()->{progressBar.setProgress(100);result.setText(all.toString());});
                 }
                 final String finalModel=modelUsed;
+                final int failedTotalForSummary=failedPages, retakeTotalForSummary=retakePages;
                 String extracted=all.toString().trim();
                 if(extracted.isEmpty())throw new IllegalStateException("No readable text found. Try a clearer scan or image.");
                 getSharedPreferences("pageforge",MODE_PRIVATE).edit().putString("last_ocr_text",extracted).apply();
                 workerThread=null;
-                main.post(()->{result.setText(extracted);status.setText("Extraction complete using Gemini "+finalModel+". Text saved locally for the AI Reader.");runButton.setText("Extract again");runButton.setEnabled(true);askButton.setEnabled(true);stopButton.setEnabled(false);progressBar.setProgress(100);running=false;});
+                main.post(()->{result.setText(extracted);status.setText("Extraction complete using Gemini "+finalModel+". "+failedTotalForSummary+" page(s) could not be read; "+retakeTotalForSummary+" page(s) need clearer photos. Text saved locally for the AI Reader.");runButton.setText("Extract again");runButton.setEnabled(true);askButton.setEnabled(true);stopButton.setEnabled(false);progressBar.setProgress(100);running=false;});
             } catch(Exception e) {
                 workerThread=null;
                 String partial=all.toString().trim();
@@ -184,6 +213,26 @@ public class OcrActivity extends Activity {
 
 
     private void savePartial(String value) { getSharedPreferences("pageforge",MODE_PRIVATE).edit().putString("last_ocr_text",value.trim()).apply(); }
+
+    private boolean isFatalBatchError(Exception error) {
+        String message=error.getMessage()==null?"":error.getMessage().toLowerCase(java.util.Locale.ROOT);
+        return message.contains("429") || message.contains("quota") || message.contains("rate limit")
+            || message.contains("401") || message.contains("403") || message.contains("permission denied")
+            || message.contains("not configured") || message.contains("app check") || message.contains("billing");
+    }
+
+    private Bitmap decodeImageSampled(Uri uri) throws Exception {
+        BitmapFactory.Options bounds=new BitmapFactory.Options();
+        bounds.inJustDecodeBounds=true;
+        try(InputStream in=getContentResolver().openInputStream(uri)){BitmapFactory.decodeStream(in,null,bounds);}
+        int sample=1;
+        int largest=Math.max(bounds.outWidth,bounds.outHeight);
+        while(largest/sample>3000) sample*=2;
+        BitmapFactory.Options options=new BitmapFactory.Options();
+        options.inSampleSize=sample;
+        options.inPreferredConfig=Bitmap.Config.ARGB_8888;
+        try(InputStream in=getContentResolver().openInputStream(uri)){return BitmapFactory.decodeStream(in,null,options);}
+    }
 
     private void stopOcr() {
         if(!running)return;
@@ -220,7 +269,8 @@ public class OcrActivity extends Activity {
                     || message.contains("could not reach") || message.contains("502")
                     || message.contains("503") || message.contains("no ocr return");
                 if (!transientFailure || attempt == 2 || stopRequested) throw error;
-                long waitMs = rateLimited ? 60_000L : 2_000L * attempt;
+                if(rateLimited) throw error;
+                long waitMs = 1_500L * attempt;
                 try {
                     Thread.sleep(waitMs);
                     if(stopRequested) throw new InterruptedException("Stopped");
