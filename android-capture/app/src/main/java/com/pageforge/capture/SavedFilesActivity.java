@@ -211,7 +211,7 @@ public class SavedFilesActivity extends Activity {
     }
     private Button actionButton(String value) {
         Button b=new Button(this); b.setText(value); b.setAllCaps(false); b.setTextSize(12);
-        b.setTextColor(PageForgeStyle.dark(this)?0xffffc49c:Color.rgb(177,77,29)); b.setTypeface(appFont(true));
+        b.setTextColor(PageForgeStyle.dark(this)?0xffffc49c:Color.rgb(177,77,29)); b.setTypeface(PageForgeStyle.typeface(this,Typeface.BOLD));
         b.setBackground(roundRect(PageForgeStyle.dark(this)?0xff302b29:Color.rgb(255,239,226),dp(13))); return b;
     }
     private LinearLayout card() {
@@ -226,14 +226,6 @@ public class SavedFilesActivity extends Activity {
         TextView t=new TextView(this); t.setText(value); t.setTextSize(PageForgeStyle.font(this,size));
         int resolved=color==Color.rgb(48,37,29)?textColor():color==Color.rgb(126,108,94)?mutedColor():color;
         t.setTextColor(resolved); t.setTypeface(PageForgeStyle.typeface(this,bold?Typeface.BOLD:Typeface.NORMAL)); return t;
-    }
-    private Typeface appFont(boolean bold) {
-        try {
-            return Typeface.create(Typeface.createFromAsset(getAssets(),"fonts/hubhead.otf"),
-                    bold ? Typeface.BOLD : Typeface.NORMAL);
-        } catch (RuntimeException missingFont) {
-            return Typeface.create("sans-serif", bold ? Typeface.BOLD : Typeface.NORMAL);
-        }
     }
     private GradientDrawable gradient(int[] colors) { return new GradientDrawable(GradientDrawable.Orientation.TL_BR,colors); }
     private GradientDrawable gradientRound(int[] colors,int radius) { GradientDrawable d=gradient(colors); d.setCornerRadius(radius); return d; }
