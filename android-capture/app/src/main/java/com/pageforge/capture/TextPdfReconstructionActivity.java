@@ -150,8 +150,8 @@ public class TextPdfReconstructionActivity extends Activity {
 
     private void cycleReconstructionFont() {
         android.content.SharedPreferences prefs=getSharedPreferences("pageforge",MODE_PRIVATE);
-        String current=prefs.getString("reconstruction_font_family","serif");
-        String next="serif".equals(current)?"sans-serif":"sans-serif".equals(current)?"monospace":"serif";
+        String current=prefs.getString("reconstruction_font_family","hubhead");
+        String next="hubhead".equals(current)?"sans-serif":"sans-serif".equals(current)?"serif":"serif".equals(current)?"monospace":"hubhead";
         prefs.edit().putString("reconstruction_font_family",next).remove("reconstruction_custom_font_path").remove("reconstruction_custom_font_name").apply();
         customTypeface=null;
     }
@@ -172,7 +172,11 @@ public class TextPdfReconstructionActivity extends Activity {
                 }
             } catch (RuntimeException ignored) {}
         }
-        String family=getSharedPreferences("pageforge",MODE_PRIVATE).getString("reconstruction_font_family","serif");
+        String family=getSharedPreferences("pageforge",MODE_PRIVATE).getString("reconstruction_font_family","hubhead");
+        if("hubhead".equals(family)) {
+            try { return Typeface.createFromAsset(getAssets(),"fonts/hubhead.otf"); }
+            catch(RuntimeException ignored) { return Typeface.create("sans-serif",Typeface.NORMAL); }
+        }
         return Typeface.create(family,Typeface.NORMAL);
     }
 
@@ -627,8 +631,8 @@ public class TextPdfReconstructionActivity extends Activity {
         android.content.SharedPreferences prefs=getSharedPreferences("pageforge",MODE_PRIVATE);
         String custom=prefs.getString("reconstruction_custom_font_name","");
         if(!custom.isEmpty())return "PDF font: "+custom;
-        String family=prefs.getString("reconstruction_font_family","serif");
-        String label="serif".equals(family)?"Serif":"monospace".equals(family)?"Monospace":"Sans";
+        String family=prefs.getString("reconstruction_font_family","hubhead");
+        String label="hubhead".equals(family)?"Hubhead":"serif".equals(family)?"Serif":"monospace".equals(family)?"Monospace":"Sans";
         return "PDF font: "+label;
     }
 
