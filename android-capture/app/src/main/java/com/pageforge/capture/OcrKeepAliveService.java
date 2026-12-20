@@ -27,6 +27,7 @@ public class OcrKeepAliveService extends Service {
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && ACTION_STOP.equals(intent.getAction())) {
+            getSharedPreferences("pageforge", MODE_PRIVATE).edit().putBoolean("ocr_stop_requested", true).apply();
             stopForeground(true);
             stopSelf();
             return START_NOT_STICKY;
