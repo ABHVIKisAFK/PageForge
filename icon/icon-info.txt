@@ -1,0 +1,16 @@
+PageForge Android launcher icon - design notes
+
+Add your reference information below, or upload a separate document into this folder.
+
+Preferred source artwork:
+- PNG, JPG, or WEBP
+- Highest available resolution
+- Keep the original file; do not pre-crop it
+
+Design requirements:
+- App name: PageForge
+- Target: Android launcher icon
+- Include adaptive-icon foreground/background considerations
+- Keep the main symbol legible at small launcher sizes
+
+Additional instructions:
