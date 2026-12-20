@@ -1,3 +1,9 @@
+> ⚠️ **PLAY PROTECT NOTICE**
+> 
+> PageForge is currently distributed as a preview APK and may trigger a Google Play Protect warning or installation block. A warning does not by itself prove the app is malware, but it also does not certify the app as safe. **Do not disable Play Protect or bypass a security block.** If installation is blocked, stop and report the detection so it can be investigated. Download builds only from the official [PageForge Releases](https://github.com/ABHVIKisAFK/PageForge/releases) page.
+>
+> 
+
 # PageForge
 
 <p align="center">
