@@ -4,7 +4,11 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: pageforge-signed-release
+  cancel-in-progress: false
 
 jobs:
   release:
@@ -12,6 +16,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -24,6 +30,15 @@ jobs:
         with:
           packages: "platforms;android-35 build-tools;35.0.0"
 
+      - name: Verify release version
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP_VERSION="$(sed -nE 's/.*versionName "([^"]+)".*/\1/p' android-capture/app/build.gradle)"
+          APP_CODE="$(sed -nE 's/.*versionCode ([0-9]+).*/\1/p' android-capture/app/build.gradle)"
+          test "$APP_VERSION" = "0.3.9" || { echo "Unexpected app version: $APP_VERSION"; exit 1; }
+          test "$APP_CODE" = "20" || { echo "Unexpected version code: $APP_CODE"; exit 1; }
+
       - name: Check release-signing secrets
         shell: bash
         env:
@@ -35,7 +50,7 @@ jobs:
           set -euo pipefail
           for name in KEYSTORE_B64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
             if [ -z "${!name}" ]; then
-              echo "Missing required GitHub Actions secret: ${name}"
+              echo "Missing required GitHub Actions secret: $name"
               exit 1
             fi
           done
@@ -62,7 +77,7 @@ jobs:
           set -euo pipefail
           gradle -p android-capture clean assembleRelease bundleRelease --no-daemon
 
-      - name: Verify release signatures
+      - name: Verify release outputs
         shell: bash
         run: |
           set -euo pipefail
@@ -73,14 +88,22 @@ jobs:
           unzip -t "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           jarsigner -verify -strict -certs "$AAB"
-          echo "Signed APK and AAB verification passed."
+          BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
+          printf '%s\n' "$BADGING" | grep -F "versionName='0.3.9'" >/dev/null
+          cp "$APK" PageForge-0.3.9.apk
+          cp "$AAB" PageForge-0.3.9.aab
+          sha256sum PageForge-0.3.9.apk PageForge-0.3.9.aab > PageForge-0.3.9.sha256
 
-      - name: Upload signed release files
-        uses: actions/upload-artifact@v4
+      - name: Publish installable release
+        uses: softprops/action-gh-release@v2
         with:
-          name: pageforge-0.3.1-signed-release
-          path: |
-            android-capture/app/build/outputs/apk/release/app-release.apk
-            android-capture/app/build/outputs/bundle/release/app-release.aab
-          if-no-files-found: error
-          retention-days: 30
+          tag_name: v0.3.9
+          name: PageForge 0.3.9
+          target_commitish: ${{ github.sha }}
+          generate_release_notes: true
+          draft: false
+          prerelease: false
+          files: |
+            PageForge-0.3.9.apk
+            PageForge-0.3.9.aab
+            PageForge-0.3.9.sha256
