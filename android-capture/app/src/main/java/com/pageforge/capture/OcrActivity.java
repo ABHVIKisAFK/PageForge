@@ -335,14 +335,20 @@ public class OcrActivity extends Activity {
 
     private boolean isStopRequested() { return stopRequested || getSharedPreferences("pageforge",MODE_PRIVATE).getBoolean("ocr_stop_requested",false); }
 
+    static void requestStopFromService(android.content.Context context) {
+        stopRequested = true;
+        context.getSharedPreferences("pageforge", MODE_PRIVATE).edit()
+            .putBoolean("ocr_stop_requested", true)
+            .putString("ocr_status", "Stopping OCR. Completed pages are being kept.").apply();
+        HttpURLConnection connection = activeConnection;
+        if (connection != null) connection.disconnect();
+        Thread thread = workerThread;
+        if (thread != null) thread.interrupt();
+    }
+
     private void stopOcr() {
         if(!running)return;
-        stopRequested=true;
-        getSharedPreferences("pageforge",MODE_PRIVATE).edit().putBoolean("ocr_stop_requested",true).apply();
-        HttpURLConnection connection=activeConnection;
-        if(connection!=null) connection.disconnect();
-        Thread thread=workerThread;
-        if(thread!=null) thread.interrupt();
+        requestStopFromService(this);
         stopButton.setEnabled(false);
         status.setText("Stopping OCR now. Completed pages are kept.");
         getSharedPreferences("pageforge",MODE_PRIVATE).edit().putString("ocr_status","Stopping OCR now. Completed pages are kept.").apply();
