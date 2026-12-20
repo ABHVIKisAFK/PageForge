@@ -102,8 +102,8 @@ public class MainActivity extends Activity {
 
     private void buildHome() {
         addEyebrow("WORKSPACE");
-        addTitle("Everything in\none place.");
-        addBody("Choose a workspace below. Each tool has its own focused screen, so the app stays tidy.");
+        addTitle("Your documents,\nmade readable.");
+        addBody("Capture, extract, reconstruct and explore your documents from one focused workspace.");
         addCard("GET STARTED", "1. Choose OCR and import a PDF or image. 2. Extract text with PageForge OCR. 3. Open AI Reader and ask questions with page references.", "Start with OCR", () -> showTab(2));
         addCard("CAPTURE", "Capture pages from a viewer you can access normally. Use the built-in scrolling controls without setting up a custom gesture profile.", "Open capture", () -> showTab(1));
         addCard("OCR WORKSPACE", "Extract readable text from PDFs and images, then use it in the AI Reader.", "Open OCR", () -> showTab(2));
