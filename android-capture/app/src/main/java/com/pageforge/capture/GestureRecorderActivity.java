@@ -22,7 +22,10 @@ import java.util.ArrayList;
 import java.util.Locale;
 
 public class GestureRecorderActivity extends Activity {
-    private static final int BG=Color.rgb(255,248,242), ACCENT=Color.rgb(230,103,37), TEXT=Color.rgb(48,37,29), MUTED=Color.rgb(126,108,94);
+    private static final int ACCENT=Color.rgb(230,103,37);
+    private int bgColor(){return PageForgeStyle.background(this);}
+    private int textColor(){return PageForgeStyle.primaryText(this);}
+    private int mutedColor(){return PageForgeStyle.mutedText(this);}
     private GesturePad pad;
     private TextView info;
     private Button recordButton, saveButton;
@@ -31,15 +34,16 @@ public class GestureRecorderActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().setStatusBarColor(BG);
-        getWindow().setNavigationBarColor(BG);
-        LinearLayout root=new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(dp(20),dp(22),dp(20),dp(20)); root.setBackgroundColor(BG);
+        getWindow().setStatusBarColor(bgColor());
+        getWindow().setNavigationBarColor(bgColor());
+        PageForgeStyle.applyBars(this);
+        LinearLayout root=new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(dp(20),dp(22),dp(20),dp(20)); root.setBackgroundColor(bgColor());
         TextView eyebrow=text("PAGEFORGE  /  GESTURE LAB",11,ACCENT,true); root.addView(eyebrow);
-        TextView title=text("Record your swipe",27,TEXT,true); LinearLayout.LayoutParams tp=lp(); tp.topMargin=dp(8); root.addView(title,tp);
-        TextView description=text("Use this separate test pad to make a natural swipe. Your document is not opened or touched while recording.",14,MUTED,false);
+        TextView title=text("Record your swipe",27,textColor(),true); LinearLayout.LayoutParams tp=lp(); tp.topMargin=dp(8); root.addView(title,tp);
+        TextView description=text("Use this separate test pad to make a natural swipe. Your document is not opened or touched while recording.",14,mutedColor(),false);
         LinearLayout.LayoutParams dp=lp(); dp.topMargin=dp(7); dp.bottomMargin=dp(16); root.addView(description,dp);
         pad=new GesturePad(); LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,0,1f); pp.bottomMargin=dp(14); root.addView(pad,pp);
-        info=text("Ready. Tap Record, then swipe once inside the pad.",13,MUTED,false); root.addView(info,lp());
+        info=text("Ready. Tap Record, then swipe once inside the pad.",13,mutedColor(),false); root.addView(info,lp());
         recordButton=button("Start recording"); LinearLayout.LayoutParams bp=lp(); bp.topMargin=dp(14); root.addView(recordButton,bp);
         recordButton.setOnClickListener(v->{ if(pad.recording){pad.stopRecording();}else{pad.startRecording();} updateState(); });
         Button replay=button("Preview recorded swipe"); LinearLayout.LayoutParams rp=lp(); rp.topMargin=dp(9); root.addView(replay,rp);
@@ -65,7 +69,7 @@ public class GestureRecorderActivity extends Activity {
     }
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
     private Button button(String s){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextSize(14);b.setTextColor(Color.WHITE);b.setBackground(round(ACCENT,dp(15)));return b;}
-    private TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setTypeface(android.graphics.Typeface.DEFAULT,bold?1:0);return t;}
+    private TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(PageForgeStyle.font(this,size));int resolved=color==Color.rgb(48,37,29)?textColor():color==Color.rgb(126,108,94)?mutedColor():color;t.setTextColor(resolved);t.setTypeface(PageForgeStyle.typeface(this,bold?1:0));return t;}
     private GradientDrawable round(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(radius);return d;}
     private LinearLayout.LayoutParams lp(){return new LinearLayout.LayoutParams(-1,-2);}
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
@@ -78,9 +82,9 @@ public class GestureRecorderActivity extends Activity {
         float previewX=-1,previewY=-1;
         GesturePad(){
             super(GestureRecorderActivity.this);
-            setBackground(round(Color.WHITE,dp(20)));
+            setBackground(round(PageForgeStyle.surface(GestureRecorderActivity.this),dp(20)));
             line.setColor(ACCENT);line.setStrokeWidth(dp(5));line.setStyle(Paint.Style.STROKE);line.setStrokeCap(Paint.Cap.ROUND);line.setStrokeJoin(Paint.Join.ROUND);
-            dot.setColor(ACCENT);guide.setColor(Color.rgb(242,224,208));guide.setStrokeWidth(dp(1));guide.setStyle(Paint.Style.STROKE);
+            dot.setColor(ACCENT);guide.setColor(PageForgeStyle.stroke(GestureRecorderActivity.this));guide.setStrokeWidth(dp(1));guide.setStyle(Paint.Style.STROKE);
         }
         void startRecording(){points.clear();recording=true;startedAt=android.os.SystemClock.uptimeMillis();previewX=previewY=-1;invalidate();}
         void stopRecording(){recording=false;recordedDuration=Math.max(1,android.os.SystemClock.uptimeMillis()-startedAt);hasRecording=points.size()>1;updateState();invalidate();}
