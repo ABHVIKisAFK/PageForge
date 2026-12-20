@@ -11,6 +11,11 @@ export default function handler(req, res) {
     ok: true,
     service: "pageforge-ai",
     configured: geminiConfigured || groqConfigured,
-    providers: { gemini: geminiConfigured, groq: groqConfigured }
+    providers: { gemini: geminiConfigured, groq: groqConfigured },
+    ocr: {
+      provider: "gemini",
+      model: process.env.GEMINI_OCR_MODEL || "gemini-3.5-flash-lite",
+      configured: geminiConfigured
+    }
   });
 }
