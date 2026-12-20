@@ -334,7 +334,7 @@ public class TextPdfReconstructionActivity extends Activity {
                 continue;
             }
             String[] cells = splitTableRow(line);
-            if (cells != null) {
+            if (cells != null && cells.length >= 3) {
                 flushParagraph(blocks, paragraph);
                 java.util.List<String[]> rows = new java.util.ArrayList<>();
                 while (i < lines.length) {
@@ -348,13 +348,20 @@ public class TextPdfReconstructionActivity extends Activity {
                         }
                         break;
                     }
-                    if (candidate != null && candidate.length == 2
-                            && candidate[0].matches("^\\d+[.)]\\s+.+") && !rows.isEmpty()) {
+                    if (candidate != null && candidate.length == 2 && !rows.isEmpty()) {
                         String[] previous = rows.get(rows.size() - 1);
-                        previous[1] += "\\n" + candidate[0];
-                        previous[previous.length - 1] = (previous[previous.length - 1] + " " + candidate[1]).trim();
-                        i++;
-                        continue;
+                        if (candidate[0].matches("^\\d+[.)]\\s+.+")) {
+                            previous[1] += "\\n" + candidate[0];
+                            previous[previous.length - 1] = (previous[previous.length - 1] + " " + candidate[1]).trim();
+                            i++;
+                            continue;
+                        }
+                        if (candidate[1].matches("^\\d+[.)]\\s+.+")) {
+                            rows.add(new String[]{candidate[0], candidate[1], ""});
+                            i++;
+                            continue;
+                        }
+                        break;
                     }
                     boolean separator = true;
                     for (String cell : candidate) if (!cell.matches(":?-{3,}:?")) separator = false;
