@@ -126,6 +126,8 @@ public class OcrActivity extends Activity {
             workerThread=Thread.currentThread();
             StringBuilder all=new StringBuilder();
             String modelUsed="gemini-3.5-flash-lite";
+            int failedPages=0;
+            int retakePages=0;
             try {
                 String type=getContentResolver().getType(input);
                 if("application/pdf".equals(type) || input.toString().toLowerCase().endsWith(".pdf")) {
@@ -133,8 +135,6 @@ public class OcrActivity extends Activity {
                         PdfRenderer pdf=fd==null?null:new PdfRenderer(fd)) {
                         if(pdf==null)throw new IllegalStateException("Android could not open this PDF.");
                         int count=Math.min(pdf.getPageCount(),500);
-                        int failedPages=0;
-                        int retakePages=0;
                         for(int n=0;n<count;n++){
                             if(stopRequested) throw new IOException("OCR stopped by you.");
                             final int currentPage=n+1, totalPages=count;
