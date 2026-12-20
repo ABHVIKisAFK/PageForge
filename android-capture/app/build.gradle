@@ -2,6 +2,11 @@ plugins {
     id "com.android.application"
 }
 
+// Firebase resource generation is enabled when google-services.json is supplied.
+if (file("google-services.json").exists()) {
+    apply plugin: "com.google.gms.google-services"
+}
+
 // Apply Firebase resource generation only after the project config is added.
 if (file("google-services.json").exists()) {
     apply plugin: "com.google.gms.google-services"
