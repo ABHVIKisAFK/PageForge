@@ -40,8 +40,9 @@ public class AiReaderActivity extends Activity {
         super.onCreate(state);
         PageForgeStyle.applyBars(this);
         documentText=getSharedPreferences("pageforge",MODE_PRIVATE).getString("last_ocr_text","");
-        LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(16),dp(18),dp(16),dp(14));root.setBackgroundColor(PageForgeStyle.background(this));
-        TextView eyebrow=text("PAGEFORGE  /  AI READER",11,0xffe66725,true);root.addView(eyebrow);
+        LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(16),dp(14),dp(16),dp(14));root.setBackgroundColor(PageForgeStyle.background(this));
+        TextView brand=text("PageForge",26,PageForgeStyle.primaryText(this),true);brand.setGravity(Gravity.CENTER);root.addView(brand,withBottom(14));
+        TextView eyebrow=text("AI READER",11,0xffe66725,true);root.addView(eyebrow);
         TextView title=text("Ask your document.",27,0xff30251d,true);LinearLayout.LayoutParams tp=wrap();tp.topMargin=dp(7);root.addView(title,tp);
         TextView doc=text(documentText.isEmpty()?"No OCR text found. Import a PDF or image in the OCR tab first.":"Document loaded · "+documentText.length()+" characters",12,0xff7e6c5e,false);
         LinearLayout.LayoutParams dp=wrap();dp.topMargin=dp(5);dp.bottomMargin=dp(6);root.addView(doc,dp);
@@ -49,7 +50,7 @@ public class AiReaderActivity extends Activity {
         LinearLayout.LayoutParams privacyParams=wrap();privacyParams.bottomMargin=dp(10);root.addView(privacy,privacyParams);
         TextView connection=text("AI connection is built in. No URL or key setup is needed in the app.",12,0xff7e6c5e,false);root.addView(connection,withBottom(10));
         ScrollView scroll=new ScrollView(this);messages=new LinearLayout(this);messages.setOrientation(1);scroll.addView(messages);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1f));
-        question=new EditText(this);question.setHint("Ask something about this document…");question.setTextSize(14);question.setMinLines(2);question.setMaxLines(4);question.setGravity(Gravity.TOP);question.setBackground(round(Color.WHITE,dp(14)));question.setPadding(dp(13),dp(10),dp(13),dp(10));LinearLayout.LayoutParams qp=wrap();qp.topMargin=dp(10);root.addView(question,qp);
+        question=new EditText(this);question.setHint("Ask something about this document…");question.setTextSize(PageForgeStyle.font(this,14));question.setTextColor(PageForgeStyle.primaryText(this));question.setHintTextColor(PageForgeStyle.mutedText(this));question.setTypeface(PageForgeStyle.typeface(this,android.graphics.Typeface.NORMAL));question.setMinLines(2);question.setMaxLines(4);question.setGravity(Gravity.TOP);question.setBackground(round(PageForgeStyle.surface(this),dp(14)));question.setPadding(dp(13),dp(10),dp(13),dp(10));LinearLayout.LayoutParams qp=wrap();qp.topMargin=dp(10);root.addView(question,qp);
         send=button("Ask Groq",true);LinearLayout.LayoutParams bp=wrap();bp.topMargin=dp(8);root.addView(send,bp);send.setOnClickListener(v->submit());
         addMessage("PageForge","Answers are based on the text extracted in the OCR tab. Page references are included when available.");
         if(documentText.isEmpty())send.setEnabled(false);
@@ -101,7 +102,7 @@ public class AiReaderActivity extends Activity {
     }
 
     private void addMessage(String who,String value){LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(dp(13),dp(11),dp(13),dp(11));card.setBackground(round(PageForgeStyle.surface(this),dp(15)));TextView name=text(who,11,0xffe66725,true);card.addView(name,wrap());TextView body=text(value,14,0xff30251d,false);LinearLayout.LayoutParams p=wrap();p.topMargin=dp(5);card.addView(body,p);LinearLayout.LayoutParams cp=wrap();cp.bottomMargin=dp(9);messages.addView(card,cp);}
-    private Button button(String s,boolean primary){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextSize(PageForgeStyle.font(this,14));b.setTextColor(primary?Color.WHITE:0xffb14d1d);b.setBackground(round(primary?0xffe65b1f:0xffffead9,dp(14)));return b;}
+    private Button button(String s,boolean primary){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextSize(PageForgeStyle.font(this,14));b.setTypeface(PageForgeStyle.typeface(this,android.graphics.Typeface.BOLD));b.setTextColor(primary?Color.WHITE:(PageForgeStyle.dark(this)?0xffffc49c:0xffb14d1d));b.setBackground(round(primary?0xffe65b1f:(PageForgeStyle.dark(this)?0xff302b29:0xffffead9),dp(14)));return b;}
     private TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(PageForgeStyle.font(this,size));t.setTextColor(color==0xff30251d?PageForgeStyle.primaryText(this):color==0xff7e6c5e?PageForgeStyle.mutedText(this):color);t.setTypeface(PageForgeStyle.typeface(this,bold?1:0));t.setLineSpacing(dp(3),1f);return t;}
     private GradientDrawable round(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(radius);d.setStroke(dp(1),PageForgeStyle.stroke(this));return d;}
     private LinearLayout.LayoutParams wrap(){return new LinearLayout.LayoutParams(-1,-2);}
