@@ -51,13 +51,19 @@ public class OcrActivity extends Activity {
                 status.setText(p.getString("ocr_status", "OCR is processing in the background…"));
                 runButton.setEnabled(false); runButton.setText("Reading in background…"); stopButton.setEnabled(true);
                 main.postDelayed(this, 900);
-            } else if (running) {
+            } else {
+                boolean wasRunning = running;
                 running = false;
-                runButton.setEnabled(true); runButton.setText(p.getBoolean("ocr_complete", false) ? "Extract again" : "Continue extraction");
+                boolean complete = p.getBoolean("ocr_complete", false);
+                boolean interrupted = p.getBoolean("ocr_interrupted", false);
+                runButton.setEnabled(true);
+                runButton.setText(complete ? "Extract again" : "Continue extraction");
                 stopButton.setEnabled(false);
                 askButton.setEnabled(!saved.trim().isEmpty());
-                status.setText(p.getString("ocr_status", "OCR is no longer running."));
-                if (p.getBoolean("ocr_complete", false)) progressBar.setProgress(100);
+                if (wasRunning || complete || interrupted) {
+                    status.setText(p.getString("ocr_status", complete ? "Extraction complete." : "OCR is no longer running."));
+                }
+                if (complete) progressBar.setProgress(100);
             }
         }
     };
