@@ -294,7 +294,7 @@ public class OcrActivity extends Activity {
         } catch (Exception error) {
             String message = error.getMessage() == null ? "" : error.getMessage().toLowerCase(java.util.Locale.ROOT);
             boolean rateLimited = message.contains("429") || message.contains("rate limit")
-                || message.contains("quota") || message.contains("retry after the limit");
+                || message.contains("request limit") || message.contains("quota") || message.contains("retry after the limit");
             boolean timedOut = message.contains("timed out") || message.contains("timeout");
             boolean retryable = !timedOut && (rateLimited || message.contains("empty ocr result")
                 || message.contains("empty server response") || message.contains("502")
@@ -319,13 +319,13 @@ public class OcrActivity extends Activity {
         HttpURLConnection connection=null;
         try {
             Bitmap scaled=bitmap;
-            int max=2000;
+            int max=2600;
             if(bitmap.getWidth()>max||bitmap.getHeight()>max){
                 float factor=Math.min(max/(float)bitmap.getWidth(),max/(float)bitmap.getHeight());
                 scaled=Bitmap.createScaledBitmap(bitmap,Math.max(1,Math.round(bitmap.getWidth()*factor)),Math.max(1,Math.round(bitmap.getHeight()*factor)),true);
             }
             ByteArrayOutputStream bytes=new ByteArrayOutputStream();
-            int[] qualities={76,68,60};
+            int[] qualities={84,78,72,66};
             for(int quality:qualities){
                 bytes.reset();
                 scaled.compress(Bitmap.CompressFormat.JPEG,quality,bytes);
@@ -344,7 +344,7 @@ public class OcrActivity extends Activity {
             int code=connection.getResponseCode();InputStream stream=code>=200&&code<300?connection.getInputStream():connection.getErrorStream();
             if(stream==null)throw new IOException("Gemini OCR returned an empty server response.");
             StringBuilder raw=new StringBuilder();try(BufferedReader reader=new BufferedReader(new InputStreamReader(stream,StandardCharsets.UTF_8))){String line;while((line=reader.readLine())!=null)raw.append(line);}
-            if(code<200||code>=300){android.util.Log.w("PageForgeOCR","Gemini OCR failed ("+code+"): "+raw);String message;try{message=new JSONObject(raw.toString()).optString("error","Gemini OCR failed (HTTP "+code+").");}catch(Exception ignored){message="PageForge OCR endpoint returned a non-JSON response (HTTP "+code+"). Check the deployment URL and protection settings.";}throw new IOException(message);}
+            if(code<200||code>=300){android.util.Log.w("PageForgeOCR","Gemini OCR failed ("+code+"): "+raw);String message;try{message=new JSONObject(raw.toString()).optString("error","Gemini OCR failed (HTTP "+code+").");}catch(Exception ignored){message="PageForge OCR endpoint returned a non-JSON response (HTTP "+code+"). Check the deployment URL and protection settings.";}throw new IOException("HTTP "+code+": "+message);}
             JSONObject response=new JSONObject(raw.toString());
             String text=response.optString("text",null);
             if(text==null||text.trim().isEmpty())throw new IOException("Gemini returned an empty OCR result.");
