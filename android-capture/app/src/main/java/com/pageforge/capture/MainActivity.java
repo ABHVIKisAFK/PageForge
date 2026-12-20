@@ -83,7 +83,7 @@ public class MainActivity extends Activity {
         addEyebrow("PAGEFORGE  /  WORKSPACE");
         addTitle("Everything in\none place.");
         addBody("Choose a workspace below. Each tool has its own focused screen, so the app stays tidy.");
-        addCard("GET STARTED", "1. Choose OCR and import a PDF or image. 2. Extract text on your device. 3. Open AI Reader and ask questions with page references.", "Start with OCR", () -> showTab(2));
+        addCard("GET STARTED", "1. Choose OCR and import a PDF or image. 2. Extract text with Gemini cloud OCR. 3. Open AI Reader and ask questions with page references.", "Start with OCR", () -> showTab(2));
         addCard("CAPTURE", "Capture pages from a viewer you can access normally. Use the built-in scrolling controls without setting up a custom gesture profile.", "Open capture", () -> showTab(1));
         addCard("OCR WORKSPACE", "Extract readable text from PDFs and images, then use it in the AI Reader.", "Open OCR", () -> showTab(2));
         addCard("AI READER", "Ask questions about your imported document and get answers with page references.", "Open AI Reader", () -> showTab(3));
@@ -115,7 +115,7 @@ public class MainActivity extends Activity {
     private void buildOcr() {
         addEyebrow("WORKSPACE  /  OCR");
         addTitle("Extract readable text.");
-        addBody("Import a PDF or image. PageForge uses Groq vision OCR for handwriting and difficult scans when connected, with on-device OCR as a fallback.");
+        addBody("Import a PDF or image. PageForge uses Gemini 3.5 Flash-Lite cloud OCR, with page-by-page progress and saved partial results.");
         addCard("OCR DOCUMENTS", "Recognise printed text in PDF pages and images. Handwriting may need manual correction.", "Open OCR workspace", () -> startActivity(new Intent(this,OcrActivity.class)));
         addCard("PDF CONVERTER", "The original page-to-image converter remains available.", "Open converter", () -> startActivity(new Intent(this,PdfSnapPageActivity.class)));
     }
@@ -123,8 +123,8 @@ public class MainActivity extends Activity {
     private void buildAi() {
         addEyebrow("WORKSPACE  /  AI READER");
         addTitle("Ask your document.");
-        addBody("Use Groq to ask questions about text extracted in the OCR workspace. Answers are grounded in the selected document excerpts.");
-        addCard("GROQ AI", "PageForge connects to its hosted AI service automatically. The Groq API key stays on the server, never inside the APK.", "Open AI Reader", () -> startActivity(new Intent(this,AiReaderActivity.class)));
+        addBody("Use the hosted AI service to ask questions about text extracted in the OCR workspace. Answers are grounded in the selected document excerpts.");
+        addCard("AI READER", "PageForge connects to its hosted AI service automatically. The Groq API key stays on the server, never inside the APK.", "Open AI Reader", () -> startActivity(new Intent(this,AiReaderActivity.class)));
     }
 
     private void buildConvert() {

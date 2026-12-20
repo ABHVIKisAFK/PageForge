@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/android-mediaprojection-capture
+      - fix/ocr-progress-cancel-reliability
   pull_request:
     paths:
       - "android-capture/**"
@@ -69,6 +70,8 @@ jobs:
             'Lcom/pageforge/capture/AutoScrollAccessibilityService;' \
             'Lcom/pageforge/capture/PdfSnapPageActivity;' \
             'Lcom/pageforge/capture/OcrActivity;' \
+            'Lcom/pageforge/capture/OcrKeepAliveService;' \
+            'Lcom/pageforge/capture/TextPdfReconstructionActivity;' \
             'Lcom/pageforge/capture/AiReaderActivity;' \
             'Lcom/pageforge/capture/PageForgeStyle;' \
             'Lcom/pageforge/capture/PageForgeApi;'
