@@ -426,23 +426,15 @@ public class OcrActivity extends Activity {
             } catch (Exception error) {
                 if (isStopRequested()) throw new IOException("OCR stopped by you.", error);
                 if (error instanceof RateLimitException) {
-                    if (rateLimitRetries++ >= 1) throw error;
+                    // Temporary overload and server rate limits are recoverable.
+                    // Honour Retry-After and keep trying this same page before fallback.
+                    if (rateLimitRetries >= 5) throw error;
                     long waitMs = ((RateLimitException) error).retryAfterMs + 1_000L;
-                    main.post(() -> status.setText("The primary OCR service is busy. Waiting " +
-                        Math.max(1, waitMs / 1000) + " seconds before trying again…"));
-                    try {
-                        long remaining = waitMs;
-                        while (remaining > 0 && !isStopRequested()) {
-                            long slice = Math.min(remaining, 500L);
-                            Thread.sleep(slice);
-                            remaining -= slice;
-                        }
-                    } catch (InterruptedException interrupted) {
-                        if (isStopRequested()) throw new IOException("OCR stopped by you.", interrupted);
-                        Thread.currentThread().interrupt();
-                        throw new IOException("OCR retry was interrupted.", interrupted);
-                    }
-                    if (isStopRequested()) throw new IOException("OCR stopped by you.");
+                    rateLimitRetries++;
+                    final int attempt = rateLimitRetries;
+                    main.post(() -> status.setText("OCR service is busy. Retry " + attempt +
+                        " of 5 in " + Math.max(1, (waitMs + 999L) / 1000L) + " seconds…"));
+                    waitForOcrRetry(waitMs);
                     continue;
                 }
                 String message = error.getMessage() == null ? "" : error.getMessage().toLowerCase(java.util.Locale.ROOT);
@@ -450,20 +442,36 @@ public class OcrActivity extends Activity {
                     || message.contains("empty ocr result") || message.contains("empty server response")
                     || message.contains("could not reach") || message.contains("502")
                     || message.contains("503") || message.contains("408") || message.contains("temporarily unavailable")
-                    || message.contains("high demand") || message.contains("overload") || message.contains("try again later");
-                if (!transientFailure || transientRetries >= 3) throw error;
-                long waitMs = Math.min(20_000L, 2_000L * (1L << transientRetries++));
-                main.post(() -> status.setText("Temporary OCR service error. Retrying this page…"));
-                try {
-                    Thread.sleep(waitMs);
-                } catch (InterruptedException interrupted) {
-                    if (isStopRequested()) throw new IOException("OCR stopped by you.", interrupted);
-                    Thread.currentThread().interrupt();
-                    throw new IOException("OCR retry was interrupted.", interrupted);
-                }
+                    || message.contains("high demand") || message.contains("overload") || message.contains("try again later")
+                    || message.contains("capacity") || message.contains("resource exhausted")
+                    || message.contains("internal server error") || message.contains("bad gateway")
+                    || message.contains("service unavailable");
+                if (!transientFailure || transientRetries >= 4) throw error;
+                long waitMs = Math.min(30_000L, 2_000L * (1L << transientRetries));
+                transientRetries++;
+                final int attempt = transientRetries;
+                main.post(() -> status.setText("Temporary OCR service error. Retrying this same page (" +
+                    attempt + " of 4)…"));
+                waitForOcrRetry(waitMs);
             }
         }
         throw new IOException("OCR stopped by you.");
+    }
+
+    private void waitForOcrRetry(long waitMs) throws IOException {
+        long remaining = Math.max(0L, waitMs);
+        while (remaining > 0L && !isStopRequested()) {
+            long slice = Math.min(remaining, 500L);
+            try {
+                Thread.sleep(slice);
+            } catch (InterruptedException interrupted) {
+                if (isStopRequested()) throw new IOException("OCR stopped by you.", interrupted);
+                Thread.currentThread().interrupt();
+                throw new IOException("OCR retry was interrupted.", interrupted);
+            }
+            remaining -= slice;
+        }
+        if (isStopRequested()) throw new IOException("OCR stopped by you.");
     }
 
     private OcrResult requestAiOcrWithFallback(Bitmap bitmap) throws Exception {
