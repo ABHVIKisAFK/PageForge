@@ -172,6 +172,7 @@ public class TextPdfReconstructionActivity extends Activity {
     private android.graphics.drawable.GradientDrawable round(int color, int radius) {
         android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
         d.setColor(color); d.setCornerRadius(radius); d.setStroke(dp(1), PageForgeStyle.stroke(this)); return d;
-    }\n    private LinearLayout.LayoutParams wrap() { return new LinearLayout.LayoutParams(-1, -2); }
+    }
+    private LinearLayout.LayoutParams wrap() { return new LinearLayout.LayoutParams(-1, -2); }
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
 }
