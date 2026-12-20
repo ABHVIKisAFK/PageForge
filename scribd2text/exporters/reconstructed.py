@@ -112,8 +112,15 @@ def _blocks(text: str):
             yield from flush()
             table_rows = []
             while index < len(lines):
-                candidate = _split_table_row(lines[index].strip())
+                candidate_line = lines[index].strip()
+                candidate = _split_table_row(candidate_line)
                 if not candidate:
+                    # OCR often puts each chapter on a separate line inside one table cell.
+                    continuation = _NUMBERED.match(candidate_line)
+                    if continuation and table_rows and len(table_rows[-1]) > 1:
+                        table_rows[-1][1] = (table_rows[-1][1] + "\\n" + candidate_line).strip()
+                        index += 1
+                        continue
                     break
                 if not all(re.fullmatch(r":?-{3,}:?", cell or "") for cell in candidate):
                     table_rows.append(candidate)
