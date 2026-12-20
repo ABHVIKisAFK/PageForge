@@ -284,7 +284,7 @@ public class TextPdfReconstructionActivity extends Activity {
 
     private static boolean isHeading(String value) {
         String line = value.trim();
-        if (line.startsWith("# ")) return true;
+        if (line.matches("^#{1,6}\\s+.*")) return true;
         if (line.matches("\\[Page \\d+(?:\\s*[-:].*)?\\]")) return true;
         if (line.matches("(?i)^chapter\\s+\\d+.*")) return true;
         if (line.matches("^\\d+(?:\\.\\d+)*[.)]?\\s+.{2,80}$")) return true;
@@ -304,6 +304,7 @@ public class TextPdfReconstructionActivity extends Activity {
 
     private static String formatMath(String input) {
         String value = input == null ? "" : input.trim();
+        value = value.replaceFirst("^#{1,6}\\s+", "");
         value = value.replace("**", "").replace("__", "").replace("\\$", "$");
         value = replaceHtmlScript(value, "sub", false);
         value = replaceHtmlScript(value, "sup", true);
