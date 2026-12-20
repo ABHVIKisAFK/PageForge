@@ -231,7 +231,9 @@ public class OcrActivity extends Activity {
                         PdfRenderer pdf=fd==null?null:new PdfRenderer(fd)) {
                         if(pdf==null)throw new IllegalStateException("Android could not open this PDF.");
                         int count=Math.min(pdf.getPageCount(),500);
-                        for(int batchStart=startPage-1;batchStart<count;batchStart+=2){
+                        for(int groupStart=startPage-1;groupStart<count;groupStart+=20){
+                            int groupEnd=Math.min(count,groupStart+20);
+                            for(int batchStart=groupStart;batchStart<groupEnd;batchStart+=2){
                             if(isStopRequested()) throw new IOException("OCR stopped by you.");
                             int batchCount=Math.min(2,count-batchStart);
                             batchCurrentPage=batchStart+1;
@@ -320,6 +322,7 @@ public class OcrActivity extends Activity {
                             }finally{
                                 for(Bitmap bitmap:pageBitmaps)if(bitmap!=null&&!bitmap.isRecycled())bitmap.recycle();
                             }
+                        }
                         }
                         main.post(()->progressBar.setProgress(100));
                         if(pdf.getPageCount()>500)all.append("\n[Only the first 500 pages were processed. Import the remaining pages separately.]");
