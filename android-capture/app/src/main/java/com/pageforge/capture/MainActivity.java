@@ -40,7 +40,7 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         getWindow().setStatusBarColor(bg());
         getWindow().setNavigationBarColor(bg());
-        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        getWindow().getDecorView().setSystemUiVisibility(darkMode()?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(bg());
@@ -68,7 +68,8 @@ public class MainActivity extends Activity {
     private void showTab(int tab) {
         selectedTab=tab;
         content.removeAllViews();
-        content.setPadding(dp(20),dp(24),dp(20),dp(24));
+        content.setPadding(dp(20),dp(18),dp(20),dp(24));
+        addBrandHeader();
         switch(tab) {
             case 0: buildHome(); break;
             case 1: buildCapture(); break;
@@ -79,11 +80,23 @@ public class MainActivity extends Activity {
         buildNav();
     }
 
+    private void addBrandHeader() {
+        TextView brand=new TextView(this);
+        brand.setText("PageForge");
+        brand.setTextSize(font(27));
+        brand.setTextColor(textColor());
+        brand.setTypeface(PageForgeStyle.typeface(this,Typeface.BOLD));
+        brand.setGravity(Gravity.CENTER);
+        brand.setLetterSpacing(.015f);
+        LinearLayout.LayoutParams p=params(0,18);
+        content.addView(brand,p);
+    }
+
     private void buildHome() {
-        addEyebrow("PAGEFORGE  /  WORKSPACE");
+        addEyebrow("WORKSPACE");
         addTitle("Everything in\none place.");
         addBody("Choose a workspace below. Each tool has its own focused screen, so the app stays tidy.");
-        addCard("GET STARTED", "1. Choose OCR and import a PDF or image. 2. Extract text with Gemini cloud OCR. 3. Open AI Reader and ask questions with page references.", "Start with OCR", () -> showTab(2));
+        addCard("GET STARTED", "1. Choose OCR and import a PDF or image. 2. Extract text with PageForge OCR. 3. Open AI Reader and ask questions with page references.", "Start with OCR", () -> showTab(2));
         addCard("CAPTURE", "Capture pages from a viewer you can access normally. Use the built-in scrolling controls without setting up a custom gesture profile.", "Open capture", () -> showTab(1));
         addCard("OCR WORKSPACE", "Extract readable text from PDFs and images, then use it in the AI Reader.", "Open OCR", () -> showTab(2));
         addCard("AI READER", "Ask questions about your imported document and get answers with page references.", "Open AI Reader", () -> showTab(3));
@@ -115,7 +128,7 @@ public class MainActivity extends Activity {
     private void buildOcr() {
         addEyebrow("WORKSPACE  /  OCR");
         addTitle("Extract readable text.");
-        addBody("Import a PDF or image. PageForge uses Gemini 3.5 Flash-Lite cloud OCR, with page-by-page progress and saved partial results.");
+        addBody("Import a PDF or image. PageForge processes pages individually, saves progress automatically and can resume after temporary service limits.");
         addCard("OCR DOCUMENTS", "Recognise printed text in PDF pages and images. Handwriting may need manual correction.", "Open OCR workspace", () -> startActivity(new Intent(this,OcrActivity.class)));
         addCard("PDF CONVERTER", "The original page-to-image converter remains available.", "Open converter", () -> startActivity(new Intent(this,PdfSnapPageActivity.class)));
     }
@@ -167,7 +180,7 @@ public class MainActivity extends Activity {
         });
         content.addView(fontCard,params(0,14));
         addCard("RESET DISPLAY", "Return the app to its default font size and light appearance.", "Reset appearance", () -> {
-            getSharedPreferences("pageforge",MODE_PRIVATE).edit().putBoolean("dark_mode",false).putFloat("font_scale",1.0f).putString("font_family","sans-serif").apply();
+            getSharedPreferences("pageforge",MODE_PRIVATE).edit().putBoolean("dark_mode",false).putFloat("font_scale",1.0f).putString("font_family","hubhead").apply();
             recreate();
         });
         addCard("ACCESSIBILITY","Enable or disable the auto-scroll service in Android settings.","Accessibility settings",()->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
