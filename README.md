@@ -1,5 +1,7 @@
 # PageForge
 
+![PageForge app icon](icon/ic_launcher-web.png)
+
 PageForge is an Android document workspace for capturing pages, extracting text, rebuilding documents and reading files with AI.
 
 The project is built around the Android app. There is no separate desktop or command-line edition.
