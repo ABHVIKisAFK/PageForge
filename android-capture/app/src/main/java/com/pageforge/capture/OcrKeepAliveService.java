@@ -27,10 +27,29 @@ public class OcrKeepAliveService extends Service {
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && ACTION_STOP.equals(intent.getAction())) {
-            getSharedPreferences("pageforge", MODE_PRIVATE).edit().putBoolean("ocr_stop_requested", true).apply();
-            stopForeground(true);
+            getSharedPreferences("pageforge", MODE_PRIVATE).edit()
+                .putBoolean("ocr_stop_requested", true)
+                .putString("ocr_status", "Stop requested from notification. Finishing the current request…").apply();
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            if (manager != null) {
+                Notification stopping = new Notification.Builder(this, CHANNEL)
+                    .setSmallIcon(android.R.drawable.stat_sys_upload)
+                    .setContentTitle("Stopping PageForge OCR")
+                    .setContentText("Completed pages are being saved.")
+                    .setOngoing(true)
+                    .build();
+                manager.notify(NOTIFICATION_ID, stopping);
+            }
+            return START_STICKY;
+        }
+        if (intent == null && getSharedPreferences("pageforge", MODE_PRIVATE).getBoolean("ocr_background_running", false)) {
+            getSharedPreferences("pageforge", MODE_PRIVATE).edit()
+                .putBoolean("ocr_background_running", false)
+                .putBoolean("ocr_interrupted", true)
+                .putString("ocr_status", "Android stopped the previous OCR process. Completed pages are saved. Reopen OCR and tap Extract text to resume.")
+                .apply();
             stopSelf();
-            return START_NOT_STICKY;
+            return START_STICKY;
         }
         Intent stop = new Intent(this, OcrKeepAliveService.class).setAction(ACTION_STOP);
         PendingIntent stopIntent = PendingIntent.getService(
