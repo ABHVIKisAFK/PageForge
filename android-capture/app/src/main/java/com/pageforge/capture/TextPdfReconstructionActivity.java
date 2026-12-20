@@ -186,11 +186,11 @@ public class TextPdfReconstructionActivity extends Activity {
             .replace("**", "").replace("__", "").replace("~~", "")
             .replaceAll("(?<!\\*)\\*(?!\\*)", "");
         value = value.replaceAll("\\$\\$", "").replace("$", "");
-        value = value.replaceAll("\\text\\s*\\{([^{}]*)\\}", "$1");
-        value = value.replaceAll("\\mathrm\\s*\\{([^{}]*)\\}", "$1");
-        value = value.replaceAll("\\mathbf\\s*\\{([^{}]*)\\}", "$1");
-        value = value.replaceAll("\\boxed\\s*\\{([^{}]*)\\}", "[$1]");
-        value = value.replaceAll("\\left\\s*", "").replaceAll("\\right\\s*", "");
+        value = value.replaceAll("\\\\text\\s*\\{([^{}]*)\\}", "$1");
+        value = value.replaceAll("\\\\mathrm\\s*\\{([^{}]*)\\}", "$1");
+        value = value.replaceAll("\\\\mathbf\\s*\\{([^{}]*)\\}", "$1");
+        value = value.replaceAll("\\\\boxed\\s*\\{([^{}]*)\\}", "[$1]");
+        value = value.replaceAll("\\\\left\\s*", "").replaceAll("\\\\right\\s*", "");
         value = value.replace("\\,", " ").replace("\\;", " ").replace("\\!", "");
         value = value.replace("\\quad", "    ").replace("\\qquad", "        ");
         value = value.replace("\\cdot", " · ").replace("\\times", " × ")
@@ -211,7 +211,8 @@ public class TextPdfReconstructionActivity extends Activity {
             .replace("\\tan", "tan").replace("\\csc", "cosec")
             .replace("\\sec", "sec").replace("\\cot", "cot")
             .replace("\\log", "log").replace("\\ln", "ln");
-        value = replaceFractions(value);\n        value = value.replaceAll("√\\\\{([^{}]*)\\\\}", "√($1)");
+        value = replaceFractions(value);
+        value = value.replaceAll("√\\{([^{}]*)\\}", "√($1)");
         value = replaceScriptGroups(value, true);
         value = replaceScriptGroups(value, false);
         value = value.replace("\\%", "%").replace("\\_", "_")
