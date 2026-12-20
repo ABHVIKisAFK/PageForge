@@ -348,6 +348,14 @@ public class TextPdfReconstructionActivity extends Activity {
                         }
                         break;
                     }
+                    if (candidate != null && candidate.length == 2
+                            && candidate[0].matches("^\\d+[.)]\\s+.+") && !rows.isEmpty()) {
+                        String[] previous = rows.get(rows.size() - 1);
+                        previous[1] += "\\n" + candidate[0];
+                        previous[previous.length - 1] = (previous[previous.length - 1] + " " + candidate[1]).trim();
+                        i++;
+                        continue;
+                    }
                     boolean separator = true;
                     for (String cell : candidate) if (!cell.matches(":?-{3,}:?")) separator = false;
                     if (!separator) rows.add(candidate);
@@ -416,7 +424,7 @@ public class TextPdfReconstructionActivity extends Activity {
     private String[] splitTableRow(String line) {
         if (!(line.contains("│") || (line.startsWith("|") && line.contains("|")))) return null;
         String[] cells = line.split("[│|]", -1);
-        if (cells.length < 3) return null;
+        if (cells.length < 2) return null;
         for (int i = 0; i < cells.length; i++) cells[i] = cells[i].trim();
         return cells;
     }
