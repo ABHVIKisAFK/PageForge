@@ -2,6 +2,7 @@ package com.pageforge.capture;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.util.Base64;
@@ -17,6 +18,7 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -38,6 +40,7 @@ public class OcrActivity extends Activity {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
     private TextView source, result, status;
+    private ProgressBar progressBar;
     private Button runButton, askButton;
     private Uri selected;
     private volatile boolean running;
@@ -63,7 +66,18 @@ public class OcrActivity extends Activity {
         root.addView(sourceCard,withBottom(12));
         runButton=button("Extract text",true); root.addView(runButton,withBottom(10));
         status=text("Supports PDFs and common image formats. Handwriting recognition varies with image quality and writing style.",12,0xff7e6c5e,false);
-        root.addView(status,withBottom(12));
+        root.addView(status,withBottom(6));
+        progressBar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        progressBar.setMax(100);
+        progressBar.setProgress(0);
+        progressBar.setIndeterminate(false);
+        progressBar.setProgressTintList(ColorStateList.valueOf(0xffe66725));
+        progressBar.setProgressBackgroundTintList(ColorStateList.valueOf(0xffffe5d6));
+        progressBar.setVisibility(View.GONE);
+        LinearLayout.LayoutParams progressParams=wrap();
+        progressParams.height=dp(7);
+        progressParams.bottomMargin=dp(12);
+        root.addView(progressBar,progressParams);
         ScrollView previewScroll=new ScrollView(this);
         LinearLayout preview=card();
         preview.addView(text("EXTRACTED TEXT",10,0xffe66725,true),wrap());
@@ -103,7 +117,8 @@ public class OcrActivity extends Activity {
         if(running)return;
         if(selected==null){Toast.makeText(this,"Choose a PDF or image first.",Toast.LENGTH_SHORT).show();return;}
         running=true;runButton.setEnabled(false);runButton.setText("Reading…");askButton.setEnabled(false);
-        status.setText("Sending pages to Gemini 3.5 Flash-Lite. Requests are paced to respect the free-tier rate limit.");
+        progressBar.setVisibility(View.VISIBLE);progressBar.setProgress(2);
+        status.setText("Sending pages to Gemini 3.5 Flash-Lite. Pages are processed immediately; temporary rate limits are retried automatically.");
         Uri input=selected;
         worker.execute(()->{
             StringBuilder all=new StringBuilder();
@@ -115,45 +130,74 @@ public class OcrActivity extends Activity {
                         PdfRenderer pdf=fd==null?null:new PdfRenderer(fd)) {
                         if(pdf==null)throw new IllegalStateException("Android could not open this PDF.");
                         int count=Math.min(pdf.getPageCount(),500);
+                        main.post(()->{progressBar.setProgress(4);status.setText("Book opened. Preparing "+count+" pages…");});
                         for(int n=0;n<count;n++){
                             try(PdfRenderer.Page page=pdf.openPage(n)){
                                 float scale=Math.min(3.0f,216f/72f);
                                 Bitmap bitmap=Bitmap.createBitmap(Math.max(1,(int)(page.getWidth()*scale)),Math.max(1,(int)(page.getHeight()*scale)),Bitmap.Config.ARGB_8888);
                                 bitmap.eraseColor(Color.WHITE);
                                 page.render(bitmap,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
-                                OcrResult aiResult=requestAiOcrWithRetry(bitmap);
+                                final int pageStarting=n;
+                                main.post(()->{progressBar.setProgress(5+(int)(pageStarting*90f/count));status.setText("Sending page "+(pageStarting+1)+" of "+count+" to Gemini…");});
+                                OcrResult aiResult;
+                                try { aiResult=requestAiOcrWithRetry(bitmap); }
+                                finally { bitmap.recycle(); }
                                 String pageText=aiResult.text;
                                 modelUsed=aiResult.model;
                                 all.append("[Page ").append(n+1).append("]\n").append(pageText).append("\n\n");
-                                bitmap.recycle();
                                 final int progress=n+1, total=count;
+                                final int percent=5+(int)(progress*90f/total);
                                 final String modelLabel=modelUsed;
-                                main.post(()->status.setText("Gemini "+modelLabel+": reading page "+progress+" of "+total+"…"));
-                                if(n+1<count)Thread.sleep(4100L);
+                                main.post(()->{progressBar.setProgress(percent);status.setText("Gemini "+modelLabel+": completed page "+progress+" of "+total+".");});
                             }
                         }
                         if(pdf.getPageCount()>500)all.append("\n[Only the first 500 pages were processed. Import the remaining pages separately.]");
                     }
                 } else {
-                    Bitmap bitmap;
-                    try(InputStream in=getContentResolver().openInputStream(input)){bitmap=BitmapFactory.decodeStream(in);}
+                    Bitmap bitmap=decodeCameraImage(input);
                     if(bitmap==null)throw new IllegalStateException("Could not decode the selected image.");
-                    OcrResult aiResult=requestAiOcrWithRetry(bitmap);
+                    main.post(()->{progressBar.setProgress(15);status.setText("Camera image loaded. Preparing the page…");});
+                    OcrResult aiResult;
+                    try {
+                        main.post(()->{progressBar.setProgress(30);status.setText("Sending camera page to Gemini OCR…");});
+                        aiResult=requestAiOcrWithRetry(bitmap);
+                    } finally { bitmap.recycle(); }
                     modelUsed=aiResult.model;
                     all.append("[Page 1]\n").append(aiResult.text);
-                    bitmap.recycle();
+                    main.post(()->progressBar.setProgress(95));
                 }
                 final String finalModel=modelUsed;
                 String extracted=all.toString().trim();
                 if(extracted.isEmpty())throw new IllegalStateException("No readable text found. Try a clearer scan or image.");
                 getSharedPreferences("pageforge",MODE_PRIVATE).edit().putString("last_ocr_text",extracted).apply();
-                main.post(()->{result.setText(extracted);status.setText("Extraction complete using Gemini "+finalModel+". Text saved locally for the AI Reader.");runButton.setText("Extract again");runButton.setEnabled(true);askButton.setEnabled(true);running=false;});
+                main.post(()->{progressBar.setProgress(100);result.setText(extracted);status.setText("Extraction complete using Gemini "+finalModel+". Text saved locally for the AI Reader.");runButton.setText("Extract again");runButton.setEnabled(true);askButton.setEnabled(true);running=false;});
             } catch(Exception e) {
                 main.post(()->{status.setText("OCR failed: "+(e.getMessage()==null?"Unknown error":e.getMessage()));runButton.setText("Try again");runButton.setEnabled(true);running=false;});
             }
         });
     }
 
+
+    // Decode large phone-camera photos near the OCR upload size to avoid allocating
+    // a full 12–50 MP bitmap only to shrink it again before sending to Gemini.
+    private Bitmap decodeCameraImage(Uri uri) throws Exception {
+        BitmapFactory.Options bounds=new BitmapFactory.Options();
+        bounds.inJustDecodeBounds=true;
+        try(InputStream in=getContentResolver().openInputStream(uri)){
+            if(in==null)return null;
+            BitmapFactory.decodeStream(in,null,bounds);
+        }
+        if(bounds.outWidth<=0||bounds.outHeight<=0)return null;
+        int longest=Math.max(bounds.outWidth,bounds.outHeight);
+        int sample=1;
+        while(longest/sample>2800)sample*=2;
+        BitmapFactory.Options options=new BitmapFactory.Options();
+        options.inSampleSize=sample;
+        options.inPreferredConfig=Bitmap.Config.ARGB_8888;
+        try(InputStream in=getContentResolver().openInputStream(uri)){
+            return in==null?null:BitmapFactory.decodeStream(in,null,options);
+        }
+    }
 
     private static final class OcrResult {
         final String text;
