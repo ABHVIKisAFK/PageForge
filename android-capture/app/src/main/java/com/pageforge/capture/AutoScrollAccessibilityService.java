@@ -28,13 +28,12 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
     private static final int STATUS_NOTIFICATION_ID = 7417;
     private static final long SWIPE_DURATION_MS = 220;
     private static final long SETTLE_MS = 450;
-    // Keep roughly one full flick per 1.5s capture interval so pages are not skipped.
-    private static final long NEXT_FLICK_GAP_MS = 850;
+    // Leave time for the settled page to be captured before the next swipe.
+    private static final long NEXT_FLICK_GAP_MS = 1400;
     private static volatile AutoScrollAccessibilityService instance;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean scrolling;
-    private boolean useMappedGesture;
     private boolean gestureInFlight;
     private boolean checkingScroll;
     private boolean scrollEventSeen;
@@ -51,15 +50,12 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
         Log.i(TAG, "Accessibility scroll service connected.");
     }
 
-    public static boolean startAutoScroll() { return startAutoScroll(false); }
-
-    public static boolean startAutoScroll(boolean mapped) {
+    public static boolean startAutoScroll() {
         AutoScrollAccessibilityService service = instance;
         if (service == null) return false;
         service.handler.removeCallbacks(service.scrollRunnable);
         service.handler.removeCallbacks(service.settleRunnable);
         service.scrolling = true;
-        service.useMappedGesture = mapped;
         service.gestureInFlight = false;
         service.checkingScroll = false;
         service.consecutiveNoScrolls = 0;
@@ -125,37 +121,10 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
         }
 
         Path path = new Path();
+        path.moveTo(startX, startY);
+        path.lineTo(endX, endY);
         long gestureDuration = SWIPE_DURATION_MS;
-        String savedPoints = useMappedGesture ? getSharedPreferences("pageforge", MODE_PRIVATE)
-                .getString("gesture_points", "") : "";
-        long savedDuration = getSharedPreferences("pageforge", MODE_PRIVATE)
-                .getLong("gesture_duration", SWIPE_DURATION_MS);
-        boolean customGestureLoaded = false;
-        if (savedPoints != null && !savedPoints.trim().isEmpty()) {
-            try {
-                String[] pairs = savedPoints.split(";");
-                if (pairs.length >= 2 && pairs.length <= 500) {
-                    for (int i = 0; i < pairs.length; i++) {
-                        String[] xy = pairs[i].split(",");
-                        if (xy.length != 2) throw new IllegalArgumentException("Invalid gesture point");
-                        float nx = Math.max(0f, Math.min(1f, Float.parseFloat(xy[0])));
-                        float ny = Math.max(0f, Math.min(1f, Float.parseFloat(xy[1])));
-                        float x = nx * metrics.widthPixels;
-                        float y = ny * metrics.heightPixels;
-                        if (i == 0) path.moveTo(x, y); else path.lineTo(x, y);
-                    }
-                    gestureDuration = Math.max(100L, Math.min(2500L, savedDuration));
-                    customGestureLoaded = true;
-                }
-            } catch (RuntimeException invalidProfile) {
-                Log.w(TAG, "Saved gesture profile is invalid; using the default flick.", invalidProfile);
-                path.reset();
-            }
-        }
-        if (!customGestureLoaded) {
-            path.moveTo(startX, startY);
-            path.lineTo(endX, endY);
-        }
+
         GestureDescription gesture = new GestureDescription.Builder()
                 .addStroke(new GestureDescription.StrokeDescription(path, 0, gestureDuration))
                 .build();
@@ -197,7 +166,8 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
             }
             consecutiveNoScrolls = 0;
             checkingScroll = false;
-            Log.i(TAG, "Scroll event detected and view settled.");
+            Log.i(TAG, "Scroll event detected and view settled; requesting page capture.");
+            CaptureService.requestPageCapture();
             handler.postDelayed(scrollRunnable, NEXT_FLICK_GAP_MS);
             return;
         }
