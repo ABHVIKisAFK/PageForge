@@ -165,8 +165,8 @@ public class TextPdfReconstructionActivity extends Activity {
         extracted = filtered.toString()
             .replaceAll("[ \\t]+([,.;:!?])", "$1")
             .replaceAll("[ \\t]{2,}", " ")
-            .replaceAll("\\n[ \\t]+", "\\n")
-            .replaceAll("\\n{3,}", "\\n\\n").trim();
+            .replaceAll("\\n[ \\t]+", "\n")
+            .replaceAll("\\n{3,}", "\n\n").trim();
         getSharedPreferences("pageforge", MODE_PRIVATE).edit()
             .putString("last_ocr_text", extracted).apply();
         updatePreview();
