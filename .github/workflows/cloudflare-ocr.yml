@@ -39,5 +39,5 @@ jobs:
           OCR_SPACE_API_KEY: ${{ secrets.OCR_SPACE_API_KEY }}
         run: |
           printf '%s' "$GEMINI_API_KEY" | npx --yes wrangler@3.114.17 secret put GEMINI_API_KEY --config cloudflare/wrangler.toml
-          printf '%s' "$OCR_SPACE_API_KEY" | npx --yes wrangler@3.114.17 secret put OCR_SPACE_API_KEY --config cloudflare/wrangler.toml
+          printf '%s' "$OCR_SPACE_API_KEY" | npx --yes wrangler@3.114.17 secret put OCR_SPACE_BACKUP_KEY --config cloudflare/wrangler.toml
           npx --yes wrangler@3.114.17 deploy --config cloudflare/wrangler.toml
