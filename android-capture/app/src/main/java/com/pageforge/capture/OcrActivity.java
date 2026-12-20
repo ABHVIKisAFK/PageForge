@@ -103,7 +103,7 @@ public class OcrActivity extends Activity {
         if(running)return;
         if(selected==null){Toast.makeText(this,"Choose a PDF or image first.",Toast.LENGTH_SHORT).show();return;}
         running=true;runButton.setEnabled(false);runButton.setText("Reading…");askButton.setEnabled(false);
-        status.setText("Sending pages to Gemini 3.5 Flash-Lite. Requests are paced to respect the free-tier rate limit.");
+        status.setText("Sending pages to Gemini 3.5 Flash-Lite. Each page is processed as soon as the previous page finishes.");
         Uri input=selected;
         worker.execute(()->{
             StringBuilder all=new StringBuilder();
@@ -121,15 +121,18 @@ public class OcrActivity extends Activity {
                                 Bitmap bitmap=Bitmap.createBitmap(Math.max(1,(int)(page.getWidth()*scale)),Math.max(1,(int)(page.getHeight()*scale)),Bitmap.Config.ARGB_8888);
                                 bitmap.eraseColor(Color.WHITE);
                                 page.render(bitmap,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
-                                OcrResult aiResult=requestAiOcr(bitmap);
+                                final int current=n+1;
+                                main.post(()->status.setText("Gemini: processing page "+current+" of "+count+"…"));
+                                OcrResult aiResult;
+                                try { aiResult=requestAiOcr(bitmap); }
+                                finally { bitmap.recycle(); }
                                 String pageText=aiResult.text;
                                 modelUsed=aiResult.model;
                                 all.append("[Page ").append(n+1).append("]\n").append(pageText).append("\n\n");
-                                bitmap.recycle();
                                 final int progress=n+1, total=count;
                                 final String modelLabel=modelUsed;
                                 main.post(()->status.setText("Gemini "+modelLabel+": reading page "+progress+" of "+total+"…"));
-                                if(n+1<count)Thread.sleep(4100L);
+                                
                             }
                         }
                         if(pdf.getPageCount()>500)all.append("\n[Only the first 500 pages were processed. Import the remaining pages separately.]");
@@ -163,39 +166,87 @@ public class OcrActivity extends Activity {
     }
 
     private OcrResult requestAiOcr(Bitmap bitmap) throws Exception {
-        HttpURLConnection connection=null;
+        Bitmap scaled=bitmap;
+        int max=2400;
+        if(bitmap.getWidth()>max||bitmap.getHeight()>max){
+            float factor=Math.min(max/(float)bitmap.getWidth(),max/(float)bitmap.getHeight());
+            scaled=Bitmap.createScaledBitmap(bitmap,Math.max(1,Math.round(bitmap.getWidth()*factor)),Math.max(1,Math.round(bitmap.getHeight()*factor)),true);
+        }
+        ByteArrayOutputStream bytes=new ByteArrayOutputStream();
         try {
-            Bitmap scaled=bitmap;
-            int max=2400;
-            if(bitmap.getWidth()>max||bitmap.getHeight()>max){
-                float factor=Math.min(max/(float)bitmap.getWidth(),max/(float)bitmap.getHeight());
-                scaled=Bitmap.createScaledBitmap(bitmap,Math.max(1,Math.round(bitmap.getWidth()*factor)),Math.max(1,Math.round(bitmap.getHeight()*factor)),true);
-            }
-            ByteArrayOutputStream bytes=new ByteArrayOutputStream();
-            int[] qualities={82,76,68,60};
+            int[] qualities={84,78,72,66,60};
             for(int quality:qualities){
                 bytes.reset();
                 scaled.compress(Bitmap.CompressFormat.JPEG,quality,bytes);
                 if(bytes.size()<=2700000)break;
             }
+        } finally {
             if(scaled!=bitmap)scaled.recycle();
-            if(bytes.size()>2700000)throw new IOException("This page image is too large for cloud OCR. Try a lower-resolution scan.");
-            String encoded=Base64.encodeToString(bytes.toByteArray(),Base64.NO_WRAP);
-            JSONObject body=new JSONObject();body.put("image","data:image/jpeg;base64,"+encoded);body.put("mimeType","image/jpeg");
-            connection=(HttpURLConnection)new URL(PageForgeApi.OCR_URL).openConnection();
-            connection.setRequestMethod("POST");connection.setConnectTimeout(20000);connection.setReadTimeout(65000);connection.setDoOutput(true);
-            connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
-            try(OutputStream out=connection.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}
-            int code=connection.getResponseCode();InputStream stream=code>=200&&code<300?connection.getInputStream():connection.getErrorStream();
-            if(stream==null)throw new IOException("Gemini OCR returned an empty server response.");
-            StringBuilder raw=new StringBuilder();try(BufferedReader reader=new BufferedReader(new InputStreamReader(stream,StandardCharsets.UTF_8))){String line;while((line=reader.readLine())!=null)raw.append(line);}
-            if(code<200||code>=300){android.util.Log.w("PageForgeOCR","Gemini OCR failed ("+code+"): "+raw);String message;try{message=new JSONObject(raw.toString()).optString("error","Gemini OCR failed (HTTP "+code+").");}catch(Exception ignored){message="PageForge OCR endpoint returned a non-JSON response (HTTP "+code+"). Check the deployment URL and protection settings.";}throw new IOException(message);}
-            JSONObject response=new JSONObject(raw.toString());
-            String text=response.optString("text",null);
-            if(text==null||text.trim().isEmpty())throw new IOException("Gemini returned an empty OCR result.");
-            return new OcrResult(text,response.optString("provider","gemini"),response.optString("model","gemini-3.5-flash-lite"));
-        } catch(Exception error){android.util.Log.w("PageForgeOCR","Gemini OCR failed.",error);throw error;}
-        finally{if(connection!=null)connection.disconnect();}
+        }
+        if(bytes.size()>2700000)throw new IOException("This page image is too large for cloud OCR. Try a lower-resolution scan.");
+        String encoded=Base64.encodeToString(bytes.toByteArray(),Base64.NO_WRAP);
+        JSONObject body=new JSONObject();
+        body.put("image","data:image/jpeg;base64,"+encoded);
+        body.put("mimeType","image/jpeg");
+
+        IOException lastError=null;
+        for(int attempt=0;attempt<3;attempt++){
+            HttpURLConnection connection=null;
+            try {
+                connection=(HttpURLConnection)new URL(PageForgeApi.OCR_URL).openConnection();
+                connection.setRequestMethod("POST");
+                connection.setConnectTimeout(15000);
+                connection.setReadTimeout(40000);
+                connection.setDoOutput(true);
+                connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
+                try(OutputStream out=connection.getOutputStream()){
+                    out.write(body.toString().getBytes(StandardCharsets.UTF_8));
+                }
+                int code=connection.getResponseCode();
+                InputStream stream=code>=200&&code<300?connection.getInputStream():connection.getErrorStream();
+                StringBuilder raw=new StringBuilder();
+                if(stream!=null){
+                    try(BufferedReader reader=new BufferedReader(new InputStreamReader(stream,StandardCharsets.UTF_8))){
+                        String line;
+                        while((line=reader.readLine())!=null)raw.append(line);
+                    }
+                }
+                if(code<200||code>=300){
+                    String message;
+                    try {
+                        message=new JSONObject(raw.toString()).optString("error","Gemini OCR failed (HTTP "+code+").");
+                    } catch(Exception ignored) {
+                        message="PageForge OCR returned HTTP "+code+".";
+                    }
+                    if((code==429||code==502||code==503||code==504)&&attempt<2){
+                        lastError=new IOException(message);
+                        String retry=connection.getHeaderField("Retry-After");
+                        long waitMs=1200L*(attempt+1);
+                        try {
+                            if(retry!=null)waitMs=Math.min(60000L,Math.max(waitMs,Long.parseLong(retry.trim())*1000L));
+                        } catch(NumberFormatException ignored) {}
+                        Thread.sleep(waitMs);
+                        continue;
+                    }
+                    throw new IOException(message);
+                }
+                if(raw.length()==0)throw new IOException("Gemini OCR returned an empty server response.");
+                JSONObject response=new JSONObject(raw.toString());
+                String extracted=response.optString("text",null);
+                if(extracted==null||extracted.trim().isEmpty())throw new IOException("Gemini returned an empty OCR result.");
+                return new OcrResult(extracted,response.optString("provider","gemini"),response.optString("model","gemini-3.5-flash-lite"));
+            } catch(IOException error){
+                lastError=error;
+                if(attempt<2 && (error.getMessage()==null || error.getMessage().contains("timeout") || error.getMessage().contains("Could not reach"))){
+                    Thread.sleep(1200L*(attempt+1));
+                    continue;
+                }
+                throw error;
+            } finally {
+                if(connection!=null)connection.disconnect();
+            }
+        }
+        throw lastError==null?new IOException("Gemini OCR failed after retries."):lastError;
     }
 
     @Override protected void onDestroy(){super.onDestroy();worker.shutdownNow();}
