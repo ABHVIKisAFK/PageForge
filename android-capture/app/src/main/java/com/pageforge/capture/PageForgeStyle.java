@@ -59,6 +59,25 @@ final class PageForgeStyle {
         float scale=c.getSharedPreferences("pageforge",Context.MODE_PRIVATE).getFloat("font_scale",1f);
         return Math.round(base*Math.max(.85f,Math.min(1.35f,scale)));
     }
+    static Typeface extractedTypeface(Context c,int style){
+        String selected=c.getSharedPreferences("pageforge",Context.MODE_PRIVATE).getString("extracted_font","hubhead");
+        if("serif".equals(selected))return Typeface.create("serif",style);
+        if("sans".equals(selected))return Typeface.create("sans-serif",style);
+        if("mono".equals(selected))return Typeface.create("monospace",style);
+        if("custom".equals(selected)&&hasCustomFont(c)){
+            try{return Typeface.create(Typeface.createFromFile(new File(c.getSharedPreferences("pageforge",Context.MODE_PRIVATE).getString("custom_font_path",""))),style);}
+            catch(Exception ignored){}
+        }
+        return typeface(c,style);
+    }
+    static String extractedFontLabel(Context c){
+        String selected=c.getSharedPreferences("pageforge",Context.MODE_PRIVATE).getString("extracted_font","hubhead");
+        if("serif".equals(selected))return "Serif";
+        if("sans".equals(selected))return "Sans";
+        if("mono".equals(selected))return "Monospace";
+        if("custom".equals(selected)&&hasCustomFont(c))return fontFamilyLabel(c);
+        return "Hubhead";
+    }
     static void applyBars(Activity a){
         boolean isDark=dark(a);int bg=background(a);
         a.getWindow().setStatusBarColor(bg);a.getWindow().setNavigationBarColor(bg);
