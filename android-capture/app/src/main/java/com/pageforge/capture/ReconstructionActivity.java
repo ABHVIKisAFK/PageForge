@@ -23,11 +23,13 @@ public final class ReconstructionActivity extends Activity {
     private TextView status;
     private String sourceText = "";
     private int previewScale = 100;
+    private String reconstructionFamily = "hubhead";
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         PageForgeStyle.applyBars(this);
         sourceText = getSharedPreferences("pageforge", MODE_PRIVATE).getString("last_ocr_text", "");
+        reconstructionFamily = getSharedPreferences("pageforge", MODE_PRIVATE).getString("reconstruction_font_family", "hubhead");
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -53,7 +55,13 @@ public final class ReconstructionActivity extends Activity {
         addTool(toolbar, "A−", .7f, () -> changeScale(-10));
         addTool(toolbar, "A+", .7f, () -> changeScale(10));
         addTool(toolbar, "Font", 1f, () -> {
-            PageForgeStyle.cycleFontFamily(this);
+            reconstructionFamily = "hubhead".equals(reconstructionFamily) ? "sans-serif"
+                : "sans-serif".equals(reconstructionFamily) ? "serif"
+                : "serif".equals(reconstructionFamily) ? "monospace" : "hubhead";
+            getSharedPreferences("pageforge", MODE_PRIVATE).edit()
+                .putString("reconstruction_font_family", reconstructionFamily)
+                .remove("reconstruction_custom_font_path")
+                .remove("reconstruction_custom_font_name").apply();
             render();
         });
         addTool(toolbar, "Refresh", 1f, () -> {
@@ -221,7 +229,7 @@ public final class ReconstructionActivity extends Activity {
             preview.loadDataWithBaseURL(null, html("<p class='empty'>Your reconstructed document will appear here.</p>"), "text/html", "UTF-8", null);
             return;
         }
-        status.setText("Saved OCR text  ·  " + PageForgeStyle.fontFamilyLabel(this) + "  ·  " + previewScale + "%");
+        status.setText("Saved OCR text  ·  " + reconstructionFontLabel() + "  ·  " + previewScale + "%");
         String cleaned = cleanRepeatedHeaders(sourceText);
         String body = looksLikeHtml(cleaned) ? sanitizeHtml(cleaned) : markdown(cleaned);
         preview.loadDataWithBaseURL("https://pageforge.local/", html(body), "text/html", "UTF-8", null);
@@ -234,7 +242,7 @@ public final class ReconstructionActivity extends Activity {
         String fg = dark ? "#f5f0eb" : "#30251d";
         String muted = dark ? "#beb4aa" : "#7e6c5e";
         String border = dark ? "#514a44" : "#e8d8ca";
-        String selectedFamily = PageForgeStyle.fontFamily(this);
+        String selectedFamily = reconstructionFamily;
         String family = cssFamily(selectedFamily);
         String embeddedFont = "hubhead".equals(selectedFamily) ? embeddedHubheadCss() : "";
         int size = Math.round(PageForgeStyle.font(this, 16) * previewScale / 100f);
@@ -252,6 +260,13 @@ public final class ReconstructionActivity extends Activity {
             + ".equation{padding:12px 14px;margin:14px 0;background:" + bg + ";border:1px solid " + border + ";border-left:3px solid #e66725;border-radius:12px;overflow-x:auto}"
             + ".page-marker{font-size:.78em;color:" + muted + ";letter-spacing:.08em;text-transform:uppercase}.empty{color:" + muted + ";text-align:center;padding:48px 12px}"
             + "img{max-width:100%;height:auto}.mjx-container{max-width:100%;overflow-x:auto;overflow-y:hidden}.mjx-container[jax='CHTML']{font-size:108% !important}</style></head><body><article>" + body + "</article></body></html>";
+    }
+
+    private String reconstructionFontLabel() {
+        if ("hubhead".equals(reconstructionFamily)) return "Hubhead";
+        if ("serif".equals(reconstructionFamily)) return "Serif";
+        if ("monospace".equals(reconstructionFamily)) return "Monospace";
+        return "Sans";
     }
 
     private String cssFamily(String family) {
