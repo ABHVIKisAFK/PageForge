@@ -160,9 +160,9 @@ public class MainActivity extends Activity {
 
     private void buildFiles() {
         addEyebrow("WORKSPACE  /  LIBRARY");
-        addTitle("Saved files");
-        addBody("Your captures and converted documents, organised in one place.");
-        addCard("PAGEFORGE LIBRARY","Browse images and finished PDFs saved by PageForge.","Open library",()->startActivity(new Intent(this,SavedFilesActivity.class)));
+        addTitle("Viewer");
+        addBody("Open saved PDFs, exported text files and captured pages.");
+        addCard("DOCUMENT LIBRARY","Browse and open your saved documents.","Open Viewer",()->startActivity(new Intent(this,SavedFilesActivity.class)));
     }
 
     private void buildSettings() {
@@ -218,7 +218,7 @@ public class MainActivity extends Activity {
             item.setTypeface(PageForgeStyle.typeface(this,selected?Typeface.BOLD:Typeface.NORMAL));
             item.setTextColor(selected?ACCENT:mutedColor());
             item.setBackground(round(selected?(darkMode()?Color.rgb(75,48,35):Color.rgb(255,239,226)):surface(),dp(14)));
-            item.setOnClickListener(v->showTab(target));
+            item.setOnClickListener(v->{if(target==5)startActivity(new Intent(this,SavedFilesActivity.class));else showTab(target);});
             nav.addView(item,new LinearLayout.LayoutParams(0,-1,1f));
         }
     }
