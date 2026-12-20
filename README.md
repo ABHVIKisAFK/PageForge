@@ -32,6 +32,20 @@ Ask the AI Reader questions about an imported PDF or extracted text. It uses rel
 ### Make the app yours
 Choose light or dark appearance, adjust text size and use supported custom fonts.
 
+## Play Protect and installation notice
+
+PageForge is an independently developed Android app distributed directly as an APK from this repository. Because it is sideloaded and uses Android's screen-capture, overlay and optional Accessibility capabilities for its document-capture workflow, Android or Google Play Protect may show security warnings or block installation. A warning is not proof by itself that an app contains malware, but it must be taken seriously and this notice is not a safety certification.
+
+PageForge's Accessibility Service is used for user-initiated scrolling assistance. Its configuration does not request access to window content; it observes scroll events to detect when a page has settled and sends scroll gestures. Screen capture is separately started by the user through Android's system permission flow.
+
+- Keep Google Play Protect enabled. Do not disable device protections to install PageForge.
+- Download only from the [official PageForge Releases page](https://github.com/ABHVIKisAFK/PageForge/releases/latest).
+- Check the SHA-256 checksum published with each release to detect download corruption or tampering.
+- Review Android's permission prompts and install only if you understand and accept the requested access.
+- If Play Protect blocks an installation, do not try to bypass the block. The maintainer should investigate the detection and request Google's review if it appears to be a false positive.
+
+The maintainer cannot guarantee that Play Protect will classify every build as safe. The warning must be resolved through Google's review process or by changing the app's permission design, not by hiding the warning.
+
 ## Privacy and security
 
 PageForge keeps imported files and generated documents on your device by default. Basic on-device text recognition is available without relying on hosted services. Hosted OCR and the AI Reader require an internet connection.
