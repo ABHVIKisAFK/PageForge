@@ -60,7 +60,7 @@ public class OcrActivity extends Activity {
                 runButton.setText(complete ? "Extract again" : "Continue extraction");
                 stopButton.setEnabled(false);
                 askButton.setEnabled(!saved.trim().isEmpty());
-                if (wasRunning || complete || interrupted) {
+                if (wasRunning || complete || interrupted || p.getBoolean("ocr_job_started", false)) {
                     status.setText(p.getString("ocr_status", complete ? "Extraction complete." : "OCR is no longer running."));
                 }
                 if (complete) progressBar.setProgress(100);
@@ -160,7 +160,7 @@ public class OcrActivity extends Activity {
             String oldUri=prefs.getString("ocr_source_uri","");
             if(!selected.toString().equals(oldUri)) {
                 prefs.edit().putString("ocr_source_uri",selected.toString()).putString("last_ocr_text","")
-                    .putInt("ocr_next_page",1).putBoolean("ocr_complete",false).apply();
+                     .putInt("ocr_next_page",1).putBoolean("ocr_complete",false).putBoolean("ocr_job_started",false).putString("ocr_status","").apply();
                 result.setText("Your extracted text will appear here.");
             }
             status.setText("Ready. PageForge OCR will process the selected document.");
@@ -192,6 +192,9 @@ public class OcrActivity extends Activity {
             status.setText(prefs.getString("ocr_status", "Extraction complete. Your text is saved in PageForge."));
             runButton.setText("Extract again");
             askButton.setEnabled(!saved.trim().isEmpty());
+        } else if (prefs.getBoolean("ocr_job_started", false)) {
+            status.setText(prefs.getString("ocr_status", "OCR stopped. Completed pages are saved."));
+            runButton.setText("Continue extraction");
         }
     }
 
@@ -207,7 +210,7 @@ public class OcrActivity extends Activity {
                 .putInt("ocr_next_page",1).putBoolean("ocr_complete",false).apply();
         }
         prefs.edit().putBoolean("ocr_background_running",true).putBoolean("ocr_stop_requested",false)
-            .putBoolean("ocr_interrupted",false).putInt("ocr_current_page",resume ? Math.max(1,prefs.getInt("ocr_next_page",1)) : 1)
+             .putBoolean("ocr_interrupted",false).putBoolean("ocr_job_started",true).putInt("ocr_current_page",resume ? Math.max(1,prefs.getInt("ocr_next_page",1)) : 1)
             .putString("ocr_status",resume ? "Continuing from the last saved page…" : "Starting PageForge OCR…").apply();
         Intent keepAlive=new Intent(this,OcrKeepAliveService.class);
         try { startForegroundService(keepAlive); } catch(Exception serviceError) { running=false; getSharedPreferences("pageforge",MODE_PRIVATE).edit().putBoolean("ocr_background_running",false).apply(); Toast.makeText(this,"Could not start background OCR service: "+serviceError.getMessage(),Toast.LENGTH_LONG).show(); return; }
