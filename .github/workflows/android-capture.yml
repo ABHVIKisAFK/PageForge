@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/android-mediaprojection-capture
+      - feature/pageforge-0.3.4-reconstruction-ui
   pull_request:
     paths:
       - "android-capture/**"
@@ -70,7 +71,8 @@ jobs:
             'Lcom/pageforge/capture/PdfSnapPageActivity;' \
             'Lcom/pageforge/capture/OcrActivity;' \
             'Lcom/pageforge/capture/AiReaderActivity;' \
-            'Lcom/pageforge/capture/PageForgeStyle;' \
+            'Lcom/pageforge/capture/PageForgeStyle;' \\
+            'Lcom/pageforge/capture/ReconstructionActivity;' \
             'Lcom/pageforge/capture/PageForgeApi;'
           do
             FOUND=false
