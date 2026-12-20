@@ -29,10 +29,10 @@ public class SavedFilesActivity extends Activity {
     private int textColor(){return PageForgeStyle.primaryText(this);}
     private int mutedColor(){return PageForgeStyle.mutedText(this);}
     private LinearLayout fileList, tabs;
-    private TextView summary, pdfTab, photoTab;
-    private View pdfIndicator, photoIndicator;
+    private TextView summary, pdfTab, photoTab, textTab;
+    private View pdfIndicator, photoIndicator, textIndicator;
     private int selectedTab=0;
-    private List<Entry> pdfs=new ArrayList<>(), photos=new ArrayList<>();
+    private List<Entry> pdfs=new ArrayList<>(), photos=new ArrayList<>(), texts=new ArrayList<>();
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -68,6 +68,7 @@ public class SavedFilesActivity extends Activity {
         tabs.setPadding(dp(22),0,dp(22),0);
         tabs.addView(makeTab("PDFs",0),new LinearLayout.LayoutParams(0,dp(49),1f));
         tabs.addView(makeTab("Photos",1),new LinearLayout.LayoutParams(0,dp(49),1f));
+        tabs.addView(makeTab("Text",2),new LinearLayout.LayoutParams(0,dp(49),1f));
         root.addView(tabs,wrap());
 
         ViewGroup divider=new ViewGroup(this) {
@@ -102,7 +103,7 @@ public class SavedFilesActivity extends Activity {
         indicator.setBackgroundColor(Color.TRANSPARENT);
         cell.addView(indicator,new LinearLayout.LayoutParams(-1,dp(3)));
         if(index==0) { pdfTab=tab; pdfIndicator=indicator; }
-        else { photoTab=tab; photoIndicator=indicator; }
+        else if(index==1) { photoTab=tab; photoIndicator=indicator; } else { textTab=tab; textIndicator=indicator; }
         cell.setOnClickListener(v->{ selectedTab=index; renderTabs(); renderList(); });
         return cell;
     }
@@ -110,10 +111,13 @@ public class SavedFilesActivity extends Activity {
     private void renderTabs() {
         pdfTab.setText("PDFs  ·  "+pdfs.size());
         photoTab.setText("Photos  ·  "+photos.size());
+        textTab.setText("Text  ·  "+texts.size());
         pdfTab.setTextColor(selectedTab==0?textColor():mutedColor());
         photoTab.setTextColor(selectedTab==1?textColor():mutedColor());
+        textTab.setTextColor(selectedTab==2?textColor():mutedColor());
         pdfIndicator.setBackgroundColor(selectedTab==0?ACCENT:Color.TRANSPARENT);
         photoIndicator.setBackgroundColor(selectedTab==1?ACCENT:Color.TRANSPARENT);
+        textIndicator.setBackgroundColor(selectedTab==2?ACCENT:Color.TRANSPARENT);
     }
 
     private void loadFiles() {
@@ -124,16 +128,19 @@ public class SavedFilesActivity extends Activity {
         photos=query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
                 MediaStore.Images.Media.MIME_TYPE+" LIKE ? AND "+MediaStore.MediaColumns.RELATIVE_PATH+" LIKE ?",
                 new String[]{"image/%","Pictures/PageForge/%"});
-        summary.setText(pdfs.size()+" PDFs  ·  "+photos.size()+" captured photos");
+        texts=query(MediaStore.Files.getContentUri("external"),
+                MediaStore.MediaColumns.MIME_TYPE+"=? AND "+MediaStore.MediaColumns.RELATIVE_PATH+" LIKE ?",
+                new String[]{"text/plain","Documents/PageForge/%"});
+        summary.setText(pdfs.size()+" PDFs  ·  "+photos.size()+" photos  ·  "+texts.size()+" text files");
         renderTabs();
         renderList();
     }
 
     private void renderList() {
         fileList.removeAllViews();
-        List<Entry> entries=selectedTab==0?pdfs:photos;
-        String heading=selectedTab==0?"PDF DOCUMENTS":"CAPTURED PHOTOS";
-        TextView label=text(heading.equals("PDF DOCUMENTS")?"DOCUMENTS":"PAGE IMAGES",11,ACCENT,true);
+        List<Entry> entries=selectedTab==0?pdfs:selectedTab==1?photos:texts;
+        String heading=selectedTab==0?"PDF DOCUMENTS":selectedTab==1?"CAPTURED PHOTOS":"SAVED TEXT FILES";
+        TextView label=text(heading,11,ACCENT,true);
         label.setLetterSpacing(.1f);
         LinearLayout.LayoutParams lp=wrap(); lp.bottomMargin=dp(12);
         fileList.addView(label,lp);
@@ -141,7 +148,7 @@ public class SavedFilesActivity extends Activity {
             LinearLayout empty=card();
             TextView message=text(selectedTab==0
                     ?"No PDFs saved yet. Finish a capture session or create a visual PDF from the converter."
-                    :"No page images saved yet. Capture a viewer or convert a local PDF into images.",
+                    :selectedTab==1?"No page images saved yet. Capture a viewer or convert a local PDF into images.":"No TXT files saved yet. Export extracted text from PDF Reconstruction to see it here.",
                     14,mutedColor(),false);
             message.setLineSpacing(dp(4),1f);
             empty.addView(message,wrap());
@@ -196,6 +203,7 @@ public class SavedFilesActivity extends Activity {
     private String mime(Entry e) {
         String lower = e.name.toLowerCase(java.util.Locale.ROOT);
         if (lower.endsWith(".pdf")) return "application/pdf";
+        if (lower.endsWith(".txt")) return "text/plain";
         return lower.endsWith(".jpg") || lower.endsWith(".jpeg") ? "image/jpeg" : "image/png";
     }
     private void openFile(Entry e) {
