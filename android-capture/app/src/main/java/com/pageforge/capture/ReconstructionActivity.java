@@ -253,9 +253,21 @@ public final class ReconstructionActivity extends Activity {
     private String mathExpression(String raw) {
         String value = raw.trim();
         int equals = value.indexOf('=');
-        if (equals > 0 && value.substring(0, equals).matches("(?i)[a-z][a-z ]{1,35}")) {
+        if (equals > 0) {
             String prefix = value.substring(0, equals).trim();
-            value = "\\text{" + prefix + "} " + value.substring(equals);
+            Matcher arc = Pattern.compile("\\\\widehat([A-Za-z]{1,3})").matcher(prefix);
+            StringBuffer fixedPrefix = new StringBuffer();
+            while (arc.find()) arc.appendReplacement(fixedPrefix,
+                Matcher.quoteReplacement("\\widehat{" + arc.group(1) + "}"));
+            arc.appendTail(fixedPrefix);
+            prefix = fixedPrefix.toString();
+            if (prefix.matches("(?i)[a-z][a-z ]{1,35}")) {
+                prefix = "\\text{" + prefix + "}";
+            } else {
+                prefix = prefix.replace("For ", "\\text{For }")
+                    .replace("Area of sector", "\\text{Area of sector}");
+            }
+            value = prefix + " " + value.substring(equals);
         }
         value = value.replace("⁄", "/").replace("×", "\\times ")
             .replace("π", "\\pi").replace("θ", "\\theta")
