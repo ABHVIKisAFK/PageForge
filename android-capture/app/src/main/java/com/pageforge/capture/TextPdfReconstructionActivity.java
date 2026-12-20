@@ -162,7 +162,7 @@ public class TextPdfReconstructionActivity extends Activity {
         boolean inCode = false;
         for (String raw : lines) {
             String line = raw.trim();
-            if (line.startsWith("\x60\x60\x60")) { inCode = !inCode; continue; }
+            if (line.startsWith("\u0060\u0060\u0060")) { inCode = !inCode; continue; }
             if (inCode) continue;
             if (line.startsWith("@ogspectrum") || line.startsWith("@ogspectrume")) continue;
             if (line.matches("\\|\\s*:?-{3,}:?\\s*(\\|\\s*:?-{3,}:?\\s*)+\\|?")) continue;
@@ -184,45 +184,45 @@ public class TextPdfReconstructionActivity extends Activity {
     private String formatInline(String input) {
         String value = input.replaceAll("^#{1,6}\\s*", "")
             .replace("**", "").replace("__", "").replace("~~", "")
-            .replaceAll("(?<!\\\\*)\\*(?!\\\\*)", "");
-        value = value.replaceAll("\\\\$\\\\$", "").replace("$", "");
-        value = value.replaceAll("\\\\text\\s*\\{([^{}]*)\\}", "$1");
-        value = value.replaceAll("\\\\mathrm\\s*\\{([^{}]*)\\}", "$1");
-        value = value.replaceAll("\\\\mathbf\\s*\\{([^{}]*)\\}", "$1");
-        value = value.replaceAll("\\\\boxed\\s*\\{([^{}]*)\\}", "[$1]");
-        value = value.replaceAll("\\\\left\\s*", "").replaceAll("\\\\right\\s*", "");
-        value = value.replace("\\\\,", " ").replace("\\\\;", " ").replace("\\\\!", "");
-        value = value.replace("\\\\quad", "    ").replace("\\\\qquad", "        ");
-        value = value.replace("\\\\cdot", " · ").replace("\\\\times", " × ")
-            .replace("\\\\div", " ÷ ").replace("\\\\pm", " ± ")
-            .replace("\\\\leq", " ≤ ").replace("\\\\le", " ≤ ")
-            .replace("\\\\geq", " ≥ ").replace("\\\\ge", " ≥ ")
-            .replace("\\\\neq", " ≠ ").replace("\\\\approx", " ≈ ")
-            .replace("\\\\infty", "∞").replace("\\\\therefore", "∴")
-            .replace("\\\\angle", "∠").replace("\\\\circ", "°")
-            .replace("\\\\pi", "π").replace("\\\\theta", "θ")
-            .replace("\\\\alpha", "α").replace("\\\\beta", "β")
-            .replace("\\\\gamma", "γ").replace("\\\\delta", "δ")
-            .replace("\\\\lambda", "λ").replace("\\\\mu", "μ")
-            .replace("\\\\sigma", "σ").replace("\\\\phi", "φ")
-            .replace("\\\\omega", "ω").replace("\\\\Delta", "Δ")
-            .replace("\\\\sqrt", "√");
-        value = value.replace("\\\\sin", "sin").replace("\\\\cos", "cos")
-            .replace("\\\\tan", "tan").replace("\\\\csc", "cosec")
-            .replace("\\\\sec", "sec").replace("\\\\cot", "cot")
-            .replace("\\\\log", "log").replace("\\\\ln", "ln");
-        value = replaceFractions(value);
+            .replaceAll("(?<!\\*)\\*(?!\\*)", "");
+        value = value.replaceAll("\\$\\$", "").replace("$", "");
+        value = value.replaceAll("\\text\\s*\\{([^{}]*)\\}", "$1");
+        value = value.replaceAll("\\mathrm\\s*\\{([^{}]*)\\}", "$1");
+        value = value.replaceAll("\\mathbf\\s*\\{([^{}]*)\\}", "$1");
+        value = value.replaceAll("\\boxed\\s*\\{([^{}]*)\\}", "[$1]");
+        value = value.replaceAll("\\left\\s*", "").replaceAll("\\right\\s*", "");
+        value = value.replace("\\,", " ").replace("\\;", " ").replace("\\!", "");
+        value = value.replace("\\quad", "    ").replace("\\qquad", "        ");
+        value = value.replace("\\cdot", " · ").replace("\\times", " × ")
+            .replace("\\div", " ÷ ").replace("\\pm", " ± ")
+            .replace("\\leq", " ≤ ").replace("\\le", " ≤ ")
+            .replace("\\geq", " ≥ ").replace("\\ge", " ≥ ")
+            .replace("\\neq", " ≠ ").replace("\\approx", " ≈ ")
+            .replace("\\infty", "∞").replace("\\therefore", "∴")
+            .replace("\\angle", "∠").replace("\\circ", "°")
+            .replace("\\pi", "π").replace("\\theta", "θ")
+            .replace("\\alpha", "α").replace("\\beta", "β")
+            .replace("\\gamma", "γ").replace("\\delta", "δ")
+            .replace("\\lambda", "λ").replace("\\mu", "μ")
+            .replace("\\sigma", "σ").replace("\\phi", "φ")
+            .replace("\\omega", "ω").replace("\\Delta", "Δ")
+            .replace("\\sqrt", "√");
+        value = value.replace("\\sin", "sin").replace("\\cos", "cos")
+            .replace("\\tan", "tan").replace("\\csc", "cosec")
+            .replace("\\sec", "sec").replace("\\cot", "cot")
+            .replace("\\log", "log").replace("\\ln", "ln");
+        value = replaceFractions(value);\n        value = value.replaceAll("√\\\\{([^{}]*)\\\\}", "√($1)");
         value = replaceScriptGroups(value, true);
         value = replaceScriptGroups(value, false);
-        value = value.replace("\\\\%", "%").replace("\\\\_", "_")
-            .replace("\\\\{", "{").replace("\\\\}", "}");
-        return value.replaceAll("\\\\s{2,}", " ").trim();
+        value = value.replace("\\%", "%").replace("\\_", "_")
+            .replace("\\{", "{").replace("\\}", "}");
+        return value.replaceAll("\\s{2,}", " ").trim();
     }
 
     private String replaceFractions(String text) {
         String value = text;
         for (int pass = 0; pass < 8; pass++) {
-            int start = value.indexOf("\\\\frac{");
+            int start = value.indexOf("\\frac{");
             if (start < 0) break;
             int numeratorStart = start + 6;
             int numeratorEnd = matchingBrace(value, numeratorStart);
