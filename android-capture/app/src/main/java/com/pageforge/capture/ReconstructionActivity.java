@@ -149,9 +149,10 @@ public final class ReconstructionActivity extends Activity {
     }
 
     private String cleanRepeatedHeaders(String input) {
+        input = input.replaceAll("(?i)\\\\[\\\\s*page\\\\s*\\\\d+\\\\s*\\\\]\\\\s*pageforge\\\\s*/\\\\s*reconstructed\\\\s*text", "");
         StringBuilder out = new StringBuilder();
         String previous = "";
-        for (String raw : input.replace("\r", "").split("\n")) {
+        for (String raw : input.replace("\\r", "").split("\\n")) {
             String line = raw.trim();
             if (line.isEmpty()) {
                 if (out.length() > 0 && out.charAt(out.length() - 1) != '\n') out.append('\n');
@@ -178,10 +179,10 @@ public final class ReconstructionActivity extends Activity {
     }
 
     private String repairMalformedMath(String line) {
-        Pattern brokenFraction = Pattern.compile("(?i)\\\\\\\\?frac\\s*pi\\s*(?:[₁1l]\\s*)?r\\s*(?:²|\\^\\s*2)\\s*θ\\s*360\\s*°?");
+        Pattern brokenFraction = Pattern.compile("(?i)\\\\?frac\\s*pi\\s*(?:[₁1l]\\s*)?r\\s*(?:²|\\^\\s*2)\\s*θ\\s*360\\s*°?");
         Matcher m = brokenFraction.matcher(line);
-        line = m.replaceAll(Matcher.quoteReplacement("\\\\frac{\\\\pi r^2 \\\\theta}{360^\\\\circ}"));
-        line = line.replaceAll("(?i)\\\\\\\\?frac\\s*pi\\s*r\\s*²\\s*θ\\s*360°", "\\\\frac{\\\\pi r^2 \\\\theta}{360^\\\\circ}");
+        line = m.replaceAll(Matcher.quoteReplacement("\\frac{\\pi r^2 \\theta}{360^\\circ}"));
+        line = line.replaceAll("(?i)\\\\\\\\?frac\\s*pi\\s*r\\s*²\\s*θ\\s*360°", "\\frac{\\pi r^2 \\theta}{360^\\circ}");
         return line;
     }
 
@@ -254,19 +255,19 @@ public final class ReconstructionActivity extends Activity {
         int equals = value.indexOf('=');
         if (equals > 0 && value.substring(0, equals).matches("(?i)[a-z][a-z ]{1,35}")) {
             String prefix = value.substring(0, equals).trim();
-            value = "\\\\text{" + prefix + "} " + value.substring(equals);
+            value = "\\text{" + prefix + "} " + value.substring(equals);
         }
-        value = value.replace("⁄", "/").replace("×", "\\\\times ")
-            .replace("π", "\\\\pi").replace("θ", "\\\\theta")
-            .replace("²", "^2").replace("°", "^\\\\circ");
+        value = value.replace("⁄", "/").replace("×", "\\times ")
+            .replace("π", "\\pi").replace("θ", "\\theta")
+            .replace("²", "^2").replace("°", "^\\circ");
         value = replaceUnicodeFraction(value);
-        return "\\\\(" + value + "\\\\)";
+        return "\\(" + value + "\\)";
     }
 
     private String replaceUnicodeFraction(String value) {
         Matcher m = Pattern.compile("(?<![A-Za-z0-9])([0-9]+)\\s*/\\s*([0-9]+)").matcher(value);
         StringBuffer out = new StringBuffer();
-        while (m.find()) m.appendReplacement(out, Matcher.quoteReplacement("\\\\frac{" + m.group(1) + "}{" + m.group(2) + "}"));
+        while (m.find()) m.appendReplacement(out, Matcher.quoteReplacement("\\frac{" + m.group(1) + "}{" + m.group(2) + "}"));
         m.appendTail(out);
         return out.toString();
     }
