@@ -132,14 +132,23 @@ jobs:
           TAG="preview-v${VERSION}"
           cp "$APK" "PageForge-${VERSION}-preview-unsigned.apk"
           sha256sum "PageForge-${VERSION}-preview-unsigned.apk" > "PageForge-${VERSION}-preview-unsigned.apk.sha256"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Preview release $TAG already exists; refusing to overwrite it."
-            exit 1
+          NOTES="Temporary unsigned debug preview for testing. Not the signed public release. Android or Play Protect may warn or block installation. Keep Play Protect enabled and do not bypass security blocks. The source code for this tag is available in GitHub's automatically generated Source code (zip) and Source code (tar.gz) archives. A signed release will replace this preview after release signing is configured."
+          APK_ASSET="PageForge-${VERSION}-preview-unsigned.apk"
+          CHECKSUM_ASSET="${APK_ASSET}.sha256"
+
+          if gh release view "$TAG" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            echo "Preview release $TAG already exists; updating its APK and checksum assets."
+            gh release upload "$TAG" "$APK_ASSET" "$CHECKSUM_ASSET" \
+              --repo "${GITHUB_REPOSITORY}" --clobber
+            gh release edit "$TAG" --repo "${GITHUB_REPOSITORY}" \
+              --title "PageForge ${VERSION} Preview (unsigned)" \
+              --notes "$NOTES" --prerelease
+          else
+            gh release create "$TAG" \
+              "$APK_ASSET#PageForge ${VERSION} preview APK (unsigned)" \
+              "$CHECKSUM_ASSET#SHA-256 checksum" \
+              --repo "${GITHUB_REPOSITORY}" \
+              --title "PageForge ${VERSION} Preview (unsigned)" \
+              --prerelease \
+              --notes "$NOTES"
           fi
-          gh release create "$TAG" \
-            "PageForge-${VERSION}-preview-unsigned.apk#PageForge ${VERSION} preview APK (unsigned)" \
-            "PageForge-${VERSION}-preview-unsigned.apk.sha256#SHA-256 checksum" \
-            --repo "${GITHUB_REPOSITORY}" \
-            --title "PageForge ${VERSION} Preview (unsigned)" \
-            --prerelease \
-            --notes "Temporary unsigned debug preview for testing. Not the signed public release. Android or Play Protect may warn or block installation. Keep Play Protect enabled and do not bypass security blocks. The source code for this tag is available in GitHub's automatically generated Source code (zip) and Source code (tar.gz) archives. A signed release will replace this preview after release signing is configured."
