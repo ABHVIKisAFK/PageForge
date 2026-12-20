@@ -20,18 +20,12 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import com.google.android.gms.tasks.Tasks;
-import com.google.mlkit.vision.common.InputImage;
-import com.google.mlkit.vision.text.Text;
-import com.google.mlkit.vision.text.TextRecognition;
-import com.google.mlkit.vision.text.TextRecognizer;
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
-
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
 import java.io.InputStream;
+import java.io.IOException;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
@@ -59,7 +53,7 @@ public class OcrActivity extends Activity {
         root.addView(eyebrow);
         TextView title = text("Turn pages into text.",28,0xff30251d,true);
         LinearLayout.LayoutParams tp=wrap(); tp.topMargin=dp(8); root.addView(title,tp);
-        TextView intro=text("Import a PDF or image. AI-assisted OCR handles handwriting and scanned pages when connected, with page labels preserved for the AI Reader.",14,0xff7e6c5e,false);
+        TextView intro=text("Import a PDF or image. Gemini 3.5 Flash-Lite cloud OCR reads handwriting, equations and scanned pages, with page labels preserved for the AI Reader.",14,0xff7e6c5e,false);
         LinearLayout.LayoutParams ip=wrap(); ip.topMargin=dp(7); ip.bottomMargin=dp(16); root.addView(intro,ip);
         LinearLayout sourceCard=card();
         source=text("No document selected.",13,0xff7e6c5e,false);
@@ -100,7 +94,7 @@ public class OcrActivity extends Activity {
             try { getContentResolver().takePersistableUriPermission(selected,Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch(Exception ignored) {}
             String name=selected.getLastPathSegment();
             source.setText(name==null?"Document selected":name);
-            status.setText("Ready. PageForge AI will assist with handwriting and difficult pages. On-device OCR is the fallback.");
+            status.setText("Ready. Gemini 3.5 Flash-Lite will process every page in the cloud.");
             askButton.setEnabled(false);
         }
     }
@@ -109,20 +103,18 @@ public class OcrActivity extends Activity {
         if(running)return;
         if(selected==null){Toast.makeText(this,"Choose a PDF or image first.",Toast.LENGTH_SHORT).show();return;}
         running=true;runButton.setEnabled(false);runButton.setText("Reading…");askButton.setEnabled(false);
-        status.setText("Connecting to PageForge AI for handwriting OCR. On-device OCR is the fallback if the service is unavailable.");
+        status.setText("Sending pages to Gemini 3.5 Flash-Lite. Requests are paced to respect the free-tier rate limit.");
         Uri input=selected;
         worker.execute(()->{
-            TextRecognizer recognizer=TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
             StringBuilder all=new StringBuilder();
-            boolean geminiUsed=false;
-            boolean groqUsed=false;
+            String modelUsed="gemini-3.5-flash-lite";
             try {
                 String type=getContentResolver().getType(input);
                 if("application/pdf".equals(type) || input.toString().toLowerCase().endsWith(".pdf")) {
                     try(ParcelFileDescriptor fd=getContentResolver().openFileDescriptor(input,"r");
                         PdfRenderer pdf=fd==null?null:new PdfRenderer(fd)) {
                         if(pdf==null)throw new IllegalStateException("Android could not open this PDF.");
-                        int count=Math.min(pdf.getPageCount(),40);
+                        int count=Math.min(pdf.getPageCount(),500);
                         for(int n=0;n<count;n++){
                             try(PdfRenderer.Page page=pdf.openPage(n)){
                                 float scale=Math.min(3.0f,216f/72f);
@@ -130,50 +122,35 @@ public class OcrActivity extends Activity {
                                 bitmap.eraseColor(Color.WHITE);
                                 page.render(bitmap,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
                                 OcrResult aiResult=requestAiOcr(bitmap);
-                                String pageText=aiResult==null?null:aiResult.text;
-                                if(pageText!=null&&!pageText.trim().isEmpty()){
-                                    if("gemini".equals(aiResult.provider))geminiUsed=true;
-                                    if("groq".equals(aiResult.provider))groqUsed=true;
-                                }
-                                if(pageText==null||pageText.trim().isEmpty()){
-                                    Text local=Tasks.await(recognizer.process(InputImage.fromBitmap(bitmap,0)));
-                                    pageText=local.getText();
-                                }
+                                String pageText=aiResult.text;
+                                modelUsed=aiResult.model;
                                 all.append("[Page ").append(n+1).append("]\n").append(pageText).append("\n\n");
                                 bitmap.recycle();
                                 final int progress=n+1, total=count;
-                                main.post(()->status.setText("Reading page "+progress+" of "+total+"…"));
+                                final String modelLabel=modelUsed;
+                                main.post(()->status.setText("Gemini "+modelLabel+": reading page "+progress+" of "+total+"…"));
+                                if(n+1<count)Thread.sleep(4100L);
                             }
                         }
-                        if(pdf.getPageCount()>40)all.append("\n[Only the first 40 pages were processed. Split the PDF to process the rest.]");
+                        if(pdf.getPageCount()>500)all.append("\n[Only the first 500 pages were processed. Import the remaining pages separately.]");
                     }
                 } else {
                     Bitmap bitmap;
                     try(InputStream in=getContentResolver().openInputStream(input)){bitmap=BitmapFactory.decodeStream(in);}
                     if(bitmap==null)throw new IllegalStateException("Could not decode the selected image.");
                     OcrResult aiResult=requestAiOcr(bitmap);
-                    String pageText=aiResult==null?null:aiResult.text;
-                    if(pageText!=null&&!pageText.trim().isEmpty()){
-                        if("gemini".equals(aiResult.provider))geminiUsed=true;
-                        if("groq".equals(aiResult.provider))groqUsed=true;
-                    }
-                    if(pageText==null||pageText.trim().isEmpty()){
-                        Text local=Tasks.await(recognizer.process(InputImage.fromBitmap(bitmap,0)));
-                        pageText=local.getText();
-                    }
-                    all.append("[Page 1]\n").append(pageText);
+                    modelUsed=aiResult.model;
+                    all.append("[Page 1]\n").append(aiResult.text);
                     bitmap.recycle();
                 }
-                final boolean usedGemini=geminiUsed;
-                final boolean usedGroq=groqUsed;
+                final String finalModel=modelUsed;
                 String extracted=all.toString().trim();
                 if(extracted.isEmpty())throw new IllegalStateException("No readable text found. Try a clearer scan or image.");
                 getSharedPreferences("pageforge",MODE_PRIVATE).edit().putString("last_ocr_text",extracted).apply();
-                main.post(()->{result.setText(extracted);String provider=usedGemini&&usedGroq?"Gemini and Groq":usedGemini?"Gemini":usedGroq?"Groq":"on-device ML Kit";
-                status.setText("Extraction complete using "+provider+" OCR. Text saved locally.");runButton.setText("Extract again");runButton.setEnabled(true);askButton.setEnabled(true);running=false;});
+                main.post(()->{result.setText(extracted);status.setText("Extraction complete using Gemini "+finalModel+". Text saved locally for the AI Reader.");runButton.setText("Extract again");runButton.setEnabled(true);askButton.setEnabled(true);running=false;});
             } catch(Exception e) {
                 main.post(()->{status.setText("OCR failed: "+(e.getMessage()==null?"Unknown error":e.getMessage()));runButton.setText("Try again");runButton.setEnabled(true);running=false;});
-            } finally { recognizer.close(); }
+            }
         });
     }
 
@@ -181,10 +158,11 @@ public class OcrActivity extends Activity {
     private static final class OcrResult {
         final String text;
         final String provider;
-        OcrResult(String text,String provider){this.text=text;this.provider=provider;}
+        final String model;
+        OcrResult(String text,String provider,String model){this.text=text;this.provider=provider;this.model=model;}
     }
 
-    private OcrResult requestAiOcr(Bitmap bitmap){
+    private OcrResult requestAiOcr(Bitmap bitmap) throws Exception {
         HttpURLConnection connection=null;
         try {
             Bitmap scaled=bitmap;
@@ -201,7 +179,7 @@ public class OcrActivity extends Activity {
                 if(bytes.size()<=2700000)break;
             }
             if(scaled!=bitmap)scaled.recycle();
-            if(bytes.size()>2700000)return null;
+            if(bytes.size()>2700000)throw new IOException("This page image is too large for cloud OCR. Try a lower-resolution scan.");
             String encoded=Base64.encodeToString(bytes.toByteArray(),Base64.NO_WRAP);
             JSONObject body=new JSONObject();body.put("image","data:image/jpeg;base64,"+encoded);body.put("mimeType","image/jpeg");
             connection=(HttpURLConnection)new URL(PageForgeApi.OCR_URL).openConnection();
@@ -209,14 +187,14 @@ public class OcrActivity extends Activity {
             connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
             try(OutputStream out=connection.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}
             int code=connection.getResponseCode();InputStream stream=code>=200&&code<300?connection.getInputStream():connection.getErrorStream();
-            if(stream==null)return null;
+            if(stream==null)throw new IOException("Gemini OCR returned an empty server response.");
             StringBuilder raw=new StringBuilder();try(BufferedReader reader=new BufferedReader(new InputStreamReader(stream,StandardCharsets.UTF_8))){String line;while((line=reader.readLine())!=null)raw.append(line);}
-            if(code<200||code>=300){android.util.Log.w("PageForgeOCR","AI OCR unavailable ("+code+"): "+raw);return null;}
+            if(code<200||code>=300){android.util.Log.w("PageForgeOCR","Gemini OCR failed ("+code+"): "+raw);String message;try{message=new JSONObject(raw.toString()).optString("error","Gemini OCR failed (HTTP "+code+").");}catch(Exception ignored){message="PageForge OCR endpoint returned a non-JSON response (HTTP "+code+"). Check the deployment URL and protection settings.";}throw new IOException(message);}
             JSONObject response=new JSONObject(raw.toString());
             String text=response.optString("text",null);
-            if(text==null||text.trim().isEmpty())return null;
-            return new OcrResult(text,response.optString("provider","gemini"));
-        } catch(Exception error){android.util.Log.w("PageForgeOCR","AI OCR failed; using on-device OCR.",error);return null;}
+            if(text==null||text.trim().isEmpty())throw new IOException("Gemini returned an empty OCR result.");
+            return new OcrResult(text,response.optString("provider","gemini"),response.optString("model","gemini-3.5-flash-lite"));
+        } catch(Exception error){android.util.Log.w("PageForgeOCR","Gemini OCR failed.",error);throw error;}
         finally{if(connection!=null)connection.disconnect();}
     }
 
