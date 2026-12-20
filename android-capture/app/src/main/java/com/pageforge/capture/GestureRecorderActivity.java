@@ -37,7 +37,8 @@ public class GestureRecorderActivity extends Activity {
         getWindow().setStatusBarColor(bgColor());
         getWindow().setNavigationBarColor(bgColor());
         PageForgeStyle.applyBars(this);
-        LinearLayout root=new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(dp(20),dp(22),dp(20),dp(20)); root.setBackgroundColor(bgColor());
+        LinearLayout root=new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(dp(20),dp(16),dp(20),dp(20)); root.setBackgroundColor(bgColor());
+        TextView brand=text("PageForge",26,textColor(),true); brand.setGravity(Gravity.CENTER); root.addView(brand,lp());
         TextView eyebrow=text("PAGEFORGE  /  GESTURE LAB",11,ACCENT,true); root.addView(eyebrow);
         TextView title=text("Record your swipe",27,textColor(),true); LinearLayout.LayoutParams tp=lp(); tp.topMargin=dp(8); root.addView(title,tp);
         TextView description=text("Use this separate test pad to make a natural swipe. Your document is not opened or touched while recording.",14,mutedColor(),false);
