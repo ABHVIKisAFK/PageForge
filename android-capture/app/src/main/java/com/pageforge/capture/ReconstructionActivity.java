@@ -168,9 +168,6 @@ public final class ReconstructionActivity extends Activity {
         }
         if (alternatives.length() == 0) return;
         android.content.SharedPreferences prefs = getSharedPreferences("pageforge", MODE_PRIVATE);
-        if (!prefs.contains("last_ocr_text_before_word_filter")) {
-            prefs.edit().putString("last_ocr_text_before_word_filter", sourceText).apply();
-        }
         Pattern pattern = Pattern.compile("(?<![\\p{L}\\p{N}_])(?:" + alternatives + ")(?![\\p{L}\\p{N}_])",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
         Matcher matcher = pattern.matcher(sourceText);
@@ -184,6 +181,9 @@ public final class ReconstructionActivity extends Activity {
         if (removed == 0) {
             Toast.makeText(this, "No matching whole words were found.", Toast.LENGTH_SHORT).show();
             return;
+        }
+        if (!prefs.contains("last_ocr_text_before_word_filter")) {
+            prefs.edit().putString("last_ocr_text_before_word_filter", sourceText).apply();
         }
         sourceText = filtered.toString()
             .replaceAll("[ \\t]+([,.;:!?])", "$1")
@@ -221,7 +221,7 @@ public final class ReconstructionActivity extends Activity {
             preview.loadDataWithBaseURL(null, html("<p class='empty'>Your reconstructed document will appear here.</p>"), "text/html", "UTF-8", null);
             return;
         }
-        status.setText("Preview only  ·  " + PageForgeStyle.fontFamilyLabel(this) + "  ·  " + previewScale + "%");
+        status.setText("Saved OCR text  ·  " + PageForgeStyle.fontFamilyLabel(this) + "  ·  " + previewScale + "%");
         String cleaned = cleanRepeatedHeaders(sourceText);
         String body = looksLikeHtml(cleaned) ? sanitizeHtml(cleaned) : markdown(cleaned);
         preview.loadDataWithBaseURL("https://pageforge.local/", html(body), "text/html", "UTF-8", null);
