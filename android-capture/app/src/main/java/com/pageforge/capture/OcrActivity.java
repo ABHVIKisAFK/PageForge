@@ -44,7 +44,7 @@ public class OcrActivity extends Activity {
     private volatile Thread ocrThread;
     private volatile HttpURLConnection activeConnection;
     private Uri selected;
-    private volatile boolean running;
+    private volatile boolean running; // OCR cancellation is handled by stopOcr().
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
