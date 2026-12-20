@@ -33,7 +33,7 @@ export default async function handler(req, res) {
     return sendJson(res, 200, { text, model, provider: "gemini" });
   } catch (error) {
     if (error.retryAfter) res.setHeader("retry-after", String(error.retryAfter));
-    else if (error.status === 429 || error.status === 503) res.setHeader("retry-after", "30");
+    else if (error.status === 429) res.setHeader("retry-after", "60");
     return sendJson(res, error.status || 502, { error: error.message || "OCR request failed." });
   }
 }
