@@ -623,7 +623,14 @@ public class TextPdfReconstructionActivity extends Activity {
         return out.toString();
     }
 
-    private String fontLabel() { return "Text font: " + PageForgeStyle.fontFamilyLabel(this); }
+    private String fontLabel() {
+        android.content.SharedPreferences prefs=getSharedPreferences("pageforge",MODE_PRIVATE);
+        String custom=prefs.getString("reconstruction_custom_font_name","");
+        if(!custom.isEmpty())return "PDF font: "+custom;
+        String family=prefs.getString("reconstruction_font_family","serif");
+        String label="serif".equals(family)?"Serif":"monospace".equals(family)?"Monospace":"Sans";
+        return "PDF font: "+label;
+    }
 
     private TextView text(String value, int size, int color, boolean bold) {
         TextView view = new TextView(this);
