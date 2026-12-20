@@ -35,10 +35,11 @@ import org.json.JSONObject;
 
 public class OcrActivity extends Activity {
     private static final int PICK_DOCUMENT = 7301;
+    private static final int CREATE_PDF = 7302;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
     private TextView source, result, status;
-    private Button runButton, askButton;
+    private Button runButton, askButton, pdfButton;
     private Uri selected;
     private volatile boolean running;
 
@@ -71,8 +72,11 @@ public class OcrActivity extends Activity {
         LinearLayout.LayoutParams rp=wrap();rp.topMargin=dp(10);preview.addView(result,rp);
         previewScroll.addView(preview);
         root.addView(previewScroll,new LinearLayout.LayoutParams(-1,0,1f));
+        pdfButton=button("Reconstruct into PDF",true); pdfButton.setEnabled(false);
+        LinearLayout.LayoutParams pp=wrap();pp.topMargin=dp(12);root.addView(pdfButton,pp);
+        pdfButton.setOnClickListener(v->createReconstructedPdf());
         askButton=button("Ask AI about this document",true); askButton.setEnabled(false);
-        LinearLayout.LayoutParams ap=wrap();ap.topMargin=dp(12);root.addView(askButton,ap);
+        LinearLayout.LayoutParams ap=wrap();ap.topMargin=dp(9);root.addView(askButton,ap);
         askButton.setOnClickListener(v->startActivity(new Intent(this,AiReaderActivity.class)));
         runButton.setOnClickListener(v->startOcr());
         setContentView(root);
@@ -94,16 +98,19 @@ public class OcrActivity extends Activity {
             try { getContentResolver().takePersistableUriPermission(selected,Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch(Exception ignored) {}
             String name=selected.getLastPathSegment();
             source.setText(name==null?"Document selected":name);
-            status.setText("Ready. Gemini 3.5 Flash-Lite will process every page in the cloud.");
+            status.setText("Ready. Gemini Flash-Lite will process the selected pages.");
             askButton.setEnabled(false);
+            pdfButton.setEnabled(false);
+        } else if(requestCode==CREATE_PDF && resultCode==RESULT_OK && data!=null && data.getData()!=null) {
+            exportReconstructedPdf(data.getData());
         }
     }
 
     private void startOcr() {
         if(running)return;
         if(selected==null){Toast.makeText(this,"Choose a PDF or image first.",Toast.LENGTH_SHORT).show();return;}
-        running=true;runButton.setEnabled(false);runButton.setText("Reading…");askButton.setEnabled(false);
-        status.setText("Sending pages to Gemini 3.5 Flash-Lite. Requests are paced to respect the free-tier rate limit.");
+        running=true;runButton.setEnabled(false);runButton.setText("Reading…");askButton.setEnabled(false);pdfButton.setEnabled(false);
+        status.setText("Preparing your page for Gemini Flash-Lite…");
         Uri input=selected;
         worker.execute(()->{
             StringBuilder all=new StringBuilder();
@@ -138,6 +145,7 @@ public class OcrActivity extends Activity {
                     Bitmap bitmap;
                     try(InputStream in=getContentResolver().openInputStream(input)){bitmap=BitmapFactory.decodeStream(in);}
                     if(bitmap==null)throw new IllegalStateException("Could not decode the selected image.");
+                    main.post(()->status.setText("Image ready. Sending one OCR request to Gemini Flash-Lite…"));
                     OcrResult aiResult=requestAiOcrWithRetry(bitmap);
                     modelUsed=aiResult.model;
                     all.append("[Page 1]\n").append(aiResult.text);
@@ -147,13 +155,38 @@ public class OcrActivity extends Activity {
                 String extracted=all.toString().trim();
                 if(extracted.isEmpty())throw new IllegalStateException("No readable text found. Try a clearer scan or image.");
                 getSharedPreferences("pageforge",MODE_PRIVATE).edit().putString("last_ocr_text",extracted).apply();
-                main.post(()->{result.setText(extracted);status.setText("Extraction complete using Gemini "+finalModel+". Text saved locally for the AI Reader.");runButton.setText("Extract again");runButton.setEnabled(true);askButton.setEnabled(true);running=false;});
+                main.post(()->{result.setText(extracted);status.setText("Done. Gemini "+finalModel+" returned "+extracted.length()+" characters. You can now reconstruct the text as a PDF.");runButton.setText("Extract again");runButton.setEnabled(true);askButton.setEnabled(true);pdfButton.setEnabled(true);running=false;});
             } catch(Exception e) {
                 main.post(()->{status.setText("OCR failed: "+(e.getMessage()==null?"Unknown error":e.getMessage()));runButton.setText("Try again");runButton.setEnabled(true);running=false;});
             }
         });
     }
 
+
+
+    private void createReconstructedPdf() {
+        String extracted=getSharedPreferences("pageforge",MODE_PRIVATE).getString("last_ocr_text","");
+        if(extracted.trim().isEmpty()){Toast.makeText(this,"Extract text first.",Toast.LENGTH_SHORT).show();return;}
+        Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("application/pdf");
+        intent.putExtra(Intent.EXTRA_TITLE,"PageForge-Reconstructed.pdf");
+        startActivityForResult(intent,CREATE_PDF);
+    }
+
+    private void exportReconstructedPdf(Uri destination) {
+        String extracted=getSharedPreferences("pageforge",MODE_PRIVATE).getString("last_ocr_text","");
+        pdfButton.setEnabled(false);pdfButton.setText("Creating PDF…");
+        status.setText("Reconstructing headings, paragraphs and page layout locally…");
+        worker.execute(()->{
+            try {
+                ReconstructedPdf.write(this,destination,extracted);
+                main.post(()->{pdfButton.setEnabled(true);pdfButton.setText("Reconstruct into PDF");status.setText("PDF created successfully. It is saved at the location you selected.");Toast.makeText(this,"Reconstructed PDF saved.",Toast.LENGTH_LONG).show();});
+            } catch(Exception error) {
+                main.post(()->{pdfButton.setEnabled(true);pdfButton.setText("Reconstruct into PDF");status.setText("PDF export failed: "+(error.getMessage()==null?"Unknown error":error.getMessage()));});
+            }
+        });
+    }
 
     private static final class OcrResult {
         final String text;
@@ -162,57 +195,51 @@ public class OcrActivity extends Activity {
         OcrResult(String text,String provider,String model){this.text=text;this.provider=provider;this.model=model;}
     }
 
-    // Retry transient Gemini/API failures without changing the OCR provider or image pipeline.
-    // The PDF loop remains capped at 500 pages; retries only repeat the current page.
+    // Never leave users waiting through a one-minute quota backoff.
+    // Retry one fast empty/temporary response only; surface quota and timeout errors immediately.
     private OcrResult requestAiOcrWithRetry(Bitmap bitmap) throws Exception {
-        Exception lastError = null;
-        for (int attempt = 1; attempt <= 3; attempt++) {
-            try {
-                return requestAiOcr(bitmap);
-            } catch (Exception error) {
-                lastError = error;
-                String message = error.getMessage() == null ? "" : error.getMessage().toLowerCase(java.util.Locale.ROOT);
-                boolean rateLimited = message.contains("429") || message.contains("rate limit")
-                    || message.contains("quota") || message.contains("retry after the limit");
-                boolean transientFailure = rateLimited || message.contains("timed out")
-                    || message.contains("empty ocr result") || message.contains("empty server response")
-                    || message.contains("could not reach") || message.contains("502")
-                    || message.contains("503") || message.contains("no ocr return");
-                if (!transientFailure || attempt == 3) throw error;
-                long waitMs = rateLimited ? 60_000L : 5_000L * attempt;
-                try {
-                    Thread.sleep(waitMs);
-                } catch (InterruptedException interrupted) {
-                    Thread.currentThread().interrupt();
-                    throw new IOException("OCR retry was interrupted.", interrupted);
-                }
+        try {
+            return requestAiOcr(bitmap);
+        } catch (Exception error) {
+            String message = error.getMessage() == null ? "" : error.getMessage().toLowerCase(java.util.Locale.ROOT);
+            boolean rateLimited = message.contains("429") || message.contains("rate limit")
+                || message.contains("quota") || message.contains("retry after the limit");
+            boolean timedOut = message.contains("timed out") || message.contains("timeout");
+            boolean retryable = !rateLimited && !timedOut && (message.contains("empty ocr result")
+                || message.contains("empty server response") || message.contains("502")
+                || message.contains("503") || message.contains("no ocr return"));
+            if (!retryable) throw error;
+            try { Thread.sleep(1200L); }
+            catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw new IOException("OCR retry was interrupted.", interrupted);
             }
+            return requestAiOcr(bitmap);
         }
-        throw lastError == null ? new IOException("OCR request failed.") : lastError;
     }
 
     private OcrResult requestAiOcr(Bitmap bitmap) throws Exception {
         HttpURLConnection connection=null;
         try {
             Bitmap scaled=bitmap;
-            int max=2400;
+            int max=2000;
             if(bitmap.getWidth()>max||bitmap.getHeight()>max){
                 float factor=Math.min(max/(float)bitmap.getWidth(),max/(float)bitmap.getHeight());
                 scaled=Bitmap.createScaledBitmap(bitmap,Math.max(1,Math.round(bitmap.getWidth()*factor)),Math.max(1,Math.round(bitmap.getHeight()*factor)),true);
             }
             ByteArrayOutputStream bytes=new ByteArrayOutputStream();
-            int[] qualities={82,76,68,60};
+            int[] qualities={76,68,60};
             for(int quality:qualities){
                 bytes.reset();
                 scaled.compress(Bitmap.CompressFormat.JPEG,quality,bytes);
-                if(bytes.size()<=2700000)break;
+                if(bytes.size()<=2100000)break;
             }
             if(scaled!=bitmap)scaled.recycle();
-            if(bytes.size()>2700000)throw new IOException("This page image is too large for cloud OCR. Try a lower-resolution scan.");
+            if(bytes.size()>2100000)throw new IOException("This page image is too large for cloud OCR. Try a lower-resolution scan.");
             String encoded=Base64.encodeToString(bytes.toByteArray(),Base64.NO_WRAP);
             JSONObject body=new JSONObject();body.put("image","data:image/jpeg;base64,"+encoded);body.put("mimeType","image/jpeg");
             connection=(HttpURLConnection)new URL(PageForgeApi.OCR_URL).openConnection();
-            connection.setRequestMethod("POST");connection.setConnectTimeout(20000);connection.setReadTimeout(65000);connection.setDoOutput(true);
+            connection.setRequestMethod("POST");connection.setConnectTimeout(12000);connection.setReadTimeout(50000);connection.setDoOutput(true);
             connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
             try(OutputStream out=connection.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}
             int code=connection.getResponseCode();InputStream stream=code>=200&&code<300?connection.getInputStream():connection.getErrorStream();
