@@ -22,7 +22,7 @@ import java.util.ArrayList;
 import java.util.Locale;
 
 public class GestureRecorderActivity extends Activity {
-    private static final int ACCENT=Color.rgb(230,103,37);
+    private static final int ACCENT=Color.rgb(230,103,37), TEXT=Color.rgb(48,37,29), MUTED=Color.rgb(126,108,94);
     private int textColor(){return PageForgeStyle.primaryText(this);}
     private int mutedColor(){return PageForgeStyle.mutedText(this);}
     private GesturePad pad;
