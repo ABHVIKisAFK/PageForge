@@ -105,7 +105,7 @@ def _blocks(text: str):
 
 
 def _is_equation(value: str) -> bool:
-    return len(value) <= 180 and bool(re.search(r"(?:→|↔|⇌|=|\\rightarrow|\\leftrightarrow)", value)) and bool(
+    return len(value) <= 180 and bool(re.search(r"(?:→|↔|⇌|=|\\\\rightarrow|\\\\leftrightarrow)", value)) and bool(
         re.search(r"[A-Z][a-z]?(?:[0-9]|\\s*[+→=])", value)
     )
 
@@ -115,7 +115,7 @@ def _math_markup(value: str) -> str:
     value = escape(value)
     value = re.sub(r"(?<![A-Za-z])([A-Z][a-z]?)(\\d+)", r"\\1<sub>\\2</sub>", value)
     value = re.sub(r"([A-Za-z])\\^(\\d+)", r"\\1<super>\\2</super>", value)
-    value = value.replace(r"\\rightarrow", "→").replace(r"\\times", "×")
+    value = value.replace(r"\\\\rightarrow", "→").replace(r"\\\\times", "×")
     return value
 
 
