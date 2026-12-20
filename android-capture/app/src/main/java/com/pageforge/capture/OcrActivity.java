@@ -252,28 +252,53 @@ public class OcrActivity extends Activity {
         OcrResult(String text,String provider,String model){this.text=text;this.provider=provider;this.model=model;}
     }
 
-    // Retry transient Gemini/API failures without changing the OCR provider or image pipeline.
-    // The PDF loop remains capped at 500 pages; retries only repeat the current page.
+    private static final class RateLimitException extends IOException {
+        final long retryAfterMs;
+        RateLimitException(String message, long retryAfterMs) {
+            super(message);
+            this.retryAfterMs = Math.max(1_000L, Math.min(retryAfterMs, 180_000L));
+        }
+    }
+
+    // Respect the server's Retry-After header instead of terminating a long PDF
+    // after the server's 12-requests-per-minute OCR window is exhausted.
     private OcrResult requestAiOcrWithRetry(Bitmap bitmap) throws Exception {
         Exception lastError = null;
-        for (int attempt = 1; attempt <= 2; attempt++) {
+        int transientRetries = 0;
+        int rateLimitRetries = 0;
+        while (transientRetries < 2 && rateLimitRetries < 4) {
             try {
                 return requestAiOcr(bitmap);
             } catch (Exception error) {
                 lastError = error;
+                if (stopRequested) throw new IOException("OCR stopped by you.", error);
+                if (error instanceof RateLimitException) {
+                    rateLimitRetries++;
+                    long waitMs = ((RateLimitException) error).retryAfterMs + 1_000L;
+                    main.post(() -> status.setText("Gemini request limit reached. Waiting " +
+                        Math.max(1, waitMs / 1000) + " seconds, then continuing this page automatically…"));
+                    try {
+                        long remaining = waitMs;
+                        while (remaining > 0 && !stopRequested) {
+                            long slice = Math.min(remaining, 500L);
+                            Thread.sleep(slice);
+                            remaining -= slice;
+                        }
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                        throw new IOException("OCR retry was interrupted.", interrupted);
+                    }
+                    if (stopRequested) throw new IOException("OCR stopped by you.");
+                    continue;
+                }
                 String message = error.getMessage() == null ? "" : error.getMessage().toLowerCase(java.util.Locale.ROOT);
-                boolean rateLimited = message.contains("429") || message.contains("rate limit")
-                    || message.contains("quota") || message.contains("retry after the limit");
-                boolean transientFailure = rateLimited || message.contains("timed out")
+                boolean transientFailure = message.contains("timed out")
                     || message.contains("empty ocr result") || message.contains("empty server response")
                     || message.contains("could not reach") || message.contains("502")
                     || message.contains("503") || message.contains("no ocr return");
-                if (!transientFailure || attempt == 2 || stopRequested) throw error;
-                if(rateLimited) throw error;
-                long waitMs = 1_500L * attempt;
+                if (!transientFailure || transientRetries++ >= 1) throw error;
                 try {
-                    Thread.sleep(waitMs);
-                    if(stopRequested) throw new InterruptedException("Stopped");
+                    Thread.sleep(1_500L);
                 } catch (InterruptedException interrupted) {
                     Thread.currentThread().interrupt();
                     throw new IOException("OCR retry was interrupted.", interrupted);
@@ -311,7 +336,7 @@ public class OcrActivity extends Activity {
             int code=connection.getResponseCode();InputStream stream=code>=200&&code<300?connection.getInputStream():connection.getErrorStream();
             if(stream==null)throw new IOException("Gemini OCR returned an empty server response.");
             StringBuilder raw=new StringBuilder();try(BufferedReader reader=new BufferedReader(new InputStreamReader(stream,StandardCharsets.UTF_8))){String line;while((line=reader.readLine())!=null)raw.append(line);}
-            if(code<200||code>=300){android.util.Log.w("PageForgeOCR","Gemini OCR failed ("+code+"): "+raw);String message;try{message=new JSONObject(raw.toString()).optString("error","Gemini OCR failed (HTTP "+code+").");}catch(Exception ignored){message="PageForge OCR endpoint returned a non-JSON response (HTTP "+code+"). Check the deployment URL and protection settings.";}throw new IOException(message);}
+            if(code<200||code>=300){android.util.Log.w("PageForgeOCR","Gemini OCR failed ("+code+"): "+raw);String message;try{message=new JSONObject(raw.toString()).optString("error","Gemini OCR failed (HTTP "+code+").");}catch(Exception ignored){message="PageForge OCR endpoint returned a non-JSON response (HTTP "+code+"). Check the deployment URL and protection settings.";}if(code==429){String retry=connection.getHeaderField("Retry-After");long seconds=60L;try{if(retry!=null)seconds=Long.parseLong(retry.trim());}catch(NumberFormatException ignored){}throw new RateLimitException(message,seconds*1000L);}throw new IOException(message);}
             JSONObject response=new JSONObject(raw.toString());
             String text=response.optString("text",null);
             if(text==null||text.trim().isEmpty())throw new IOException("Gemini returned an empty OCR result.");
