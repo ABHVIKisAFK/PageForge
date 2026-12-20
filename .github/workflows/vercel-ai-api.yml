@@ -1,4 +1,4 @@
-name: PageForge Vercel AI API tests
+name: PageForge API and Cloudflare OCR tests
 
 on:
   push:
@@ -7,9 +7,12 @@ on:
     paths:
       - "api/**"
       - "lib/ai.js"
+      - "cloudflare/**"
+      - "tests/cloudflare-worker.test.js"
       - "tests/vercel-api.test.js"
       - "package.json"
       - ".github/workflows/vercel-ai-api.yml"
+      - ".github/workflows/cloudflare-ocr.yml"
   pull_request:
     paths:
       - "api/**"
