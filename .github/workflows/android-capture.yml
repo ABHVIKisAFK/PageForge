@@ -70,8 +70,8 @@ jobs:
           for CLASS in \
             'Lcom/pageforge/capture/CaptureService;' \
             'Lcom/pageforge/capture/AutoScrollAccessibilityService;' \
-            'Lcom/pageforge/capture/PdfSnapPageActivity;' \
             'Lcom/pageforge/capture/OcrActivity;' \
+            'Lcom/pageforge/capture/TextPdfReconstructionActivity;' \
             'Lcom/pageforge/capture/AiReaderActivity;' \
             'Lcom/pageforge/capture/PageForgeStyle;'
           do
