@@ -10,6 +10,7 @@ on:
       - feature/android-mediaprojection-capture
       - fix/ocr-progress-cancel-reliability
       - work/pageforge-0.3.3-ocr-reconstruction
+      - feature/pageforge-0.3.4-from-033
   pull_request:
     paths:
       - "android-capture/**"
@@ -30,11 +31,11 @@ jobs:
         uses: android-actions/setup-android@v4
         with:
           packages: "platforms;android-35 build-tools;35.0.0"
-      - name: Verify 0.3.3 source and custom Hubhead font
+      - name: Verify 0.3.4 source and custom Hubhead font
         shell: bash
         run: |
           APP_VERSION="$(sed -nE 's/.*versionName "([^"]+)".*/\1/p' android-capture/app/build.gradle)"
-          test "$APP_VERSION" = "0.3.3" || { echo "Refusing to build unexpected version: $APP_VERSION"; exit 1; }
+          test "$APP_VERSION" = "0.3.4" || { echo "Refusing to build unexpected version: $APP_VERSION"; exit 1; }
           FONT="android-capture/app/src/main/assets/fonts/hubhead.otf"
           test -s "$FONT"
           test "$(stat -c%s "$FONT")" -gt 100000
@@ -79,6 +80,7 @@ jobs:
             'Lcom/pageforge/capture/OcrActivity;' \
             'Lcom/pageforge/capture/OcrKeepAliveService;' \
             'Lcom/pageforge/capture/TextPdfReconstructionActivity;' \
+            'Lcom/pageforge/capture/ReconstructionActivity;' \
             'Lcom/pageforge/capture/AiReaderActivity;' \
             'Lcom/pageforge/capture/PageForgeStyle;' \
             'Lcom/pageforge/capture/PageForgeApi;'
@@ -98,8 +100,8 @@ jobs:
 
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
-          printf '%s\n' "$BADGING" | grep -F "versionName='0.3.3'" >/dev/null || { echo "APK is not version 0.3.3"; exit 1; }
-          echo "APK validation passed for PageForge 0.3.3: $(stat -c%s "$APK") bytes"
+          printf '%s\n' "$BADGING" | grep -F "versionName='0.3.4'" >/dev/null || { echo "APK is not version 0.3.3"; exit 1; }
+          echo "APK validation passed for PageForge 0.3.4: $(stat -c%s "$APK") bytes"
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
