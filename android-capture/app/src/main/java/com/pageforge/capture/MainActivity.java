@@ -51,10 +51,13 @@ public class MainActivity extends Activity {
         scroll.addView(content);
         nav = new LinearLayout(this);
         nav.setOrientation(LinearLayout.HORIZONTAL);
-        nav.setPadding(dp(8),dp(8),dp(8),dp(8));
-        nav.setBackgroundColor(surface());
-        root.addView(nav,new LinearLayout.LayoutParams(-1,dp(58)));
+        nav.setPadding(dp(10),dp(8),dp(10),dp(8));
+        nav.setBackground(round(surface(),dp(20)));
+        nav.setElevation(dp(5));
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1f));
+        LinearLayout.LayoutParams navParams=new LinearLayout.LayoutParams(-1,dp(66));
+        navParams.setMargins(dp(12),dp(5),dp(12),dp(10));
+        root.addView(nav,navParams);
         setContentView(root);
         if(state!=null) selectedTab=state.getInt("selected_tab",0);
         showTab(selectedTab);
@@ -68,7 +71,7 @@ public class MainActivity extends Activity {
     private void showTab(int tab) {
         selectedTab=tab;
         content.removeAllViews();
-        content.setPadding(dp(20),dp(18),dp(20),dp(24));
+        content.setPadding(dp(20),dp(18),dp(20),dp(28));
         addBrandHeader();
         switch(tab) {
             case 0: buildHome(); break;
@@ -83,19 +86,24 @@ public class MainActivity extends Activity {
     private void addBrandHeader() {
         TextView brand=new TextView(this);
         brand.setText("PageForge");
-        brand.setTextSize(font(27));
+        brand.setTextSize(font(25));
         brand.setTextColor(textColor());
         brand.setTypeface(PageForgeStyle.typeface(this,Typeface.BOLD));
         brand.setGravity(Gravity.CENTER);
         brand.setLetterSpacing(.015f);
-        LinearLayout.LayoutParams p=params(0,18);
+        LinearLayout.LayoutParams p=params(0,2);
         content.addView(brand,p);
+        TextView subtitle=body("DOCUMENT WORKSPACE  ·  OCR  ·  RECONSTRUCTION");
+        subtitle.setGravity(Gravity.CENTER);
+        subtitle.setTextSize(font(9));
+        subtitle.setLetterSpacing(.11f);
+        content.addView(subtitle,params(0,22));
     }
 
     private void buildHome() {
         addEyebrow("WORKSPACE");
-        addTitle("Everything in\none place.");
-        addBody("Choose a workspace below. Each tool has its own focused screen, so the app stays tidy.");
+        addTitle("Your documents,\nmade readable.");
+        addBody("Capture, extract, reconstruct and explore your documents from one focused workspace.");
         addCard("GET STARTED", "1. Choose OCR and import a PDF or image. 2. Extract text with PageForge OCR. 3. Open AI Reader and ask questions with page references.", "Start with OCR", () -> showTab(2));
         addCard("CAPTURE", "Capture pages from a viewer you can access normally. Use the built-in scrolling controls without setting up a custom gesture profile.", "Open capture", () -> showTab(1));
         addCard("OCR WORKSPACE", "Extract readable text from PDFs and images, then use it in the AI Reader.", "Open OCR", () -> showTab(2));
@@ -205,7 +213,7 @@ public class MainActivity extends Activity {
             item.setGravity(Gravity.CENTER);
             item.setTypeface(PageForgeStyle.typeface(this,i==selectedTab?Typeface.BOLD:Typeface.NORMAL));
             item.setTextColor(i==selectedTab?ACCENT:mutedColor());
-            item.setBackground(round(i==selectedTab?(darkMode()?Color.rgb(75,48,35):Color.rgb(255,239,226)):Color.TRANSPARENT,dp(13)));
+            item.setBackground(round(i==selectedTab?(darkMode()?Color.rgb(75,48,35):Color.rgb(255,239,226)):surface(),dp(14)));
             item.setOnClickListener(v->showTab(target));
             nav.addView(item,new LinearLayout.LayoutParams(0,-1,1f));
         }
@@ -226,7 +234,7 @@ public class MainActivity extends Activity {
         content.addView(c,params(0,14));
     }
 
-    private LinearLayout card(){ LinearLayout c=new LinearLayout(this); c.setOrientation(LinearLayout.VERTICAL); c.setPadding(dp(17),dp(17),dp(17),dp(17)); c.setBackground(round(surface(),dp(18))); return c; }
+    private LinearLayout card(){ LinearLayout c=new LinearLayout(this); c.setOrientation(LinearLayout.VERTICAL); c.setPadding(dp(18),dp(18),dp(18),dp(18)); c.setBackground(round(surface(),dp(20))); c.setElevation(dp(2)); return c; }
     private GradientDrawable round(int color,int radius){ GradientDrawable d=new GradientDrawable(); d.setColor(color); d.setCornerRadius(radius); d.setStroke(dp(1),darkMode()?Color.rgb(65,58,53):Color.rgb(245,232,220)); return d; }
     private LinearLayout.LayoutParams params(int top,int bottom){ LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=dp(top); p.bottomMargin=dp(bottom); return p; }
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}

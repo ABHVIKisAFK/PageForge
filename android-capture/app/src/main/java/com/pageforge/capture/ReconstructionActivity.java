@@ -4,64 +4,68 @@ import android.app.Activity;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.View;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Presentation-only reconstruction view. It does not perform or modify OCR. */
+/** Presentation-only reconstruction view. OCR input and OCR processing are never modified here. */
 public final class ReconstructionActivity extends Activity {
     private WebView preview;
     private TextView status;
-    private String sourceText;
+    private String sourceText = "";
+    private int previewScale = 100;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         PageForgeStyle.applyBars(this);
         sourceText = getSharedPreferences("pageforge", MODE_PRIVATE).getString("last_ocr_text", "");
+
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(16), dp(10), dp(16), dp(12));
+        root.setPadding(dp(16), dp(8), dp(16), dp(12));
         root.setBackgroundColor(PageForgeStyle.background(this));
 
-        TextView title = new TextView(this);
-        title.setText("PageForge");
-        title.setGravity(Gravity.CENTER);
-        title.setTextColor(PageForgeStyle.primaryText(this));
-        title.setTextSize(PageForgeStyle.font(this, 23));
-        title.setTypeface(PageForgeStyle.typeface(this, Typeface.BOLD));
-        root.addView(title, new LinearLayout.LayoutParams(-1, dp(42)));
+        TextView brand = text("PageForge", 24, true);
+        brand.setGravity(Gravity.CENTER);
+        root.addView(brand, new LinearLayout.LayoutParams(-1, dp(42)));
 
-        TextView heading = new TextView(this);
-        heading.setText("RECONSTRUCTED DOCUMENT");
-        heading.setGravity(Gravity.CENTER);
-        heading.setTextColor(0xffe66725);
-        heading.setTextSize(11);
-        heading.setLetterSpacing(.12f);
-        root.addView(heading, new LinearLayout.LayoutParams(-1, dp(26)));
+        TextView eyebrow = text("DOCUMENT STUDIO  /  RECONSTRUCTION", 10, true);
+        eyebrow.setTextColor(0xffe66725);
+        eyebrow.setGravity(Gravity.CENTER);
+        eyebrow.setLetterSpacing(.09f);
+        root.addView(eyebrow, new LinearLayout.LayoutParams(-1, dp(24)));
 
-        LinearLayout actions = new LinearLayout(this);
-        Button back = button("Back");
-        back.setOnClickListener(v -> finish());
-        Button font = button("Change font");
-        font.setOnClickListener(v -> { PageForgeStyle.cycleFontFamily(this); render(); });
-        Button refresh = button("Refresh");
-        refresh.setOnClickListener(v -> {
+        LinearLayout toolbar = new LinearLayout(this);
+        toolbar.setOrientation(LinearLayout.HORIZONTAL);
+        toolbar.setGravity(Gravity.CENTER_VERTICAL);
+        toolbar.setPadding(dp(4), dp(5), dp(4), dp(5));
+        toolbar.setBackground(round(PageForgeStyle.surface(this), dp(16)));
+        addTool(toolbar, "Back", 1f, () -> finish());
+        addTool(toolbar, "A−", .7f, () -> changeScale(-10));
+        addTool(toolbar, "A+", .7f, () -> changeScale(10));
+        addTool(toolbar, "Font", 1f, () -> {
+            PageForgeStyle.cycleFontFamily(this);
+            render();
+        });
+        addTool(toolbar, "Refresh", 1f, () -> {
             sourceText = getSharedPreferences("pageforge", MODE_PRIVATE).getString("last_ocr_text", "");
             render();
         });
-        actions.addView(back, new LinearLayout.LayoutParams(0, dp(44), 1));
-        actions.addView(font, new LinearLayout.LayoutParams(0, dp(44), 1));
-        actions.addView(refresh, new LinearLayout.LayoutParams(0, dp(44), 1));
-        root.addView(actions);
+        LinearLayout.LayoutParams toolbarParams = new LinearLayout.LayoutParams(-1, dp(48));
+        toolbarParams.topMargin = dp(8);
+        toolbarParams.bottomMargin = dp(8);
+        root.addView(toolbar, toolbarParams);
 
-        status = new TextView(this);
+        status = text("", 11, false);
         status.setTextColor(PageForgeStyle.mutedText(this));
-        status.setTextSize(PageForgeStyle.font(this, 12));
-        root.addView(status, new LinearLayout.LayoutParams(-1, dp(34)));
+        root.addView(status, new LinearLayout.LayoutParams(-1, dp(28)));
 
         preview = new WebView(this);
         WebSettings settings = preview.getSettings();
@@ -71,46 +75,119 @@ public final class ReconstructionActivity extends Activity {
         settings.setAllowContentAccess(false);
         settings.setBuiltInZoomControls(true);
         settings.setDisplayZoomControls(false);
+        settings.setSupportZoom(true);
         preview.setBackgroundColor(PageForgeStyle.background(this));
-        root.addView(preview, new LinearLayout.LayoutParams(-1, 0, 1));
+        preview.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                return true;
+            }
+        });
+        root.addView(preview, new LinearLayout.LayoutParams(-1, 0, 1f));
         setContentView(root);
         render();
     }
 
+    private void addTool(LinearLayout row, String label, float weight, Runnable action) {
+        Button button = new Button(this);
+        button.setText(label);
+        button.setAllCaps(false);
+        button.setTextSize(PageForgeStyle.font(this, 11));
+        button.setTypeface(PageForgeStyle.typeface(this, Typeface.BOLD));
+        button.setTextColor(PageForgeStyle.primaryText(this));
+        button.setBackground(round(PageForgeStyle.surface(this), dp(12)));
+        button.setMinWidth(0);
+        button.setPadding(dp(2), 0, dp(2), 0);
+        button.setOnClickListener(v -> action.run());
+        row.addView(button, new LinearLayout.LayoutParams(0, dp(42), weight));
+    }
+
+    private void changeScale(int delta) {
+        previewScale = Math.max(80, Math.min(140, previewScale + delta));
+        render();
+        Toast.makeText(this, "Document text: " + previewScale + "%", Toast.LENGTH_SHORT).show();
+    }
+
     private void render() {
         if (sourceText == null || sourceText.trim().isEmpty()) {
-            status.setText("Run OCR first. Your extracted text will appear here.");
-            preview.loadDataWithBaseURL(null, html("<p>No extracted text available yet.</p>"), "text/html", "UTF-8", null);
+            status.setText("No saved OCR text. Run OCR first, then return here.");
+            preview.loadDataWithBaseURL(null, html("<p class='empty'>Your reconstructed document will appear here.</p>"), "text/html", "UTF-8", null);
             return;
         }
-        status.setText("Presentation only · OCR source is unchanged · " + PageForgeStyle.fontFamilyLabel(this));
-        String body = looksLikeHtml(sourceText) ? sanitizeHtml(sourceText) : markdown(sourceText);
+        status.setText("Preview only  ·  " + PageForgeStyle.fontFamilyLabel(this) + "  ·  " + previewScale + "%");
+        String cleaned = cleanRepeatedHeaders(sourceText);
+        String body = looksLikeHtml(cleaned) ? sanitizeHtml(cleaned) : markdown(cleaned);
         preview.loadDataWithBaseURL("https://pageforge.local/", html(body), "text/html", "UTF-8", null);
     }
 
     private String html(String body) {
         boolean dark = PageForgeStyle.dark(this);
-        String bg = dark ? "#19191b" : "#fff8f2";
+        String bg = dark ? "#19191b" : "#f7f2ed";
         String surface = dark ? "#262629" : "#ffffff";
         String fg = dark ? "#f5f0eb" : "#30251d";
         String muted = dark ? "#beb4aa" : "#7e6c5e";
         String border = dark ? "#514a44" : "#e8d8ca";
-        String family = PageForgeStyle.fontFamily(this);
-        int size = PageForgeStyle.font(this, 16);
+        String family = cssFamily(PageForgeStyle.fontFamily(this));
+        int size = Math.round(PageForgeStyle.font(this, 16) * previewScale / 100f);
         return "<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
             + "<script>window.MathJax={tex:{inlineMath:[['$','$'],['\\\\(','\\\\)']],displayMath:[['$$','$$'],['\\\\[','\\\\]']],processEscapes:true},options:{skipHtmlTags:['script','noscript','style','textarea','pre','code']}};</script>"
             + "<script defer src='https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js'></script>"
-            + "<style>body{margin:0;padding:16px;background:" + bg + ";color:" + fg + ";font-family:" + family + ",sans-serif;font-size:" + size + "px;line-height:1.65}"
-            + "article{max-width:900px;margin:auto;padding:22px;background:" + surface + ";border:1px solid " + border + ";border-radius:18px;box-sizing:border-box}"
-            + "h1,h2,h3,h4{line-height:1.3;margin:1.3em 0 .55em}h1{font-size:1.65em}h2{font-size:1.4em}p{margin:.5em 0 1em}"
+            + "<style>*{box-sizing:border-box}body{margin:0;padding:12px;background:" + bg + ";color:" + fg + ";font-family:" + family + ";font-size:" + size + "px;line-height:1.72}"
+            + "article{max-width:900px;margin:0 auto;padding:clamp(18px,4vw,30px);background:" + surface + ";border:1px solid " + border + ";border-radius:18px;min-height:100%}"
+            + "h1,h2,h3,h4{line-height:1.3;margin:1.25em 0 .55em;color:" + fg + "}h1{font-size:1.65em}h2{font-size:1.4em}p{margin:.55em 0 1em;overflow-wrap:anywhere}"
             + "ul,ol{padding-left:1.5em}li{margin:.35em 0}blockquote{border-left:3px solid #e66725;padding-left:1em;color:" + muted + "}"
-            + "table{border-collapse:collapse;width:100%;display:block;overflow-x:auto;margin:1em 0}td,th{border:1px solid " + border + ";padding:8px;text-align:left}th{background:" + bg + "}"
+            + "table{border-collapse:collapse;width:100%;display:block;overflow-x:auto;margin:1em 0}td,th{border:1px solid " + border + ";padding:8px;text-align:left;min-width:60px}th{background:" + bg + "}"
             + "pre,code{font-family:monospace;white-space:pre-wrap;overflow-wrap:anywhere;background:" + bg + ";padding:.15em .3em;border-radius:5px}"
-            + "img{max-width:100%;height:auto}.mjx-container{max-width:100%;overflow-x:auto;overflow-y:hidden}</style></head><body><article>" + body + "</article></body></html>";
+            + ".equation{padding:12px 14px;margin:14px 0;background:" + bg + ";border:1px solid " + border + ";border-left:3px solid #e66725;border-radius:12px;overflow-x:auto}"
+            + ".page-marker{font-size:.78em;color:" + muted + ";letter-spacing:.08em;text-transform:uppercase}.empty{color:" + muted + ";text-align:center;padding:48px 12px}"
+            + "img{max-width:100%;height:auto}.mjx-container{max-width:100%;overflow-x:auto;overflow-y:hidden}.mjx-container[jax='CHTML']{font-size:108% !important}</style></head><body><article>" + body + "</article></body></html>";
+    }
+
+    private String cssFamily(String family) {
+        if ("serif".equals(family)) return "Georgia,serif";
+        if ("monospace".equals(family)) return "monospace";
+        return "Arial,sans-serif";
+    }
+
+    private String cleanRepeatedHeaders(String input) {
+        input = input.replaceAll("(?i)\\[\\s*page\\s*\\d+\\s*\\]\\s*pageforge\\s*/\\s*reconstructed\\s*text", "");
+        StringBuilder out = new StringBuilder();
+        String previous = "";
+        for (String raw : input.replace("\\r", "").split("\\n")) {
+            String line = raw.trim();
+            if (line.isEmpty()) {
+                if (out.length() > 0 && out.charAt(out.length() - 1) != '\n') out.append('\n');
+                continue;
+            }
+            String key = line.replaceAll("\\s+", " ").toLowerCase();
+            if (key.matches("\\[page\\s*\\d+\\]") ||
+                key.matches("pageforge\\s*/\\s*reconstructed\\s*text") ||
+                key.matches("page\\s*\\d+\\s*\\]?\\s*pageforge\\s*/\\s*reconstructed\\s*text")) continue;
+            if (key.equals(previous)) continue;
+            previous = key;
+            line = repairCommonOcrWords(line);
+            line = repairMalformedMath(line);
+            out.append(line).append('\n');
+        }
+        return out.toString().replaceAll("\\n{3,}", "\n\n").trim();
+    }
+
+    private String repairCommonOcrWords(String line) {
+        line = line.replaceAll("(?i)\\barea\\s+of\\s+secervation\\b", "Area of a sector");
+        line = line.replaceAll("(?i)\\barea\\s+of\\s+secer\\w*\\b", "area of a sector");
+        line = line.replaceAll("(?i)\\btopic:\\s*area\\s+of\\s+sector\\b", "Topic: Area of a sector");
+        line = line.replaceAll("(?i)(topic:\\s*area of a sector)\\s*:?\\s*arrow\\b", "$1");
+        return line;
+    }
+
+    private String repairMalformedMath(String line) {
+        Pattern brokenFraction = Pattern.compile("(?i)\\\\?frac\\s*pi\\s*(?:[₁1l]\\s*)?r\\s*(?:²|\\^\\s*2)\\s*θ\\s*360\\s*°?");
+        Matcher m = brokenFraction.matcher(line);
+        line = m.replaceAll(Matcher.quoteReplacement("\\frac{\\pi r^2 \\theta}{360^\\circ}"));
+        return line;
     }
 
     private boolean looksLikeHtml(String s) {
-        return Pattern.compile("(?is)<(?:p|div|h[1-6]|table|ul|ol|li|br|b|strong|i|em|sub|sup|blockquote|pre)\\b").matcher(s).find();
+        return Pattern.compile("(?is)<(?:p|div|h[1-6]|table|ul|ol|li|br|b|strong|i|em|sub|sup|blockquote|pre|math|mrow|mi|mn|mo|msup|msub)\\b").matcher(s).find();
     }
 
     private String sanitizeHtml(String input) {
@@ -122,7 +199,7 @@ public final class ReconstructionActivity extends Activity {
         StringBuffer out = new StringBuffer();
         while (tags.find()) {
             String tag = tags.group(1).toLowerCase();
-            boolean allowed = " p br h1 h2 h3 h4 h5 h6 b strong i em u s sub sup ul ol li blockquote pre code table thead tbody tfoot tr th td hr article section div span ".contains(" " + tag + " ");
+            boolean allowed = " p br h1 h2 h3 h4 h5 h6 b strong i em u s sub sup ul ol li blockquote pre code table thead tbody tfoot tr th td hr article section div span math mrow mi mn mo msup msub ".contains(" " + tag + " ");
             String replacement = allowed ? (tags.group().startsWith("</") ? "</" + tag + ">" : "<" + tag + ">") : "";
             tags.appendReplacement(out, Matcher.quoteReplacement(replacement));
         }
@@ -155,11 +232,55 @@ public final class ReconstructionActivity extends Activity {
                 if (line.matches("^#{1,6}\\s+.*")) {
                     int n = 0; while (n < line.length() && line.charAt(n) == '#') n++;
                     out.append("<h").append(n).append(">").append(inline(escape(line.substring(n).trim()))).append("</h").append(n).append(">");
-                } else if (line.matches("[-_=*]{3,}")) out.append("<hr>");
-                else out.append("<p>").append(inline(escape(line))).append("</p>");
+                } else if (line.matches("[-_=*]{3,}")) {
+                    out.append("<hr>");
+                } else if (isEquationLine(line)) {
+                    out.append("<p class='equation'>").append(mathExpression(line)).append("</p>");
+                } else {
+                    out.append("<p>").append(inline(escape(line))).append("</p>");
+                }
             }
         }
         if (inList) out.append(ordered ? "</ol>" : "</ul>");
+        return out.toString();
+    }
+
+    private boolean isEquationLine(String line) {
+        return line.length() < 260 && (line.contains("\\frac") || line.contains("\\sqrt")
+            || line.matches(".*(?:=|≤|≥|≠|≈|→|↔|×|⁄).*[0-9].*"));
+    }
+
+    private String mathExpression(String raw) {
+        String value = raw.trim();
+        int equals = value.indexOf('=');
+        if (equals > 0) {
+            String prefix = value.substring(0, equals).trim();
+            Matcher arc = Pattern.compile("\\\\widehat([A-Za-z]{1,3})").matcher(prefix);
+            StringBuffer fixedPrefix = new StringBuffer();
+            while (arc.find()) arc.appendReplacement(fixedPrefix,
+                Matcher.quoteReplacement("\\widehat{" + arc.group(1) + "}"));
+            arc.appendTail(fixedPrefix);
+            prefix = fixedPrefix.toString();
+            if (prefix.matches("(?i)[a-z][a-z ]{1,35}")) {
+                prefix = "\\text{" + prefix + "}";
+            } else {
+                prefix = prefix.replace("For ", "\\text{For }")
+                    .replace("Area of sector", "\\text{Area of sector}");
+            }
+            value = prefix + " " + value.substring(equals);
+        }
+        value = value.replace("⁄", "/").replace("×", "\\times ")
+            .replace("π", "\\pi").replace("θ", "\\theta")
+            .replace("²", "^2").replace("°", "^\\circ");
+        value = replaceUnicodeFraction(value);
+        return "\\(" + value + "\\)";
+    }
+
+    private String replaceUnicodeFraction(String value) {
+        Matcher m = Pattern.compile("(?<![A-Za-z0-9])([0-9]+)\\s*/\\s*([0-9]+)").matcher(value);
+        StringBuffer out = new StringBuffer();
+        while (m.find()) m.appendReplacement(out, Matcher.quoteReplacement("\\frac{" + m.group(1) + "}{" + m.group(2) + "}"));
+        m.appendTail(out);
         return out.toString();
     }
 
@@ -174,15 +295,32 @@ public final class ReconstructionActivity extends Activity {
         return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
     }
 
-    private Button button(String label) {
-        Button b = new Button(this);
-        b.setText(label);
-        b.setAllCaps(false);
-        b.setTextSize(PageForgeStyle.font(this, 12));
-        b.setTextColor(PageForgeStyle.primaryText(this));
-        b.setBackgroundColor(PageForgeStyle.surface(this));
-        return b;
+    private TextView text(String value, int size, boolean bold) {
+        TextView view = new TextView(this);
+        view.setText(value);
+        view.setTextSize(PageForgeStyle.font(this, size));
+        view.setTextColor(PageForgeStyle.primaryText(this));
+        view.setTypeface(PageForgeStyle.typeface(this, bold ? Typeface.BOLD : Typeface.NORMAL));
+        return view;
+    }
+
+    private android.graphics.drawable.GradientDrawable round(int color, int radius) {
+        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(radius);
+        d.setStroke(dp(1), PageForgeStyle.stroke(this));
+        return d;
     }
 
     private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
+
+    @Override protected void onDestroy() {
+        if (preview != null) {
+            preview.stopLoading();
+            preview.setWebViewClient(null);
+            preview.destroy();
+            preview = null;
+        }
+        super.onDestroy();
+    }
 }
