@@ -161,7 +161,7 @@ public class TextPdfReconstructionActivity extends Activity {
                 Paint body=paint(face,11.4f,0xff292722);
                 Paint heading=paint(Typeface.create("sans-serif",Typeface.BOLD),15f,0xffb34f20);
                 Paint titlePaint=paint(Typeface.create("sans-serif",Typeface.BOLD),19f,0xff30251d);
-                Paint equation=paint(Typeface.create("serif",Typeface.ITALIC),12f,0xff24344f);
+                Paint equation=paint(Typeface.create("serif",Typeface.BOLD_ITALIC),12.5f,0xff24344f);
                 Paint table=paint(face,9.2f,0xff292722);
                 PageState page=startPage(document,1);
                 List<Block> blocks=parseBlocks(source);
@@ -330,6 +330,7 @@ public class TextPdfReconstructionActivity extends Activity {
         normalized=normalized.replaceAll("(?m)\\s+(?=\\d+[.)]\\s+)", "\\n");
         String[] lines=normalized.split("\\n",-1);
         List<Block> blocks=new ArrayList<>();StringBuilder paragraph=new StringBuilder();
+        boolean materialSection=false;
         java.util.regex.Pattern section=java.util.regex.Pattern.compile("(?i)^(topic|objective|aim|materials? required|material required|pre[- ]required knowledge|prerequisite knowledge|procedure|observation|result|conclusion|activity|experiment|formula|theory)\\s*:?\\s*(.*)$");
         for(int i=0;i<lines.length;){
             String line=lines[i].trim();
@@ -339,11 +340,17 @@ public class TextPdfReconstructionActivity extends Activity {
                 flush(blocks,paragraph);
                 String label=heading.group(1).trim();
                 String remainder=heading.group(2).trim();
+                materialSection=label.toLowerCase(Locale.ROOT).contains("material");
                 if("topic".equalsIgnoreCase(label) && !remainder.isEmpty()) {
                     blocks.add(new Block(Block.TITLE,remainder));
                 } else {
                     blocks.add(new Block(Block.HEADING,label+":"));
-                    if(!remainder.isEmpty())blocks.add(new Block(Block.PARAGRAPH,remainder));
+                    if(!remainder.isEmpty()) {
+                        if(materialSection) {
+                            String[] items=remainder.split("(?i)\\\\s+(?=[A-Z][a-z])|\\\\s*[,;]\\\\s*");
+                            for(String item:items)if(!item.trim().isEmpty())blocks.add(new Block(Block.BULLET,item.trim()));
+                        } else blocks.add(new Block(Block.PARAGRAPH,remainder));
+                    }
                 }
                 i++;continue;
             }
