@@ -314,12 +314,16 @@ public class OcrActivity extends Activity {
                 workerThread=null;
                 String partial=all.toString().trim();
                 if(!partial.isEmpty()) savePartial(partial);
-                String terminalMessage=(stopRequested?"Stopped. ":"OCR failed: ")+(e.getMessage()==null?"Unknown error":e.getMessage());
+                String backendError=e.getMessage()==null?"Unknown backend error":e.getMessage();
+                String terminalMessage=stopRequested
+                    ? "Stopped. Completed pages are saved."
+                    : "OCR couldn't finish after retries and backup recognition. Backend error: "+backendError
+                        +" Looks like the OCR service's day is over. Your completed pages are safe; try again later.";
                 running=false;
                 getSharedPreferences("pageforge",MODE_PRIVATE).edit().putBoolean("ocr_background_running",false)
                     .putString("ocr_status",terminalMessage).putBoolean("ocr_interrupted",false).apply();
                 stopService(new Intent(this,OcrKeepAliveService.class));
-                main.post(()->{if(!partial.isEmpty()){result.setText(partial);askButton.setEnabled(true);}status.setText((stopRequested?"Stopped. ":"OCR failed: ")+(e.getMessage()==null?"Unknown error":e.getMessage())+(partial.isEmpty()?"":" Completed pages were kept."));runButton.setText("Continue with another extraction");runButton.setEnabled(true);stopButton.setEnabled(false);running=false;});
+                main.post(()->{if(!partial.isEmpty()){result.setText(partial);askButton.setEnabled(true);}status.setText(terminalMessage+(partial.isEmpty()?"":" Completed pages were kept."));runButton.setText("Continue extraction");runButton.setEnabled(true);stopButton.setEnabled(false);running=false;});
             }
         });
     }
@@ -329,9 +333,17 @@ public class OcrActivity extends Activity {
 
     private boolean isFatalBatchError(Exception error) {
         String message=error.getMessage()==null?"":error.getMessage().toLowerCase(java.util.Locale.ROOT);
-        return message.contains("429") || message.contains("quota") || message.contains("rate limit")
+        // If both OCR providers failed after retries, stop the batch instead of
+        // silently recording a temporary backend outage as an unreadable page.
+        return message.contains("both recognition services failed")
+            || message.contains("429") || message.contains("quota") || message.contains("rate limit")
             || message.contains("401") || message.contains("403") || message.contains("permission denied")
-            || message.contains("not configured") || message.contains("app check") || message.contains("billing");
+            || message.contains("not configured") || message.contains("app check") || message.contains("billing")
+            || message.contains("503") || message.contains("502") || message.contains("504")
+            || message.contains("service unavailable") || message.contains("temporarily unavailable")
+            || message.contains("high demand") || message.contains("backend error")
+            || message.contains("internal server error") || message.contains("bad gateway")
+            || message.contains("gateway timeout");
     }
 
     private Bitmap decodeImageSampled(Uri uri) throws Exception {
@@ -488,9 +500,7 @@ public class OcrActivity extends Activity {
         } catch (Exception backupError) {
             String primary = primaryError.getMessage() == null ? "Primary recognition failed." : primaryError.getMessage();
             String backup = backupError.getMessage() == null ? "Backup recognition failed." : backupError.getMessage();
-            primary = primary.replace("Gemini", "primary OCR").replace("OCR.space", "backup OCR");
-            backup = backup.replace("Gemini", "primary OCR").replace("OCR.space", "backup OCR");
-            throw new IOException("Both recognition services failed. Primary: " + primary + " Backup: " + backup, backupError);
+            // Preserve provider/backend error text verbatim for actionable diagnostics.\n            throw new IOException("Both recognition services failed. Primary: " + primary + " Backup: " + backup, backupError);
         }
     }
 
