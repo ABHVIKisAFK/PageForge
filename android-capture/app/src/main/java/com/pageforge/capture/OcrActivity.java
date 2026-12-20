@@ -4,10 +4,12 @@ import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Matrix;
 import android.util.Base64;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import androidx.exifinterface.media.ExifInterface;
 import android.content.ContentValues;
 import android.provider.MediaStore;
 import android.os.Bundle;
@@ -38,7 +40,6 @@ import org.json.JSONObject;
 
 public class OcrActivity extends Activity {
     private static final int PICK_DOCUMENT = 7301;
-    private static final int CREATE_PDF = 7302;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
     private TextView source, result, status;
@@ -127,8 +128,6 @@ public class OcrActivity extends Activity {
             status.setText("New file selected. Ready to extract.");
             askButton.setEnabled(false);
             pdfButton.setEnabled(false);
-        } else if(requestCode==CREATE_PDF && resultCode==RESULT_OK && data!=null && data.getData()!=null) {
-            exportReconstructedPdf(data.getData());
         }
     }
 
@@ -172,15 +171,36 @@ public class OcrActivity extends Activity {
                                 getSharedPreferences("pageforge",MODE_PRIVATE).edit().putString("last_ocr_text",partialText).apply();
                                 final String modelLabel=modelUsed;
                                 main.post(()->{processingBar.setProgress(progress);status.setText("Gemini "+modelLabel+": completed page "+progress+" of "+total+". Saved progress.");result.setText(partialText);pdfButton.setEnabled(true);});
-                                if(n+1<count)Thread.sleep(4100L);
+                                
                             }
                         }
                         if(pdf.getPageCount()>500)all.append("\n[Only the first 500 pages were processed. Import the remaining pages separately.]");
                     }
                 } else {
                     Bitmap bitmap;
+                    int orientation=ExifInterface.ORIENTATION_NORMAL;
+                    try(InputStream exifStream=getContentResolver().openInputStream(input)){
+                        if(exifStream!=null) orientation=new ExifInterface(exifStream).getAttributeInt(
+                            ExifInterface.TAG_ORIENTATION,ExifInterface.ORIENTATION_NORMAL);
+                    } catch(Exception exifError){android.util.Log.w("PageForgeOCR","Could not read image orientation metadata.",exifError);}
                     try(InputStream in=getContentResolver().openInputStream(input)){bitmap=BitmapFactory.decodeStream(in);}
                     if(bitmap==null)throw new IllegalStateException("Could not decode the selected image.");
+                    Matrix orientationMatrix=new Matrix();
+                    boolean transform=true;
+                    switch(orientation){
+                        case ExifInterface.ORIENTATION_ROTATE_90: orientationMatrix.setRotate(90); break;
+                        case ExifInterface.ORIENTATION_ROTATE_180: orientationMatrix.setRotate(180); break;
+                        case ExifInterface.ORIENTATION_ROTATE_270: orientationMatrix.setRotate(270); break;
+                        case ExifInterface.ORIENTATION_FLIP_HORIZONTAL: orientationMatrix.setScale(-1,1); break;
+                        case ExifInterface.ORIENTATION_FLIP_VERTICAL: orientationMatrix.setScale(1,-1); break;
+                        case ExifInterface.ORIENTATION_TRANSPOSE: orientationMatrix.setRotate(90); orientationMatrix.postScale(-1,1); break;
+                        case ExifInterface.ORIENTATION_TRANSVERSE: orientationMatrix.setRotate(270); orientationMatrix.postScale(-1,1); break;
+                        default: transform=false; break;
+                    }
+                    if(transform){
+                        Bitmap oriented=Bitmap.createBitmap(bitmap,0,0,bitmap.getWidth(),bitmap.getHeight(),orientationMatrix,true);
+                        if(oriented!=bitmap){bitmap.recycle();bitmap=oriented;}
+                    }
                     main.post(()->{processingBar.setIndeterminate(true);status.setText("Uploading image to Gemini Flash-Lite. Waiting for OCR…");});
                     OcrResult aiResult;
                     try { aiResult=requestAiOcrWithRetry(bitmap); }
@@ -276,14 +296,20 @@ public class OcrActivity extends Activity {
             boolean rateLimited = message.contains("429") || message.contains("rate limit")
                 || message.contains("quota") || message.contains("retry after the limit");
             boolean timedOut = message.contains("timed out") || message.contains("timeout");
-            boolean retryable = !rateLimited && !timedOut && (message.contains("empty ocr result")
+            boolean retryable = !timedOut && (rateLimited || message.contains("empty ocr result")
                 || message.contains("empty server response") || message.contains("502")
                 || message.contains("503") || message.contains("no ocr return"));
             if (!retryable) throw error;
-            try { Thread.sleep(1200L); }
-            catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-                throw new IOException("OCR retry was interrupted.", interrupted);
+            long waitMs=rateLimited?60000L:1200L;
+            long deadline=android.os.SystemClock.elapsedRealtime()+waitMs;
+            while(android.os.SystemClock.elapsedRealtime()<deadline){
+                if(cancelRequested || Thread.currentThread().isInterrupted())
+                    throw new IOException("OCR stopped while waiting to retry.");
+                try { Thread.sleep(Math.min(250L,deadline-android.os.SystemClock.elapsedRealtime())); }
+                catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new IOException("OCR retry was interrupted.", interrupted);
+                }
             }
             return requestAiOcr(bitmap);
         }
@@ -312,7 +338,7 @@ public class OcrActivity extends Activity {
             if(cancelRequested) throw new IOException("OCR stopped.");
             connection=(HttpURLConnection)new URL(PageForgeApi.OCR_URL).openConnection();
             activeConnection=connection;
-            connection.setRequestMethod("POST");connection.setConnectTimeout(10000);connection.setReadTimeout(25000);connection.setDoOutput(true);
+            connection.setRequestMethod("POST");connection.setConnectTimeout(15000);connection.setReadTimeout(55000);connection.setDoOutput(true);
             connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
             try(OutputStream out=connection.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}
             int code=connection.getResponseCode();InputStream stream=code>=200&&code<300?connection.getInputStream():connection.getErrorStream();
