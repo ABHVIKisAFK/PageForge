@@ -43,6 +43,7 @@ public class OcrActivity extends Activity {
     private ProgressBar progressBar;
     private volatile boolean stopRequested;
     private volatile HttpURLConnection activeConnection;
+    private volatile Thread workerThread;
     private Uri selected;
     private volatile boolean running;
 
@@ -122,6 +123,7 @@ public class OcrActivity extends Activity {
         status.setText("Sending pages to Gemini 3.5 Flash-Lite. Requests are paced to respect the free-tier rate limit.");
         Uri input=selected;
         worker.execute(()->{
+            workerThread=Thread.currentThread();
             StringBuilder all=new StringBuilder();
             String modelUsed="gemini-3.5-flash-lite";
             try {
@@ -154,7 +156,6 @@ public class OcrActivity extends Activity {
                     }
                 } else {
                     if(stopRequested) throw new IOException("OCR stopped by you.");
-                    if(stopRequested) throw new IOException("OCR stopped by you.");
                     Bitmap bitmap;
                     try(InputStream in=getContentResolver().openInputStream(input)){bitmap=BitmapFactory.decodeStream(in);}
                     if(bitmap==null)throw new IllegalStateException("Could not decode the selected image.");
@@ -170,8 +171,10 @@ public class OcrActivity extends Activity {
                 String extracted=all.toString().trim();
                 if(extracted.isEmpty())throw new IllegalStateException("No readable text found. Try a clearer scan or image.");
                 getSharedPreferences("pageforge",MODE_PRIVATE).edit().putString("last_ocr_text",extracted).apply();
+                workerThread=null;
                 main.post(()->{result.setText(extracted);status.setText("Extraction complete using Gemini "+finalModel+". Text saved locally for the AI Reader.");runButton.setText("Extract again");runButton.setEnabled(true);askButton.setEnabled(true);stopButton.setEnabled(false);progressBar.setProgress(100);running=false;});
             } catch(Exception e) {
+                workerThread=null;
                 String partial=all.toString().trim();
                 if(!partial.isEmpty()) savePartial(partial);
                 main.post(()->{if(!partial.isEmpty()){result.setText(partial);askButton.setEnabled(true);}status.setText((stopRequested?"Stopped. ":"OCR failed: ")+(e.getMessage()==null?"Unknown error":e.getMessage())+(partial.isEmpty()?"":" Completed pages were kept."));runButton.setText("Continue with another extraction");runButton.setEnabled(true);stopButton.setEnabled(false);running=false;});
@@ -187,6 +190,8 @@ public class OcrActivity extends Activity {
         stopRequested=true;
         HttpURLConnection connection=activeConnection;
         if(connection!=null) connection.disconnect();
+        Thread thread=workerThread;
+        if(thread!=null) thread.interrupt();
         stopButton.setEnabled(false);
         status.setText("Stopping after the current page. Completed pages will be kept.");
     }
@@ -265,7 +270,7 @@ public class OcrActivity extends Activity {
         finally{if(connection!=null)connection.disconnect();if(activeConnection==connection)activeConnection=null;}
     }
 
-    @Override protected void onDestroy(){stopRequested=true;HttpURLConnection c=activeConnection;if(c!=null)c.disconnect();super.onDestroy();worker.shutdownNow();}
+    @Override protected void onDestroy(){stopRequested=true;HttpURLConnection c=activeConnection;if(c!=null)c.disconnect();Thread thread=workerThread;if(thread!=null)thread.interrupt();super.onDestroy();worker.shutdownNow();}
     private Button button(String s,boolean primary){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextSize(PageForgeStyle.font(this,14));b.setTextColor(primary?Color.WHITE:0xffb14d1d);b.setBackground(round(primary?0xffe65b1f:0xffffead9,dp(15)));return b;}
     private TextView text(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(PageForgeStyle.font(this,size));t.setTextColor(color==0xff30251d?PageForgeStyle.primaryText(this):color==0xff7e6c5e?PageForgeStyle.mutedText(this):color);t.setTypeface(PageForgeStyle.typeface(this,bold?1:0));t.setLineSpacing(dp(3),1f);return t;}
     private LinearLayout card(){LinearLayout c=new LinearLayout(this);c.setOrientation(1);c.setPadding(dp(16),dp(16),dp(16),dp(16));c.setBackground(round(PageForgeStyle.surface(this),dp(18)));return c;}
