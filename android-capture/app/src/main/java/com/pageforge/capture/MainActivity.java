@@ -94,7 +94,6 @@ public class MainActivity extends Activity {
             case 4: buildSettings(); break;
             case 5: buildFiles(); break;
             case 6: buildPhotoPdf(); break;
-            case 6: buildPhotoPdf(); break;
         }
         buildNav();
     }
@@ -175,7 +174,9 @@ public class MainActivity extends Activity {
         addBody("Combine multiple images into one PDF. Choose photos from your device or select extracted pages saved privately by PageForge.");
         addCard("PHOTO TO PDF", "Select multiple images, keep their chosen order, and export one PDF into the PageForge Viewer library.", "Choose photos", () -> startActivity(new Intent(this,PhotoToPdfActivity.class)));
         addCard("EXTRACTED PAGE PDF", "Turn the captured photos stored inside PageForge into a PDF without first saving them to your phone Gallery.", "Convert captured photos", () -> startActivity(new Intent(this,PhotoToPdfActivity.class)));
-    }\n\n    private void buildFiles() {
+    }
+
+    private void buildFiles() {
         addEyebrow("WORKSPACE  /  LIBRARY");
         addTitle("Viewer");
         addBody("Open saved PDFs, exported text files and captured pages.");
