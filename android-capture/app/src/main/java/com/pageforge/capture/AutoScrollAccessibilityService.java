@@ -87,46 +87,22 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
         DisplayMetrics metrics = new DisplayMetrics();
         display.getRealMetrics(metrics);
 
-        float startX;
-        float startY;
-        float endX;
-        float endY;
         int rotation = display.getRotation();
 
-        // Follow the device's current orientation:
-        // Use a broad 64%-screen flick path with a short 220ms finger-like gesture.
-        // portrait=down, upside-down portrait=up, landscape=left/right.
-        switch (rotation) {
-            case SurfaceRotation.ROTATION_180:
-                startX = endX = metrics.widthPixels * 0.5f;
-                startY = metrics.heightPixels * 0.18f;
-                endY = metrics.heightPixels * 0.82f;
-                break;
-            case SurfaceRotation.ROTATION_90:
-                startY = endY = metrics.heightPixels * 0.5f;
-                startX = metrics.widthPixels * 0.82f;
-                endX = metrics.widthPixels * 0.18f;
-                break;
-            case SurfaceRotation.ROTATION_270:
-                startY = endY = metrics.heightPixels * 0.5f;
-                startX = metrics.widthPixels * 0.18f;
-                endX = metrics.widthPixels * 0.82f;
-                break;
-            case SurfaceRotation.ROTATION_0:
-            default:
-                startX = endX = metrics.widthPixels * 0.5f;
-                startY = metrics.heightPixels * 0.82f;
-                endY = metrics.heightPixels * 0.18f;
-                break;
-        }
+        // Keep the swipe axis horizontal on phones and tablets, in every rotation.
+        // Rotation 0/90 moves left; rotation 180/270 moves right.
+        boolean reverse = rotation == SurfaceRotation.ROTATION_180
+                || rotation == SurfaceRotation.ROTATION_270;
+        float startY = metrics.heightPixels * 0.5f;
+        float startX = metrics.widthPixels * (reverse ? 0.18f : 0.82f);
+        float endX = metrics.widthPixels * (reverse ? 0.82f : 0.18f);
 
         Path path = new Path();
         path.moveTo(startX, startY);
-        path.lineTo(endX, endY);
-        long gestureDuration = SWIPE_DURATION_MS;
+        path.lineTo(endX, startY);
 
         GestureDescription gesture = new GestureDescription.Builder()
-                .addStroke(new GestureDescription.StrokeDescription(path, 0, gestureDuration))
+                .addStroke(new GestureDescription.StrokeDescription(path, 0, SWIPE_DURATION_MS))
                 .build();
 
         scrollEventSeen = false;
@@ -227,10 +203,13 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
 
     private String directionForRotation(int rotation) {
         switch (rotation) {
-            case SurfaceRotation.ROTATION_180: return "up";
-            case SurfaceRotation.ROTATION_90: return "left";
-            case SurfaceRotation.ROTATION_270: return "right";
-            default: return "down";
+            case SurfaceRotation.ROTATION_180:
+            case SurfaceRotation.ROTATION_270:
+                return "right";
+            case SurfaceRotation.ROTATION_0:
+            case SurfaceRotation.ROTATION_90:
+            default:
+                return "left";
         }
     }
 
