@@ -76,15 +76,6 @@ public class CaptureService extends Service {
     private volatile boolean captureRequested = false;
     private int autoScrollStartAttempts;
     private final Runnable autoScrollStartRunnable = this::tryStartAutoScroll;
-    // Capture requests run on their own timer and never control the accessibility swipe loop.
-    private final Runnable periodicCaptureRunnable = new Runnable() {
-        @Override
-        public void run() {
-            if (stopping || projection == null || captureHandler == null) return;
-            requestPageCapture();
-            captureHandler.postDelayed(this, 1800);
-        }
-    };
     // ImageReader callbacks are not guaranteed to arrive after a request when the
     // mirrored display is visually idle. Poll the latest buffer while a capture is pending.
     private final Runnable captureRetryRunnable = () -> {
@@ -216,9 +207,10 @@ public class CaptureService extends Service {
             throw new IllegalStateException("Android did not create the virtual display.");
         }
         Log.i(TAG, "Virtual display created; surface=" + imageReader.getSurface());
-        // Start capture and auto-scroll independently after projection startup.
-        captureHandler.postDelayed(periodicCaptureRunnable, 1900);
-        captureHandler.postDelayed(autoScrollStartRunnable, 1900);
+        // Capture the opening page once, then start scrolling shortly afterwards.
+        // Subsequent captures are requested by the scroll service only after each swipe settles.
+        captureHandler.postDelayed(CaptureService::requestPageCapture, 1900);
+        captureHandler.postDelayed(autoScrollStartRunnable, 2400);
         updateNotification();
     }
 
@@ -626,7 +618,6 @@ public class CaptureService extends Service {
     private void stopCapture() {
         if (captureHandler != null) {
             captureHandler.removeCallbacks(autoScrollStartRunnable);
-            captureHandler.removeCallbacks(periodicCaptureRunnable);
             captureHandler.removeCallbacks(captureRetryRunnable);
         }
         AutoScrollAccessibilityService.stopAutoScroll();
