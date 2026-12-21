@@ -2,6 +2,12 @@ name: PageForge signed Android release
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - android-capture/app/build.gradle
+      - .github/workflows/android-release.yml
 
 permissions:
   contents: write
