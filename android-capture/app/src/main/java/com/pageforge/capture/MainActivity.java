@@ -94,6 +94,7 @@ public class MainActivity extends Activity {
             case 4: buildSettings(); break;
             case 5: buildFiles(); break;
             case 6: buildPhotoPdf(); break;
+            case 6: buildPhotoPdf(); break;
         }
         buildNav();
     }
@@ -168,7 +169,13 @@ public class MainActivity extends Activity {
         addCard("NO VIEWER REQUIRED","This workflow works independently from viewer capture and its scrolling permissions.","Open converter",()->startActivity(new Intent(this,PdfSnapPageActivity.class)));
     }
 
-    private void buildPhotoPdf() {\n        addEyebrow("WORKSPACE  /  PHOTO TO PDF");\n        addTitle("Make a PDF from photos.");\n        addBody("Combine multiple images into one PDF. Choose photos from your device or select extracted pages saved privately by PageForge.");\n        addCard("PHOTO TO PDF", "Select multiple images, keep their chosen order, and export one PDF into the PageForge Viewer library.", "Choose photos", () -> startActivity(new Intent(this,PhotoToPdfActivity.class)));\n        addCard("EXTRACTED PAGE PDF", "Turn the captured photos stored inside PageForge into a PDF without first saving them to your phone Gallery.", "Convert captured photos", () -> startActivity(new Intent(this,PhotoToPdfActivity.class)));\n    }\n\n    private void buildFiles() {
+    private void buildPhotoPdf() {
+        addEyebrow("WORKSPACE  /  PHOTO TO PDF");
+        addTitle("Make a PDF from photos.");
+        addBody("Combine multiple images into one PDF. Choose photos from your device or select extracted pages saved privately by PageForge.");
+        addCard("PHOTO TO PDF", "Select multiple images, keep their chosen order, and export one PDF into the PageForge Viewer library.", "Choose photos", () -> startActivity(new Intent(this,PhotoToPdfActivity.class)));
+        addCard("EXTRACTED PAGE PDF", "Turn the captured photos stored inside PageForge into a PDF without first saving them to your phone Gallery.", "Convert captured photos", () -> startActivity(new Intent(this,PhotoToPdfActivity.class)));
+    }\n\n    private void buildFiles() {
         addEyebrow("WORKSPACE  /  LIBRARY");
         addTitle("Viewer");
         addBody("Open saved PDFs, exported text files and captured pages.");
@@ -241,8 +248,8 @@ public class MainActivity extends Activity {
 
     private void buildNav() {
         nav.removeAllViews();
-        String[] labels={"Home","OCR","AI","Viewer","Settings"};
-        int[] targets={0,2,3,5,4};
+        String[] labels={"Home","OCR","AI","Photos","Viewer","Settings"};
+        int[] targets={0,2,3,6,5,4};
         for(int i=0;i<labels.length;i++) {
             final int target=targets[i];
             boolean selected = selectedTab==target || (i==0 && selectedTab==1);
