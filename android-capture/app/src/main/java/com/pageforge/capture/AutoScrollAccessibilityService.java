@@ -63,6 +63,14 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
         return true;
     }
 
+    /** Called only after the requested post-scroll frame has been saved or skipped as identical. */
+    public static void onPageCaptured() {
+        AutoScrollAccessibilityService service = instance;
+        if (service == null || !service.scrolling) return;
+        service.handler.removeCallbacks(service.scrollRunnable);
+        service.handler.postDelayed(service.scrollRunnable, NEXT_FLICK_GAP_MS);
+    }
+
     public static void stopAutoScroll() {
         AutoScrollAccessibilityService service = instance;
         if (service == null) return;
@@ -143,8 +151,8 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
             consecutiveNoScrolls = 0;
             checkingScroll = false;
             Log.i(TAG, "Scroll event detected and view settled; requesting page capture.");
+            // Wait for CaptureService to save this page before allowing another swipe.
             CaptureService.requestPageCapture();
-            handler.postDelayed(scrollRunnable, NEXT_FLICK_GAP_MS);
             return;
         }
 
