@@ -132,7 +132,7 @@ public class PhotoToPdfActivity extends Activity {
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Add selected", (dialog, which) -> {
                     for (int i = 0; i < files.size(); i++) {
-                        if (checked[i]) addUnique(Uri.fromFile(files.get(i)));
+                        if (checked[i]) { Uri uri = Uri.fromFile(files.get(i)); if (!selected.contains(uri)) selected.add(uri); }
                     }
                     updateSelection();
                 }).show();
