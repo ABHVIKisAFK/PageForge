@@ -142,6 +142,7 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
 
     private void checkScrollSettled() {
         if (!scrolling || gestureInFlight) return;
+        checkingScroll = false;
         if (scrollEventSeen) {
             long quietFor = SystemClock.uptimeMillis() - lastScrollEventAt;
             if (quietFor < SETTLE_MS) {
@@ -149,29 +150,17 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
                 return;
             }
             consecutiveNoScrolls = 0;
-            checkingScroll = false;
-            Log.i(TAG, "Scroll event detected and view settled; requesting page capture.");
-            // Wait for CaptureService to save this page before allowing another swipe.
-            CaptureService.requestPageCapture();
-            return;
+            Log.i(TAG, "Scroll event detected and view settled.");
+        } else {
+            // Several PDF/document viewers accept injected gestures but do not emit
+            // TYPE_VIEW_SCROLLED. Do not pause automation solely because that event is absent.
+            consecutiveNoScrolls++;
+            Log.w(TAG, "No TYPE_VIEW_SCROLLED event (" + consecutiveNoScrolls
+                    + "); requesting a frame anyway so CaptureService can detect movement.");
         }
-
-        checkingScroll = false;
-        consecutiveNoScrolls++;
-        Log.w(TAG, "No view-scroll event detected (" + consecutiveNoScrolls + "/2).");
-        if (consecutiveNoScrolls >= 2) {
-            // Missing accessibility events are not proof that the document reached its end.
-            // Some viewers scroll without emitting TYPE_VIEW_SCROLLED, so pause automation
-            // and let the user continue manually rather than reporting a false end-of-file.
-            scrolling = false;
-            handler.removeCallbacks(scrollRunnable);
-            handler.removeCallbacks(settleRunnable);
-            Log.w(TAG, "Auto-scroll paused: viewer did not report TYPE_VIEW_SCROLLED. "
-                    + "End-of-document cannot be determined; manual scrolling remains available.");
-            notifyUnsupportedViewer();
-            return;
-        }
-        handler.postDelayed(scrollRunnable, SETTLE_MS);
+        // Capture after every completed swipe. CaptureService decides whether the frame
+        // changed; duplicate frames are used to detect a viewer that did not move.
+        CaptureService.requestPageCapture();
     }
 
     private void scheduleRetry() {
