@@ -42,9 +42,8 @@ public class OcrActivity extends Activity {
         @Override public void run() {
             if (isFinishing()) return;
             android.content.SharedPreferences p = getSharedPreferences("pageforge", MODE_PRIVATE);
-            String saved = p.getString("last_ocr_text", "");
-            if (!saved.trim().isEmpty() && result != null && !saved.equals(result.getText().toString())) result.setText(saved);
-            if (p.getBoolean("ocr_background_running", false)) {
+            boolean backgroundRunning = p.getBoolean("ocr_background_running", false);
+            if (backgroundRunning) {
                 running = true;
                 int current = p.getInt("ocr_current_page", 1), total = Math.max(1, p.getInt("ocr_total_pages", 1));
                 progressBar.setProgress(Math.max(0, Math.min(100, Math.round((current - 1) * 100f / total))));
@@ -56,6 +55,9 @@ public class OcrActivity extends Activity {
                 running = false;
                 boolean complete = p.getBoolean("ocr_complete", false);
                 boolean interrupted = p.getBoolean("ocr_interrupted", false);
+                // Read and render the potentially large document only once, after processing stops.
+                String saved = p.getString("last_ocr_text", "");
+                if (result != null && !saved.equals(result.getText().toString())) result.setText(previewText(saved));
                 runButton.setEnabled(true);
                 runButton.setText(complete ? "Extract again" : "Continue extraction");
                 stopButton.setEnabled(false);
@@ -128,7 +130,7 @@ public class OcrActivity extends Activity {
         preview.addView(text("EXTRACTED TEXT",10,0xffe66725,true),wrap());
         result=text("Your extracted text will appear here.",13,0xff30251d,false);
         String previous=getSharedPreferences("pageforge",MODE_PRIVATE).getString("last_ocr_text","");
-        if(!previous.trim().isEmpty()) result.setText(previous);
+        if(!previous.trim().isEmpty()) result.setText(previewText(previous));
         LinearLayout.LayoutParams rp=wrap();rp.topMargin=dp(10);preview.addView(result,rp);
         previewScroll.addView(preview);
         root.addView(previewScroll,new LinearLayout.LayoutParams(-1,0,1f));
@@ -173,7 +175,7 @@ public class OcrActivity extends Activity {
         android.content.SharedPreferences prefs = getSharedPreferences("pageforge", MODE_PRIVATE);
         String saved = prefs.getString("last_ocr_text", "");
         if (!saved.trim().isEmpty()) {
-            result.setText(saved);
+            result.setText(previewText(saved));
             askButton.setEnabled(true);
         }
         if (prefs.getBoolean("ocr_background_running", false) && !prefs.getBoolean("ocr_complete", false)) {
@@ -318,7 +320,7 @@ public class OcrActivity extends Activity {
                                         ? "Page "+completed+" of "+totalPages+" processed. "+failed+" failed, "+retakes+" need a clearer photo."
                                         : "Skipped unreadable page "+completed+" of "+totalPages+". Continuing… ("+failed+" page(s) skipped)";
                                     prefs.edit().putInt("ocr_current_page",completed+1).putInt("ocr_total_pages",totalPages).putString("ocr_status",progressMessage).apply();
-                                    main.post(()->{progressBar.setProgress(Math.round(completed*100f/totalPages));result.setText(all.toString());status.setText(progressMessage);});
+                                    main.post(()->{progressBar.setProgress(Math.round(completed*100f/totalPages));status.setText(progressMessage);});
                                 }
                             }finally{
                                 for(Bitmap bitmap:pageBitmaps)if(bitmap!=null&&!bitmap.isRecycled())bitmap.recycle();
@@ -347,7 +349,7 @@ public class OcrActivity extends Activity {
                     all.append("[Page 1]\n").append(pageText);
                     savePartial(all.toString());
                     prefs.edit().putBoolean("ocr_complete",true).putInt("ocr_next_page",1).apply();
-                    main.post(()->{progressBar.setProgress(100);result.setText(all.toString());});
+                    main.post(()->progressBar.setProgress(100));
                 }
                 final int failedTotalForSummary=failedPages, retakeTotalForSummary=retakePages, fallbackTotalForSummary=fallbackPages;
                 String extracted=all.toString().trim();
@@ -358,7 +360,7 @@ public class OcrActivity extends Activity {
                 running=false;
                 stopService(new Intent(this,OcrKeepAliveService.class));
                 workerThread=null;
-                main.post(()->{result.setText(extracted);status.setText("Extraction complete. "+failedTotalForSummary+" page(s) could not be read; "+retakeTotalForSummary+" page(s) need clearer photos; backup recognition was used on "+fallbackTotalForSummary+" page(s). Your text is saved in PageForge.");runButton.setText("Extract again");runButton.setEnabled(true);askButton.setEnabled(true);stopButton.setEnabled(false);progressBar.setProgress(100);running=false;});
+                main.post(()->{result.setText(previewText(extracted));status.setText("Extraction complete. "+failedTotalForSummary+" page(s) could not be read; "+retakeTotalForSummary+" page(s) need clearer photos; backup recognition was used on "+fallbackTotalForSummary+" page(s). Your text is saved in PageForge.");runButton.setText("Extract again");runButton.setEnabled(true);askButton.setEnabled(true);stopButton.setEnabled(false);progressBar.setProgress(100);running=false;});
             } catch(Exception e) {
                 workerThread=null;
                 String partial=all.toString().trim();
@@ -372,11 +374,18 @@ public class OcrActivity extends Activity {
                 getSharedPreferences("pageforge",MODE_PRIVATE).edit().putBoolean("ocr_background_running",false)
                     .putString("ocr_status",terminalMessage).putBoolean("ocr_interrupted",false).apply();
                 stopService(new Intent(this,OcrKeepAliveService.class));
-                main.post(()->{if(!partial.isEmpty()){result.setText(partial);askButton.setEnabled(true);}status.setText(terminalMessage+(partial.isEmpty()?"":" Completed pages were kept."));runButton.setText("Continue extraction");runButton.setEnabled(true);stopButton.setEnabled(false);running=false;});
+                main.post(()->{if(!partial.isEmpty()){result.setText(previewText(partial));askButton.setEnabled(true);}status.setText(terminalMessage+(partial.isEmpty()?"":" Completed pages were kept."));runButton.setText("Continue extraction");runButton.setEnabled(true);stopButton.setEnabled(false);running=false;});
             }
         });
     }
 
+
+    private String previewText(String value) {
+        if (value == null || value.isEmpty()) return "Your extracted text will appear here.";
+        final int limit = 16000;
+        if (value.length() <= limit) return value;
+        return value.substring(0, limit) + "\n\n[Preview shortened to keep PageForge responsive. The complete extracted text is saved and remains available to AI and PDF reconstruction.]";
+    }
 
     private void savePartial(String value) { getSharedPreferences("pageforge",MODE_PRIVATE).edit().putString("last_ocr_text",value.trim()).apply(); }
 
