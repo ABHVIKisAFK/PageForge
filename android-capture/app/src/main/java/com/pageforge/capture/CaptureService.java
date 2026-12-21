@@ -436,8 +436,8 @@ public class CaptureService extends Service {
                             throw new IllegalStateException("Captured page " + (i + 1) + " is missing or unreadable.");
                         }
                         int sample = 1;
-                        while (sample < 32 && (bounds.outWidth / (sample * 2) > 1190
-                                || bounds.outHeight / (sample * 2) > 1684)) sample *= 2;
+                        while (sample < 32 && (bounds.outWidth / sample > 1190
+                                || bounds.outHeight / sample > 1684)) sample *= 2;
                         android.graphics.BitmapFactory.Options decodeOptions = new android.graphics.BitmapFactory.Options();
                         decodeOptions.inSampleSize = Math.max(1, sample);
                         pageBitmap = android.graphics.BitmapFactory.decodeFile(
