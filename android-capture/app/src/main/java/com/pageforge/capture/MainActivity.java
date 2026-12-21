@@ -137,6 +137,7 @@ public class MainActivity extends Activity {
         content.addView(c,params(0,14));
         addCard("AUTO-SCROLL ACCESS","Enable PageForge's accessibility service for automatic scrolling.","Accessibility settings",()->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         addCard("FLOATING CONTROLS","Enable the extraction controls after confirming permission.","Enable extraction tool",()->enablePill());
+        addCard("STOP CAPTURE AND REMOVE PILL","Stop any active capture and remove the floating PageForge control from the screen.","Stop and remove pill",()->stopCaptureAndRemovePill());
         statusText=body("Capture status and permission guidance will appear here.");
         content.addView(statusText,params(0,12));
     }
@@ -286,6 +287,13 @@ public class MainActivity extends Activity {
         } catch(Exception error) {
             Toast.makeText(this,"Could not import font: "+error.getMessage(),Toast.LENGTH_LONG).show();
         }
+    }
+
+    private void stopCaptureAndRemovePill() {
+        Intent stop = new Intent(this, CaptureService.class);
+        stop.setAction(CaptureService.ACTION_STOP_AND_DISMISS);
+        startService(stop);
+        Toast.makeText(this, "Capture stopped and floating pill removed.", Toast.LENGTH_SHORT).show();
     }
 
     private void enablePill() {
