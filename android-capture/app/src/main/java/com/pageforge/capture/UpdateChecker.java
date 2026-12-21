@@ -174,7 +174,11 @@ public final class UpdateChecker {
             if (Build.VERSION.SDK_INT >= 28) {
                 installed = pm.getPackageInfo(activity.getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES);
                 candidate = pm.getPackageArchiveInfo(apkFile.getAbsolutePath(), PackageManager.GET_SIGNING_CERTIFICATES);
+                String expectedVersion = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("download_version", "");
                 if (candidate == null || !activity.getPackageName().equals(candidate.packageName) ||
+                    !expectedVersion.equals(candidate.versionName) ||
+                    candidate.getLongVersionCode() <= installed.getLongVersionCode() ||
+                    candidate.signingInfo == null || installed.signingInfo == null ||
                     !sameSigners(installed.signingInfo.getApkContentsSigners(), candidate.signingInfo.getApkContentsSigners())) {
                     throw new SecurityException("The update package or signing identity did not match.");
                 }
