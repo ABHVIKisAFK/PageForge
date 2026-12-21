@@ -16,6 +16,7 @@
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity android:name=".OcrActivity" android:exported="false" />
+        <activity android:name=".PhotoPreviewActivity" android:exported="false" />
         <activity android:name=".TextPdfReconstructionActivity" android:exported="false" />
         <activity android:name=".ReconstructionActivity" android:exported="false" />
         <activity android:name=".AiReaderActivity" android:exported="false" />
