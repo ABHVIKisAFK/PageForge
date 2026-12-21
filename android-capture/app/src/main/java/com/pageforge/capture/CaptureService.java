@@ -70,7 +70,7 @@ public class CaptureService extends Service {
     private boolean stopping;
     private boolean autoScrollActive;
     private static volatile CaptureService activeInstance;
-    private volatile boolean captureRequested = true;
+    private volatile boolean captureRequested = false;
     private int autoScrollStartAttempts;
     private final Runnable autoScrollStartRunnable = this::tryStartAutoScroll;
 
@@ -121,9 +121,8 @@ public class CaptureService extends Service {
             }
             projection.registerCallback(projectionCallback, captureHandler);
             startVirtualDisplay();
-            // Wait for the permission activity to return to the document viewer, then retry service startup.
+            // Capture the screen as it is when the session starts before any automatic scrolling.
             autoScrollStartAttempts = 0;
-            captureHandler.postDelayed(autoScrollStartRunnable, 2500);
             notifyPill(PillService.ACTION_CAPTURE_STARTED);
         } catch (Exception error) {
             Log.e(TAG, "Unable to start screen capture", error);
@@ -187,6 +186,8 @@ public class CaptureService extends Service {
             throw new IllegalStateException("Android did not create the virtual display.");
         }
         Log.i(TAG, "Virtual display created; surface=" + imageReader.getSurface());
+        // Request exactly one initial frame after the projection has begun delivering images.
+        captureHandler.postDelayed(CaptureService::requestPageCapture, 1900);
         updateNotification();
     }
 
@@ -239,6 +240,8 @@ public class CaptureService extends Service {
                 long imageHash = sampleHash(bitmap);
                 if (imageHash == lastImageHash) {
                     if (callbackNumber <= 5) Log.i(TAG, "Skipping duplicate frame.");
+                    captureRequested = false;
+                    AutoScrollAccessibilityService.onPageCaptured();
                     return;
                 }
                 int nextNumber = savedCount.get() + 1;
@@ -250,6 +253,13 @@ public class CaptureService extends Service {
                     captureRequested = false;
                     Log.i(TAG, "Saved PNG #" + nextNumber + " at " + savedUri);
                     updateNotification();
+                    if (nextNumber == 1) {
+                        // Do not begin auto-scroll until the initial screen has actually been saved.
+                        captureHandler.postDelayed(autoScrollStartRunnable, 500);
+                    } else {
+                        // The next swipe is scheduled only after this post-scroll frame is saved.
+                        AutoScrollAccessibilityService.onPageCaptured();
+                    }
                 } else {
                     Log.e(TAG, "saveBitmap returned null for frame #" + nextNumber);
                 }
