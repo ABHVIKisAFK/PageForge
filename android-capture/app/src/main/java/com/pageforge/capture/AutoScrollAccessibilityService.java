@@ -97,17 +97,27 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
 
         int rotation = display.getRotation();
 
-        // Keep the swipe axis horizontal on phones and tablets, in every rotation.
-        // Rotation 0/90 moves left; rotation 180/270 moves right.
-        boolean reverse = rotation == SurfaceRotation.ROTATION_180
-                || rotation == SurfaceRotation.ROTATION_270;
-        float startY = metrics.heightPixels * 0.5f;
-        float startX = metrics.widthPixels * (reverse ? 0.18f : 0.82f);
-        float endX = metrics.widthPixels * (reverse ? 0.82f : 0.18f);
-
+        // Swipe along the document's reading axis. In portrait, move the
+        // finger upward to advance down the document. Rotate the gesture with
+        // the display so landscape viewers are not sent a sideways portrait swipe.
         Path path = new Path();
-        path.moveTo(startX, startY);
-        path.lineTo(endX, startY);
+        if (rotation == SurfaceRotation.ROTATION_0) {
+            float x = metrics.widthPixels * 0.5f;
+            path.moveTo(x, metrics.heightPixels * 0.82f);
+            path.lineTo(x, metrics.heightPixels * 0.18f);
+        } else if (rotation == SurfaceRotation.ROTATION_180) {
+            float x = metrics.widthPixels * 0.5f;
+            path.moveTo(x, metrics.heightPixels * 0.18f);
+            path.lineTo(x, metrics.heightPixels * 0.82f);
+        } else if (rotation == SurfaceRotation.ROTATION_90) {
+            float y = metrics.heightPixels * 0.5f;
+            path.moveTo(metrics.widthPixels * 0.82f, y);
+            path.lineTo(metrics.widthPixels * 0.18f, y);
+        } else {
+            float y = metrics.heightPixels * 0.5f;
+            path.moveTo(metrics.widthPixels * 0.18f, y);
+            path.lineTo(metrics.widthPixels * 0.82f, y);
+        }
 
         GestureDescription gesture = new GestureDescription.Builder()
                 .addStroke(new GestureDescription.StrokeDescription(path, 0, SWIPE_DURATION_MS))
@@ -133,7 +143,7 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
         }, handler);
 
         Log.i(TAG, "dispatchGesture accepted=" + accepted + ", rotation=" + rotation
-                + ", direction=" + directionForRotation(rotation));
+                + ", axis=" + ((rotation == 0 || rotation == 2) ? "vertical" : "horizontal"));
         if (!accepted) {
             gestureInFlight = false;
             scheduleRetry();
