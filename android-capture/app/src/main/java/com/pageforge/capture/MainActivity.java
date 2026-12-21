@@ -68,6 +68,12 @@ public class MainActivity extends Activity {
         setContentView(root);
         if(state!=null) selectedTab=state.getInt("selected_tab",0);
         showTab(selectedTab);
+        UpdateChecker.check(this, false);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        UpdateChecker.resume(this);
     }
 
     @Override protected void onSaveInstanceState(Bundle outState) {
@@ -200,6 +206,7 @@ public class MainActivity extends Activity {
             startActivity(i);
         });
         addCard("AI CONNECTION", "Open the AI document assistant. Its secure connection is built in.", "Configure AI", () -> startActivity(new Intent(this,AiReaderActivity.class)));
+        addCard("APP UPDATES", "Check GitHub for the latest signed PageForge release. Updates are downloaded in the background and verified against this app’s signing key.", "Check for updates", () -> UpdateChecker.check(this,true));
         addCard("GITHUB", "View the PageForge source code and release notes.", "Open repository", () -> { Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/ABHVIKisAFK/PageForge")); startActivity(i); });
         addBody("Captured pages are saved in Pictures/PageForge/Captures. Finished PDFs go to Documents/PageForge.");
     }
