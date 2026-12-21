@@ -34,6 +34,8 @@ import android.view.Display;
 import android.view.WindowManager;
 
 import java.io.OutputStream;
+import java.io.File;
+import java.io.FileInputStream;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -57,7 +59,7 @@ public class CaptureService extends Service {
     private static final int PDF_PAGE_HEIGHT = 842;
 
     private final AtomicInteger savedCount = new AtomicInteger(0);
-    private final List<Uri> savedImages = Collections.synchronizedList(new ArrayList<>());
+    private final List<File> savedImages = Collections.synchronizedList(new ArrayList<>());
     private final Object captureLock = new Object();
     private MediaProjection projection;
     private VirtualDisplay virtualDisplay;
@@ -273,13 +275,13 @@ public class CaptureService extends Service {
                     return;
                 }
                 int nextNumber = savedCount.get() + 1;
-                Uri savedUri = saveBitmap(bitmap, nextNumber);
-                if (savedUri != null) {
-                    savedImages.add(savedUri);
+                File savedFile = saveBitmap(bitmap, nextNumber);
+                if (savedFile != null) {
+                    savedImages.add(savedFile);
                     savedCount.set(nextNumber);
                     lastImageHash = imageHash;
                     captureRequested = false;
-                    Log.i(TAG, "Saved PNG #" + nextNumber + " at " + savedUri);
+                    Log.i(TAG, "Saved PNG #" + nextNumber + " at " + savedFile.getAbsolutePath());
                     updateNotification();
                     if (nextNumber == 1) {
                         // Do not begin auto-scroll until the initial screen has actually been saved.
@@ -353,46 +355,60 @@ public class CaptureService extends Service {
         return crc.getValue();
     }
 
-    private Uri saveBitmap(Bitmap bitmap, int number) {
-        Uri imageUri = null;
+    private File saveBitmap(Bitmap bitmap, int number) {
+        File imageFile = null;
         try {
             String filename = String.format(Locale.US, "page_%04d.png", number);
-            String relativePath = Environment.DIRECTORY_PICTURES
-                    + "/PageForge/Captures/" + sessionFolder + "/";
-            ContentValues values = new ContentValues();
-            values.put(MediaStore.Images.Media.DISPLAY_NAME, filename);
-            values.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
-            values.put(MediaStore.Images.Media.RELATIVE_PATH, relativePath);
-            values.put(MediaStore.Images.Media.IS_PENDING, 1);
-
-            imageUri = getContentResolver().insert(
-                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values
-            );
-            if (imageUri == null) {
-                throw new IllegalStateException("Android did not create an image entry.");
+            File sessionDirectory = new File(new File(getFilesDir(), "captures"), sessionFolder);
+            if (!sessionDirectory.exists() && !sessionDirectory.mkdirs()) {
+                throw new IllegalStateException("PageForge could not create its private capture folder.");
             }
-            try (OutputStream output = getContentResolver().openOutputStream(imageUri)) {
-                if (output == null || !bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+            imageFile = new File(sessionDirectory, filename);
+            try (OutputStream output = new java.io.FileOutputStream(imageFile)) {
+                if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
                     throw new IllegalStateException("PNG encoding failed.");
+                }
+                output.flush();
+            }
+            String storage = getSharedPreferences("pageforge", MODE_PRIVATE)
+                    .getString("capture_photo_storage", "app");
+            if ("gallery".equals(storage)) saveBitmapToGallery(bitmap, filename);
+            return imageFile;
+        } catch (Exception error) {
+            Log.e(TAG, "Failed to save captured page", error);
+            if (imageFile != null && imageFile.exists()) imageFile.delete();
+            return null;
+        }
+    }
+
+    private void saveBitmapToGallery(Bitmap bitmap, String filename) throws Exception {
+        ContentValues values = new ContentValues();
+        values.put(MediaStore.Images.Media.DISPLAY_NAME, filename);
+        values.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+        values.put(MediaStore.Images.Media.RELATIVE_PATH,
+                Environment.DIRECTORY_PICTURES + "/PageForge/Captures/" + sessionFolder + "/");
+        values.put(MediaStore.Images.Media.IS_PENDING, 1);
+        Uri uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+        if (uri == null) throw new IllegalStateException("Android could not create a gallery image.");
+        try {
+            try (OutputStream output = getContentResolver().openOutputStream(uri, "w")) {
+                if (output == null || !bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+                    throw new IllegalStateException("Gallery image encoding failed.");
                 }
                 output.flush();
             }
             ContentValues ready = new ContentValues();
             ready.put(MediaStore.Images.Media.IS_PENDING, 0);
-            getContentResolver().update(imageUri, ready, null, null);
-            return imageUri;
+            getContentResolver().update(uri, ready, null, null);
         } catch (Exception error) {
-            Log.e(TAG, "Failed to write PNG", error);
-            if (imageUri != null) {
-                getContentResolver().delete(imageUri, null, null);
-            }
-            return null;
+            getContentResolver().delete(uri, null, null);
+            throw error;
         }
     }
 
     private void createPdf() {
         Log.i(TAG, "PDF finalisation requested. Saved image count=" + savedImages.size());
-        List<Uri> pages;
+        List<File> pages;
         synchronized (savedImages) {
             pages = new ArrayList<>(savedImages);
         }
@@ -414,15 +430,23 @@ public class CaptureService extends Service {
                     for (int i = 0; i < pages.size(); i++) {
                         Log.i(TAG, "PDF: loading page " + (i + 1) + "/" + pages.size());
                         Bitmap pageBitmap;
-                        try (java.io.InputStream input =
-                                     getContentResolver().openInputStream(pages.get(i))) {
+                        try (FileInputStream input = new FileInputStream(pages.get(i))) {
                             if (input == null) {
                                 throw new IllegalStateException("A captured page could not be opened.");
                             }
-                            pageBitmap = android.graphics.BitmapFactory.decodeStream(input);
+                            android.graphics.BitmapFactory.Options bounds = new android.graphics.BitmapFactory.Options();
+                            bounds.inJustDecodeBounds = true;
+                            android.graphics.BitmapFactory.decodeFile(pages.get(i).getAbsolutePath(), bounds);
+                            int sample = 1;
+                            while (bounds.outWidth / (sample * 2) >= 1190
+                                    && bounds.outHeight / (sample * 2) >= 1684) sample *= 2;
+                            android.graphics.BitmapFactory.Options decodeOptions = new android.graphics.BitmapFactory.Options();
+                            decodeOptions.inSampleSize = Math.max(1, sample);
+                            pageBitmap = android.graphics.BitmapFactory.decodeFile(
+                                    pages.get(i).getAbsolutePath(), decodeOptions);
                         }
                         if (pageBitmap == null) {
-                            throw new IllegalStateException("A captured page could not be decoded.");
+                            throw new IllegalStateException("Captured page " + (i + 1) + " could not be decoded.");
                         }
 
                         boolean landscape = pageBitmap.getWidth() > pageBitmap.getHeight();
@@ -487,6 +511,10 @@ public class CaptureService extends Service {
                         "PDF ready: Documents/PageForge/PageForge_" + sessionFolder + ".pdf",
                         false
                 );
+                if ("gallery".equals(getSharedPreferences("pageforge", MODE_PRIVATE)
+                        .getString("capture_photo_storage", "app"))) {
+                    for (File pageFile : pages) { if (pageFile.exists()) pageFile.delete(); }
+                }
             } catch (Throwable error) {
                 // Catch Errors such as OutOfMemoryError as well as ordinary exceptions,
                 // so a failed conversion still leaves a visible diagnostic notification.
