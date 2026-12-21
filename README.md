@@ -8,26 +8,21 @@ PageForge is an Android document workspace for capturing pages you can access, e
 
 ## Download
 
-**Current public release: PageForge 0.3.9**
+**Current public release: PageForge 1.0.0**
 
 Download the signed APK from the [official PageForge Releases page](https://github.com/ABHVIKisAFK/PageForge/releases/latest).
 
-- APK: `PageForge-0.3.9.apk`
-- Checksum: `PageForge-0.3.9.sha256`
-- The APK is built by the repository's signed-release workflow and its APK signature is verified before publication.
-- Install updates from the same official release page. Updates must be signed with the same PageForge release key and have a higher Android version code.
+- APK: `PageForge-1.0.0.apk`
+- Checksum: `PageForge-1.0.0.sha256`
+- The APK is signed and its signature is verified before publication.
 
-The repository may also contain debug APKs in CI artifacts or preview builds. **Those are for development and testing, not the recommended public download.** Use the signed APK attached to the stable GitHub Release.
+Install updates from the same official release page. Updates must be signed with the same PageForge release key and have a higher Android version code.
 
 ### Installation and Play Protect
 
-PageForge is distributed directly as an APK rather than through Google Play. Android may display installation or Play Protect notices for apps installed outside the Play Store. PageForge's release process signs the APK, but signing does not certify an app as harmless or guarantee that Play Protect will approve it.
+PageForge is distributed as an APK outside Google Play, so Play Protect may show a warning or flag the app. Download only from the official Releases page, keep Play Protect enabled and review Android's permission prompts before installing. If Play Protect blocks the APK, do not bypass the block.
 
-- Keep Google Play Protect and Android security protections enabled.
-- Download only from the official Releases page linked above.
-- Review Android's permission prompts and grant only permissions you understand.
-- If Play Protect blocks the APK, do not disable protection or work around the block. Stop installation and report the detection to the maintainer so it can be investigated and, where appropriate, submitted to Google for review.
-- A valid APK signature confirms the APK was signed and has not been altered since signing. It is not a malware scan or a guarantee of safety.
+An APK signature confirms the app's publisher identity and that the signed APK has not been altered. It does not guarantee that an app is harmless or replace a security scan.
 
 ## Features
 
@@ -68,23 +63,7 @@ Do not submit sensitive documents to hosted features unless you are comfortable 
 - PageForge does not bypass DRM, subscriptions, secure-screen protections or other access controls.
 - Only capture or reproduce documents you own or are authorised to use.
 
-## Development
-
-The normal CI/debug APK is intended for development and testing. Public stable APKs are produced by **Actions → PageForge signed Android release**.
-
-Release signing is configured through GitHub Actions secrets. See [Android release signing](android-capture/RELEASE_SIGNING.md). Never commit the keystore, passwords, API keys or other credentials.
-
-To publish an update:
-1. Update `versionName` and increment `versionCode` in `android-capture/app/build.gradle`.
-2. Commit and push the changes to `main`.
-3. Run **Actions → PageForge signed Android release** on `main`.
-4. Confirm the workflow succeeds and the new signed APK and SHA-256 file appear in the GitHub Release.
-
-The workflow reads the version from Gradle, verifies the APK signature and version, and names the release assets accordingly. Keep using the original release keystore for every direct-APK update.
-
 ## Repository
 
 - [Source code](https://github.com/ABHVIKisAFK/PageForge)
 - [Releases](https://github.com/ABHVIKisAFK/PageForge/releases)
-- [Actions](https://github.com/ABHVIKisAFK/PageForge/actions)
-- [Release signing guide](android-capture/RELEASE_SIGNING.md)
