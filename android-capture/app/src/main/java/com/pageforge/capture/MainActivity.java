@@ -207,6 +207,8 @@ public class MainActivity extends Activity {
         appStorage.setText("Keep photos inside PageForge (recommended)");
         appStorage.setTextColor(textColor());
         android.widget.RadioButton galleryStorage=new android.widget.RadioButton(this);
+        appStorage.setId(View.generateViewId());
+        galleryStorage.setId(View.generateViewId());
         galleryStorage.setText("Save photos to the phone gallery");
         galleryStorage.setTextColor(textColor());
         storageChoices.addView(appStorage);
