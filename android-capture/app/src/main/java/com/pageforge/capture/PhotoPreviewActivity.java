@@ -106,8 +106,21 @@ public class PhotoPreviewActivity extends Activity {
         if (newPosition < 0 || newPosition >= photoUris.length) return;
         Uri uri = Uri.parse(photoUris[newPosition]);
         Bitmap bitmap = null;
-        try (InputStream input = openInput(uri)) {
-            if (input != null) bitmap = BitmapFactory.decodeStream(input);
+        try (InputStream boundsStream = openInput(uri)) {
+            if (boundsStream != null) {
+                BitmapFactory.Options bounds = new BitmapFactory.Options();
+                bounds.inJustDecodeBounds = true;
+                BitmapFactory.decodeStream(boundsStream, null, bounds);
+                int maxDimension = Math.max(bounds.outWidth, bounds.outHeight);
+                int sample = 1;
+                while (maxDimension / sample > 2400) sample *= 2;
+                try (InputStream imageStream = openInput(uri)) {
+                    BitmapFactory.Options options = new BitmapFactory.Options();
+                    options.inSampleSize = sample;
+                    options.inPreferredConfig = Bitmap.Config.RGB_565;
+                    bitmap = imageStream == null ? null : BitmapFactory.decodeStream(imageStream, null, options);
+                }
+            }
         } catch (Exception error) {
             Toast.makeText(this, "This photo could not be opened: " + error.getMessage(), Toast.LENGTH_LONG).show();
             return;
@@ -138,8 +151,11 @@ public class PhotoPreviewActivity extends Activity {
         Uri outputUri = null;
         try {
             ContentValues values = new ContentValues();
-            values.put(MediaStore.Images.Media.DISPLAY_NAME, "PageForge_" + System.currentTimeMillis() + ".png");
-            values.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+            String mime = getContentResolver().getType(currentUri);
+            if (mime == null || !mime.startsWith("image/")) mime = "image/png";
+            String extension = "image/jpeg".equals(mime) ? ".jpg" : "image/webp".equals(mime) ? ".webp" : ".png";
+            values.put(MediaStore.Images.Media.DISPLAY_NAME, "PageForge_" + System.currentTimeMillis() + extension);
+            values.put(MediaStore.Images.Media.MIME_TYPE, mime);
             values.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/PageForge/Saved/");
             values.put(MediaStore.Images.Media.IS_PENDING, 1);
             outputUri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
