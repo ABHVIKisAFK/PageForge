@@ -26,7 +26,7 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
     private static final String TAG = "PageForgeAutoScroll";
     private static final String STATUS_CHANNEL = "pageforge_scroll_status";
     private static final int STATUS_NOTIFICATION_ID = 7417;
-    private static final long SWIPE_DURATION_MS = 800;
+    private static final long SWIPE_DURATION_MS = 300;
     private static final long SETTLE_MS = 350;
     // Leave time for the settled page to be captured before the next swipe.
     private static final long NEXT_FLICK_GAP_MS = 1500;
@@ -41,7 +41,7 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
     private int consecutiveNoScrolls;
 
     private final Runnable scrollRunnable = this::dispatchOrientedSwipe;
-    private final Runnable settleRunnable = this::checkScrollSettled;
+    private final Runnable settleRunnable = this::finishSwipeCycle;
 
     @Override
     protected void onServiceConnected() {
@@ -63,12 +63,9 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
         return true;
     }
 
-    /** Called only after the requested post-scroll frame has been saved or skipped as identical. */
+    /** Capture completion never controls the automatic horizontal scroll loop. */
     public static void onPageCaptured() {
-        AutoScrollAccessibilityService service = instance;
-        if (service == null || !service.scrolling) return;
-        service.handler.removeCallbacks(service.scrollRunnable);
-        service.handler.postDelayed(service.scrollRunnable, NEXT_FLICK_GAP_MS);
+        // Intentionally empty: the swipe loop runs on its own timer.
     }
 
     public static void stopAutoScroll() {
@@ -118,47 +115,32 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
             @Override
             public void onCompleted(GestureDescription description) {
                 gestureInFlight = false;
-                Log.i(TAG, "Gesture completed; waiting for scroll movement to settle.");
+                Log.i(TAG, "Horizontal right-to-left swipe completed.");
                 handler.postDelayed(settleRunnable, SETTLE_MS);
             }
 
             @Override
             public void onCancelled(GestureDescription description) {
                 gestureInFlight = false;
-                Log.w(TAG, "Scroll gesture cancelled; retrying.");
+                Log.w(TAG, "Horizontal swipe cancelled; retrying.");
                 scheduleRetry();
             }
         }, handler);
 
-        Log.i(TAG, "dispatchGesture accepted=" + accepted + ", rotation=" + rotation
-                + ", axis=horizontal, intervalMs=" + NEXT_FLICK_GAP_MS);
+        Log.i(TAG, "dispatchGesture accepted=" + accepted
+                + ", axis=horizontal-right-to-left, intervalMs=" + NEXT_FLICK_GAP_MS);
         if (!accepted) {
             gestureInFlight = false;
             scheduleRetry();
         }
     }
 
-    private void checkScrollSettled() {
+    private void finishSwipeCycle() {
         if (!scrolling || gestureInFlight) return;
         checkingScroll = false;
-        if (scrollEventSeen) {
-            long quietFor = SystemClock.uptimeMillis() - lastScrollEventAt;
-            if (quietFor < SETTLE_MS) {
-                handler.postDelayed(settleRunnable, SETTLE_MS - quietFor);
-                return;
-            }
-            consecutiveNoScrolls = 0;
-            Log.i(TAG, "Scroll event detected and view settled.");
-        } else {
-            // Several PDF/document viewers accept injected gestures but do not emit
-            // TYPE_VIEW_SCROLLED. Do not pause automation solely because that event is absent.
-            consecutiveNoScrolls++;
-            Log.w(TAG, "No TYPE_VIEW_SCROLLED event (" + consecutiveNoScrolls
-                    + "); requesting a frame anyway so CaptureService can detect movement.");
-        }
-        // Capture after every completed swipe. CaptureService decides whether the frame
-        // changed; duplicate frames are used to detect a viewer that did not move.
+        // Ask for a frame, then continue swiping regardless of capture callback timing.
         CaptureService.requestPageCapture();
+        handler.postDelayed(scrollRunnable, NEXT_FLICK_GAP_MS);
     }
 
     private void scheduleRetry() {
