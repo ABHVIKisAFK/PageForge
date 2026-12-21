@@ -135,6 +135,7 @@ public class MainActivity extends Activity {
         authorizationCheck.setButtonTintList(ColorStateList.valueOf(ACCENT));
         c.addView(authorizationCheck);
         content.addView(c,params(0,14));
+        addCard("REQUIRED: BACKGROUND BATTERY ACCESS","For reliable capture on Vivo phones, set PageForge battery usage to Unrestricted / Allow background activity and enable Autostart if available. If battery restrictions remain on, Vivo may stop PageForge in the background and automatic scrolling or capture can fail. Other PageForge tools remain available.","Open PageForge app settings",()->openBatterySettings());
         addCard("AUTO-SCROLL ACCESS","Enable PageForge's accessibility service for automatic scrolling.","Accessibility settings",()->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         addCard("FLOATING CONTROLS","Enable the extraction controls after confirming permission.","Enable extraction tool",()->enablePill());
         addCard("STOP CAPTURE AND REMOVE PILL","Stop any active capture and remove the floating PageForge control from the screen.","Stop and remove pill",()->stopCaptureAndRemovePill());
@@ -224,6 +225,7 @@ public class MainActivity extends Activity {
             getSharedPreferences("pageforge",MODE_PRIVATE).edit().putBoolean("dark_mode",false).putFloat("font_scale",1.0f).putString("font_family","hubhead").remove("custom_app_font_path").remove("custom_app_font_name").apply();
             recreate();
         });
+        addCard("BACKGROUND BATTERY ACCESS","Recommended for reliable automatic scrolling and capture. Set PageForge to Unrestricted / Allow background activity and enable Autostart if your phone provides it. Battery restrictions can cause Vivo to stop the service in the background.","Open PageForge app settings",()->openBatterySettings());
         addCard("ACCESSIBILITY","Enable or disable the auto-scroll service in Android settings.","Accessibility settings",()->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         addCard("DISPLAY OVER OTHER APPS","Required for the floating capture controls.","Overlay permission",()->{
             Intent i=new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:"+getPackageName()));
@@ -310,6 +312,12 @@ public class MainActivity extends Activity {
         } catch(Exception error) {
             Toast.makeText(this,"Could not import font: "+error.getMessage(),Toast.LENGTH_LONG).show();
         }
+    }
+
+    private void openBatterySettings() {
+        Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:" + getPackageName()));
+        startActivity(intent);
     }
 
     private void stopCaptureAndRemovePill() {
