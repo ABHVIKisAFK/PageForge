@@ -1,48 +1,45 @@
 # PageForge Android release signing
 
-The regular CI APK is a debug build for development and testing. The public download is a signed release APK. Do not disable Play Protect to install it.
+PageForge publishes a signed Android APK for public installation. Debug APKs produced by ordinary CI jobs are for development and testing only; use the signed APK attached to a stable GitHub Release.
 
-For a stable release identity, create one private Android signing key and keep it safe. The same key must be used for every future direct-APK update. If it is lost, Android will not accept an update signed with a different key. Never commit the keystore or share its passwords in chat.
+## Signing key
 
-## Create the signing key
+A single private Android signing key establishes the update identity for direct APK distribution. The same key must be used for every future update. If the key is lost or replaced, Android will not accept a normally installed copy as an update signed by the original key.
 
-Use a trusted computer with Java's `keytool` installed. A parent/guardian can help manage the publishing account and private key.
+- Keep an encrypted offline backup of the `.jks` keystore.
+- Never commit the keystore or share it in issues, chat, logs or workflow files.
+- Do not expose keystore passwords or private signing material.
+- Restrict access to the GitHub repository's Actions secrets.
 
-~~~bash
-keytool -genkeypair -v \
-  -keystore pageforge-release.jks \
-  -alias pageforge \
-  -keyalg RSA -keysize 2048 -validity 10000
-~~~
+## GitHub Actions secrets
 
-Choose a strong, unique keystore password and key password. Keep an encrypted offline backup of the `.jks` file. Do not upload it to the repository.
+Add these repository secrets under **Settings → Secrets and variables → Actions**:
 
-Create a Base64 copy for GitHub Actions:
-
-- Linux: `base64 -w 0 pageforge-release.jks`
-- macOS: `base64 pageforge-release.jks | tr -d '\\n'`
-
-Add these repository Actions secrets under **Settings → Secrets and variables → Actions**:
-
-- `ANDROID_KEYSTORE_BASE64`: the complete Base64 output
+- `ANDROID_KEYSTORE_BASE64`: Base64-encoded keystore file
 - `ANDROID_KEYSTORE_PASSWORD`: keystore password
-- `ANDROID_KEY_ALIAS`: `pageforge` (or the alias you chose)
-- `ANDROID_KEY_PASSWORD`: key password
+- `ANDROID_KEY_ALIAS`: alias stored in the keystore
+- `ANDROID_KEY_PASSWORD`: private key password
 
-Do not paste these values into an issue, chat, workflow file or commit.
+The release workflow checks that all four secrets exist, restores the keystore in the runner's temporary directory, builds the release APK and verifies the APK signature before publishing.
 
-## Build
+## Publish a release
 
-Open **Actions → PageForge signed Android release → Run workflow**. A successful run publishes a GitHub Release containing:
+1. Update `versionName` and increment `versionCode` in `android-capture/app/build.gradle`.
+2. Push the change to `main`.
+3. Open **Actions → PageForge signed Android release** and select **Run workflow** on `main`.
+4. Confirm the run succeeds.
+5. Check the GitHub Release for the versioned APK and matching SHA-256 checksum.
 
-- `PageForge-0.3.9.apk`: signed APK users install directly on Android
-- `PageForge-0.3.9.sha256`: SHA-256 checksum for the APK
+The workflow derives the release tag, release title, APK filename and checksum filename from the Gradle version. It rejects a version whose tag already exists rather than silently replacing a published release.
 
-The workflow verifies the APK signature and version before publishing. PageForge is distributed directly from this repository; no Play Store bundle is built.
+## Verify the published APK
 
-## Important Play Protect notes
+The workflow runs Android's `apksigner verify` and checks the APK's version before publication. Users can compare the downloaded APK's SHA-256 hash with the checksum file attached to the same release to detect corruption or a changed download.
 
-A stable release signature is better than a debug signature, but it does **not** guarantee that Play Protect will stop showing a warning. Google evaluates app reputation, distribution source, permissions and behaviour as well as signing identity. Never remove required security prompts, hide permissions, or instruct users to turn off Play Protect.
+A valid signature and matching checksum do not prove that an app is free of vulnerabilities or malware. They establish package integrity and signing identity only.
 
+## Play Protect
 
-PageForge needs its overlay, accessibility and screen-capture capabilities for the user-initiated floating capture and scrolling features. Those permissions are disclosed in the app documentation and should remain transparent. Remove a permission only if the corresponding feature is also redesigned and tested without it.
+A release signature does not guarantee that Google Play Protect will classify an APK as safe. Google may consider distribution source, app behaviour, permissions and reputation. Never tell users to disable Play Protect or bypass a security block. Investigate detections and use Google's review process where appropriate.
+
+PageForge's overlay, Accessibility and screen-capture capabilities support its user-initiated capture and scrolling features. Keep their purpose clear to users. Remove a permission only if the corresponding feature is redesigned and tested without it.
