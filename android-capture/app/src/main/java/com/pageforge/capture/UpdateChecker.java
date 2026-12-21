@@ -154,7 +154,7 @@ public final class UpdateChecker {
                 String path = cursor.getString(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI));
                 Uri local = Uri.parse(path);
                 File file = new File(local.getPath());
-                prefs.edit().remove(KEY_DOWNLOAD_ID).putString(KEY_PENDING_PATH, file.getAbsolutePath()).apply();
+                prefs.edit().putString(KEY_PENDING_PATH, file.getAbsolutePath()).apply();
                 if (Build.VERSION.SDK_INT < 26 || activity.getPackageManager().canRequestPackageInstalls()) install(activity, file);
                 else new AlertDialog.Builder(activity)
                     .setTitle("Allow PageForge updates")
