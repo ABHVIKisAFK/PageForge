@@ -8,7 +8,7 @@ PageForge is an Android document workspace for capturing pages you can access, e
 
 ## Download
 
-**Current public release: PageForge 1.0.1**
+
 
 Download the signed APK from the [official PageForge Releases page](https://github.com/ABHVIKisAFK/PageForge/releases/latest).
 
