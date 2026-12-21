@@ -1,76 +1,90 @@
-> ⚠️ **PLAY PROTECT NOTICE**
-> 
-> PageForge is currently distributed as a preview APK and may trigger a Google Play Protect warning or installation block. A warning. If installation is blocked,disable Play Protect and install the app once again and if install succeeded turn back on Play Protect. [PageForge Releases](https://github.com/ABHVIKisAFK/PageForge/releases) 
->
-> 
-
 # PageForge
 
 <p align="center">
   <img src="assets/pageforge-logo.jpg" alt="PageForge logo" width="640" />
 </p>
 
-PageForge is a document workspace that turns pages, PDFs and images into text you can search, edit, organise and understand.
+PageForge is an Android document workspace for capturing pages you can access, extracting text with OCR, rebuilding readable documents, managing PDFs and asking questions about document content.
 
-It brings document capture, text recognition, document reconstruction, PDF reading and AI-assisted reading together in one app.
+## Download
 
-## Install PageForge
+**Current public release: PageForge 0.3.9**
 
-**Temporary preview build (unsigned debug APK):** [PageForge Preview Releases](https://github.com/ABHVIKisAFK/PageForge/releases).
+Download the signed APK from the [official PageForge Releases page](https://github.com/ABHVIKisAFK/PageForge/releases/latest).
 
-The preview release will contain the APK and its SHA-256 checksum. GitHub also automatically provides source-code ZIP and TAR.GZ archives for the release tag. This is a development build, not the signed public release. It may trigger Android or Play Protect warnings, and it may not install over a copy signed with a different key. Do not disable Play Protect or bypass a security block.
+- APK: `PageForge-0.3.9.apk`
+- Checksum: `PageForge-0.3.9.sha256`
+- The APK is built by the repository's signed-release workflow and its APK signature is verified before publication.
+- Install updates from the same official release page. Updates must be signed with the same PageForge release key and have a higher Android version code.
 
-**The signed public APK will be published here:** [PageForge Releases](https://github.com/ABHVIKisAFK/PageForge/releases/latest). After release signing is configured, the signed build will replace the preview as the recommended download.
+The repository may also contain debug APKs in CI artifacts or preview builds. **Those are for development and testing, not the recommended public download.** Use the signed APK attached to the stable GitHub Release.
 
-To prepare the signed release, configure the four Android signing secrets described in [the release signing guide](android-capture/RELEASE_SIGNING.md), then run **Actions → PageForge signed Android release**.
+### Installation and Play Protect
 
-## What PageForge can do
+PageForge is distributed directly as an APK rather than through Google Play. Android may display installation or Play Protect notices for apps installed outside the Play Store. PageForge's release process signs the APK, but signing does not certify an app as harmless or guarantee that Play Protect will approve it.
+
+- Keep Google Play Protect and Android security protections enabled.
+- Download only from the official Releases page linked above.
+- Review Android's permission prompts and grant only permissions you understand.
+- If Play Protect blocks the APK, do not disable protection or work around the block. Stop installation and report the detection to the maintainer so it can be investigated and, where appropriate, submitted to Google for review.
+- A valid APK signature confirms the APK was signed and has not been altered since signing. It is not a malware scan or a guarantee of safety.
+
+## Features
 
 ### Capture pages
-Capture pages from a document viewer you can access normally. PageForge provides floating Extract and Stop controls, can assist with scrolling, avoids saving identical frames and combines captured pages into a PDF.
+Capture pages from a document viewer you can access normally. Floating Extract and Stop controls assist the user-initiated capture workflow, help with scrolling, avoid saving identical frames and combine captured pages into a PDF.
 
 ### Extract text with OCR
-Import PDFs or images and recognise their text. PageForge can use on-device recognition or its hosted OCR service when an internet connection is available. OCR progress can be recovered after interruptions, and extracted text can be reviewed before export.
+Import PDFs or images and recognise their text. PageForge supports on-device recognition and hosted OCR when an internet connection is available. OCR progress can be recovered after interruptions, and extracted text can be reviewed before export.
 
 ### Rebuild documents
-Turn recognised text into a cleaner, more readable document. Review the result, adjust supported formatting and export it as a PDF or text file. Custom TTF and OTF fonts are supported in the reconstruction experience.
+Turn recognised text into a cleaner, more readable document. Review the result, adjust supported formatting and export it as a PDF or text file. Custom TTF and OTF fonts are supported.
 
 ### Read and manage documents
-Open saved PDFs in the built-in viewer, browse PageForge files, and access captured pages and generated documents. Supported files can also be shared from the app.
+Open saved PDFs in the built-in viewer, browse PageForge files and share supported documents from the app.
 
-### Understand documents with AI
-Ask the AI Reader questions about an imported PDF or extracted text. It uses relevant document content to help answer questions. This feature requires an internet connection and sends the selected content to PageForge's hosted AI service.
+### AI Reader
+Ask questions about an imported PDF or extracted text. The AI Reader uses relevant document content to help answer questions. It requires an internet connection and sends the selected content to PageForge's hosted AI service.
 
-### Make the app yours
+### Personalise the app
 Choose light or dark appearance, adjust text size and use supported custom fonts.
-
-## Play Protect and installation notice
-
-PageForge is an independently developed Android app distributed directly as an APK from this repository. Because it is sideloaded and uses Android's screen-capture, overlay and optional Accessibility capabilities for its document-capture workflow, Android or Google Play Protect may show security warnings or block installation. A warning is not proof by itself that an app contains malware, but it must be taken seriously and this notice is not a safety certification.
-
-PageForge's Accessibility Service is used for user-initiated scrolling assistance. Its configuration does not request access to window content; it observes scroll events to detect when a page has settled and sends scroll gestures. Screen capture is separately started by the user through Android's system permission flow.
-
-- Keep Google Play Protect enabled. Do not disable device protections to install PageForge.
-- Download only from the [official PageForge Releases page](https://github.com/ABHVIKisAFK/PageForge/releases/latest).
-- Check the SHA-256 checksum published with each release to detect download corruption or tampering.
-- Review Android's permission prompts and install only if you understand and accept the requested access.
-- If Play Protect blocks an installation, do not try to bypass the block. The maintainer should investigate the detection and request Google's review if it appears to be a false positive.
-
-The maintainer cannot guarantee that Play Protect will classify every build as safe. The warning must be resolved through Google's review process or by changing the app's permission design, not by hiding the warning.
 
 ## Privacy and security
 
-PageForge keeps imported files and generated documents on your device by default. Basic on-device text recognition is available without relying on hosted services. Hosted OCR and the AI Reader require an internet connection.
+- Imported files and generated documents are stored on your device by default.
+- Basic on-device OCR can run without sending document content to a hosted OCR service.
+- Hosted OCR and AI Reader features send the relevant document content to the configured PageForge service for processing.
+- Screen capture is started through Android's system permission flow. Floating capture and scrolling assistance require the relevant overlay and Accessibility capabilities.
+- The Accessibility Service supports user-initiated scrolling assistance. Its configuration does not request access to window content; it observes scroll events to detect when a page has settled and sends scroll gestures.
 
-When a feature uses hosted OCR or AI, relevant document content is sent to the configured PageForge service for processing. Do not submit sensitive documents unless you are comfortable with that processing. Never share signing keys, passwords or service credentials.
+Do not submit sensitive documents to hosted features unless you are comfortable with that processing. For details about data handling, review the in-app disclosures and the service configuration before use.
 
-PageForge uses Android's system permission prompts for screen capture and requires the relevant overlay and accessibility capabilities for its user-initiated floating capture and scrolling features. These permissions are disclosed in the app documentation. 
+## Limitations and responsible use
 
-## Important limitations
-
-- OCR accuracy depends on image quality, language, handwriting and page layout. Always review important results.
+- OCR accuracy varies with image quality, language, handwriting and page layout. Review important results.
 - Complex tables and handwriting may need manual correction.
 - Large or high-resolution documents can take longer and use significant storage.
 - Secure or protected screens cannot be captured.
 - PageForge does not bypass DRM, subscriptions, secure-screen protections or other access controls.
 - Only capture or reproduce documents you own or are authorised to use.
+
+## Development
+
+The normal CI/debug APK is intended for development and testing. Public stable APKs are produced by **Actions → PageForge signed Android release**.
+
+Release signing is configured through GitHub Actions secrets. See [Android release signing](android-capture/RELEASE_SIGNING.md). Never commit the keystore, passwords, API keys or other credentials.
+
+To publish an update:
+1. Update `versionName` and increment `versionCode` in `android-capture/app/build.gradle`.
+2. Commit and push the changes to `main`.
+3. Run **Actions → PageForge signed Android release** on `main`.
+4. Confirm the workflow succeeds and the new signed APK and SHA-256 file appear in the GitHub Release.
+
+The workflow reads the version from Gradle, verifies the APK signature and version, and names the release assets accordingly. Keep using the original release keystore for every direct-APK update.
+
+## Repository
+
+- [Source code](https://github.com/ABHVIKisAFK/PageForge)
+- [Releases](https://github.com/ABHVIKisAFK/PageForge/releases)
+- [Actions](https://github.com/ABHVIKisAFK/PageForge/actions)
+- [Release signing guide](android-capture/RELEASE_SIGNING.md)
