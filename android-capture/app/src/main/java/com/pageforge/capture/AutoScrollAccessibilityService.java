@@ -27,7 +27,7 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
     private static final String STATUS_CHANNEL = "pageforge_scroll_status";
     private static final int STATUS_NOTIFICATION_ID = 7417;
     private static final long SWIPE_DURATION_MS = 220;
-    private static final long SETTLE_MS = 450;
+    private static final long SETTLE_MS = 1000;
     // Leave time for the settled page to be captured before the next swipe.
     private static final long NEXT_FLICK_GAP_MS = 2000;
     private static volatile AutoScrollAccessibilityService instance;
