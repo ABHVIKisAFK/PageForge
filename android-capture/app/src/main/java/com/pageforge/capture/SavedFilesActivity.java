@@ -2,12 +2,14 @@ package com.pageforge.capture;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.ContentValues;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Environment;
 import android.provider.MediaStore;
 import android.view.Gravity;
 import android.view.View;
@@ -18,6 +20,9 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import java.text.DateFormat;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -128,6 +133,7 @@ public class SavedFilesActivity extends Activity {
         photos=query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
                 MediaStore.Images.Media.MIME_TYPE+" LIKE ? AND "+MediaStore.MediaColumns.RELATIVE_PATH+" LIKE ?",
                 new String[]{"image/%","Pictures/PageForge/%"});
+        addPrivatePhotos(new File(getFilesDir(), "captures"));
         texts=query(MediaStore.Files.getContentUri("external"),
                 MediaStore.MediaColumns.MIME_TYPE+"=? AND "+MediaStore.MediaColumns.RELATIVE_PATH+" LIKE ?",
                 new String[]{"text/plain","Documents/PageForge/%"});
@@ -189,13 +195,14 @@ public class SavedFilesActivity extends Activity {
         box.addView(text(meta,11,mutedColor(),false),mp);
         LinearLayout actions=new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL); actions.setGravity(Gravity.END);
-        Button open=actionButton("Open"), share=actionButton("Share");
+        Button open=actionButton("Open");
+        Button share=actionButton(e.file!=null?"Save to Gallery":"Share");
         LinearLayout.LayoutParams ap=wrap(); ap.leftMargin=dp(8); actions.addView(open,ap);
         LinearLayout.LayoutParams shp=wrap(); shp.leftMargin=dp(8); actions.addView(share,shp);
         LinearLayout.LayoutParams actp=wrap(); actp.topMargin=dp(10);
         box.addView(actions,actp);
         open.setOnClickListener(v->openFile(e));
-        share.setOnClickListener(v->shareFile(e));
+        share.setOnClickListener(v->{ if(e.file!=null) savePrivatePhoto(e); else shareFile(e); });
         LinearLayout.LayoutParams bp=wrap(); bp.bottomMargin=dp(10);
         fileList.addView(box,bp);
     }
@@ -207,6 +214,12 @@ public class SavedFilesActivity extends Activity {
         return lower.endsWith(".jpg") || lower.endsWith(".jpeg") ? "image/jpeg" : "image/png";
     }
     private void openFile(Entry e) {
+        if(e.file!=null) {
+            Intent preview=new Intent(this,PhotoPreviewActivity.class);
+            preview.putExtra(PhotoPreviewActivity.EXTRA_FILE_PATH,e.file.getAbsolutePath());
+            startActivity(preview);
+            return;
+        }
         Intent i=new Intent(Intent.ACTION_VIEW); i.setDataAndType(e.uri,mime(e));
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         try { startActivity(i); }
@@ -249,8 +262,49 @@ public class SavedFilesActivity extends Activity {
         return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT);
     }
     private int dp(int value) { return Math.round(value*getResources().getDisplayMetrics().density); }
+    private void addPrivatePhotos(File directory) {
+        if(directory==null || !directory.exists()) return;
+        File[] children=directory.listFiles();
+        if(children==null) return;
+        for(File child:children) {
+            if(child.isDirectory()) addPrivatePhotos(child);
+            else if(child.isFile() && child.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".png")) {
+                photos.add(new Entry(child,child.getName(),child.length(),child.lastModified()/1000L));
+            }
+        }
+    }
+
+    private void savePrivatePhoto(Entry entry) {
+        if(entry.file==null || !entry.file.exists()) return;
+        Uri outputUri=null;
+        try {
+            ContentValues values=new ContentValues();
+            values.put(MediaStore.Images.Media.DISPLAY_NAME,entry.name);
+            values.put(MediaStore.Images.Media.MIME_TYPE,"image/png");
+            values.put(MediaStore.Images.Media.RELATIVE_PATH,Environment.DIRECTORY_PICTURES+"/PageForge/Saved/");
+            values.put(MediaStore.Images.Media.IS_PENDING,1);
+            outputUri=getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values);
+            if(outputUri==null) throw new IllegalStateException("Gallery destination could not be created.");
+            try(FileInputStream input=new FileInputStream(entry.file);
+                OutputStream output=getContentResolver().openOutputStream(outputUri,"w")) {
+                if(output==null) throw new IllegalStateException("Gallery destination could not be opened.");
+                byte[] buffer=new byte[32768]; int count;
+                while((count=input.read(buffer))!=-1) output.write(buffer,0,count);
+                output.flush();
+            }
+            ContentValues ready=new ContentValues();
+            ready.put(MediaStore.Images.Media.IS_PENDING,0);
+            getContentResolver().update(outputUri,ready,null,null);
+            Toast.makeText(this,"Photo saved to your gallery.",Toast.LENGTH_SHORT).show();
+        } catch(Exception error) {
+            if(outputUri!=null) getContentResolver().delete(outputUri,null,null);
+            Toast.makeText(this,"Could not save photo: "+error.getMessage(),Toast.LENGTH_LONG).show();
+        }
+    }
+
     private static class Entry {
-        final Uri uri; final String name; final long size,date;
-        Entry(Uri u,String n,long s,long d) { uri=u; name=n; size=s; date=d; }
+        final Uri uri; final File file; final String name; final long size,date;
+        Entry(Uri u,String n,long s,long d) { uri=u; file=null; name=n; size=s; date=d; }
+        Entry(File f,String n,long s,long d) { uri=null; file=f; name=n; size=s; date=d; }
     }
 }
