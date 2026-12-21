@@ -30,14 +30,30 @@ jobs:
         with:
           packages: "platforms;android-35 build-tools;35.0.0"
 
-      - name: Verify release version
+      - name: Read and validate release version
         shell: bash
         run: |
           set -euo pipefail
-          APP_VERSION="$(sed -nE 's/.*versionName "([^"]+)".*/\1/p' android-capture/app/build.gradle)"
-          APP_CODE="$(sed -nE 's/.*versionCode ([0-9]+).*/\1/p' android-capture/app/build.gradle)"
-          test "$APP_VERSION" = "0.3.9" || { echo "Unexpected app version: $APP_VERSION"; exit 1; }
-          test "$APP_CODE" = "20" || { echo "Unexpected version code: $APP_CODE"; exit 1; }
+          APP_VERSION="$(sed -nE 's/.*versionName "([^"]+)".*/\1/p' android-capture/app/build.gradle | head -n1)"
+          APP_CODE="$(sed -nE 's/.*versionCode ([0-9]+).*/\1/p' android-capture/app/build.gradle | head -n1)"
+          if [[ ! "$APP_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]; then
+            echo "Invalid or missing versionName: $APP_VERSION"
+            exit 1
+          fi
+          if [[ ! "$APP_CODE" =~ ^[1-9][0-9]*$ ]]; then
+            echo "Invalid or missing versionCode: $APP_CODE"
+            exit 1
+          fi
+          TAG="v$APP_VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists. Increment versionName and versionCode before publishing."
+            exit 1
+          fi
+          echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
+          echo "APP_CODE=$APP_CODE" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Check release-signing secrets
         shell: bash
@@ -86,19 +102,21 @@ jobs:
           unzip -t "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
-          printf '%s\n' "$BADGING" | grep -F "versionName='0.3.9'" >/dev/null
-          cp "$APK" PageForge-0.3.9.apk
-          sha256sum PageForge-0.3.9.apk > PageForge-0.3.9.sha256
+          printf '%s\n' "$BADGING" | grep -F "versionName='$APP_VERSION'" >/dev/null
+          printf '%s\n' "$BADGING" | grep -F "versionCode='$APP_CODE'" >/dev/null
+          cp "$APK" "PageForge-$APP_VERSION.apk"
+          sha256sum "PageForge-$APP_VERSION.apk" > "PageForge-$APP_VERSION.sha256"
 
       - name: Publish installable release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.3.9
-          name: PageForge 0.3.9
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: PageForge ${{ env.APP_VERSION }}
           target_commitish: ${{ github.sha }}
           generate_release_notes: true
           draft: false
           prerelease: false
+          fail_on_unmatched_files: true
           files: |
-            PageForge-0.3.9.apk
-            PageForge-0.3.9.sha256
+            PageForge-${{ env.APP_VERSION }}.apk
+            PageForge-${{ env.APP_VERSION }}.sha256
