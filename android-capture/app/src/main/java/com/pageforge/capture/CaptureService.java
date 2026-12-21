@@ -76,6 +76,15 @@ public class CaptureService extends Service {
     private volatile boolean captureRequested = false;
     private int autoScrollStartAttempts;
     private final Runnable autoScrollStartRunnable = this::tryStartAutoScroll;
+    // Capture requests run on their own timer and never control the accessibility swipe loop.
+    private final Runnable periodicCaptureRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (stopping || projection == null || captureHandler == null) return;
+            requestPageCapture();
+            captureHandler.postDelayed(this, 1800);
+        }
+    };
     // ImageReader callbacks are not guaranteed to arrive after a request when the
     // mirrored display is visually idle. Poll the latest buffer while a capture is pending.
     private final Runnable captureRetryRunnable = () -> {
@@ -207,8 +216,9 @@ public class CaptureService extends Service {
             throw new IllegalStateException("Android did not create the virtual display.");
         }
         Log.i(TAG, "Virtual display created; surface=" + imageReader.getSurface());
-        // Request exactly one initial frame after the projection has begun delivering images.
-        captureHandler.postDelayed(CaptureService::requestPageCapture, 1900);
+        // Start capture and auto-scroll independently after projection startup.
+        captureHandler.postDelayed(periodicCaptureRunnable, 1900);
+        captureHandler.postDelayed(autoScrollStartRunnable, 1900);
         updateNotification();
     }
 
@@ -282,13 +292,8 @@ public class CaptureService extends Service {
                     captureRequested = false;
                     Log.i(TAG, "Saved PNG #" + nextNumber + " at " + savedFile.getAbsolutePath());
                     updateNotification();
-                    if (nextNumber == 1) {
-                        // Do not begin auto-scroll until the initial screen has actually been saved.
-                        captureHandler.postDelayed(autoScrollStartRunnable, 500);
-                    } else {
-                        // The next swipe is scheduled only after this post-scroll frame is saved.
-                        AutoScrollAccessibilityService.onPageCaptured();
-                    }
+                    // Capturing a page never starts, pauses, or schedules scrolling.
+                    AutoScrollAccessibilityService.onPageCaptured();
                 } else {
                     Log.e(TAG, "saveBitmap returned null for frame #" + nextNumber + "; retrying.");
                     scheduleCaptureRetry(reader);
@@ -621,6 +626,7 @@ public class CaptureService extends Service {
     private void stopCapture() {
         if (captureHandler != null) {
             captureHandler.removeCallbacks(autoScrollStartRunnable);
+            captureHandler.removeCallbacks(periodicCaptureRunnable);
             captureHandler.removeCallbacks(captureRetryRunnable);
         }
         AutoScrollAccessibilityService.stopAutoScroll();
