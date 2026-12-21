@@ -8,20 +8,19 @@ PageForge is an Android document workspace for capturing pages you can access, e
 
 ## Download
 
-**Current public release: PageForge 1.0.0**
+**Current public release: PageForge 1.0.1**
 
 Download the signed APK from the [official PageForge Releases page](https://github.com/ABHVIKisAFK/PageForge/releases/latest).
 
-- APK: `PageForge-1.0.0.apk`
-- Checksum: `PageForge-1.0.0.sha256`
+- APK: latest signed release APK
+- Checksum: accompanying SHA-256 checksum file
 - The APK is signed and its signature is verified before publication.
 
 Install updates from the same official release page. Updates must be signed with the same PageForge release key and have a higher Android version code.
 
 ### Installation and Play Protect
 
-PageForge is distributed as an APK outside Google Play, so Play Protect may show a warning or flag the app. Download only from the official Releases page. If Play Protect blocks the APK, turn off Play Protect and install it and when done installing turn it back on again.
-
+PageForge is distributed as an APK outside Google Play, so Play Protect may show a warning or flag the app. Download only from the official Releases page. Keep Play Protect enabled and do not bypass a security block. If you believe a warning is incorrect, review Google's Play Protect information before proceeding.
 
 ## Features
 
