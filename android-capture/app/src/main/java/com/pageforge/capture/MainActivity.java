@@ -93,6 +93,7 @@ public class MainActivity extends Activity {
             case 3: buildAi(); break;
             case 4: buildSettings(); break;
             case 5: buildFiles(); break;
+            case 6: buildPhotoPdf(); break;
         }
         buildNav();
     }
@@ -120,6 +121,7 @@ public class MainActivity extends Activity {
         addBody("Choose one of the three main tools.");
         addCard("OCR", "Recognise text from a PDF or image, then export it as PDF or TXT.", "Open OCR", () -> startActivity(new Intent(this,OcrActivity.class)));
         addCard("EXTRACTION VIA PILL", "Use the floating extraction controls with a document viewer you can access normally.", "Open extraction", () -> showTab(1));
+        addCard("PHOTOS TO PDF", "Combine photos from your phone or captured PageForge pages into a single PDF.", "Open Photos to PDF", () -> showTab(6));
         addCard("VIEWER", "Browse and open your saved PDFs, text documents and captured pages.", "Open Viewer", () -> startActivity(new Intent(this,SavedFilesActivity.class)));
     }
 
@@ -166,7 +168,7 @@ public class MainActivity extends Activity {
         addCard("NO VIEWER REQUIRED","This workflow works independently from viewer capture and its scrolling permissions.","Open converter",()->startActivity(new Intent(this,PdfSnapPageActivity.class)));
     }
 
-    private void buildFiles() {
+    private void buildPhotoPdf() {\n        addEyebrow("WORKSPACE  /  PHOTO TO PDF");\n        addTitle("Make a PDF from photos.");\n        addBody("Combine multiple images into one PDF. Choose photos from your device or select extracted pages saved privately by PageForge.");\n        addCard("PHOTO TO PDF", "Select multiple images, keep their chosen order, and export one PDF into the PageForge Viewer library.", "Choose photos", () -> startActivity(new Intent(this,PhotoToPdfActivity.class)));\n        addCard("EXTRACTED PAGE PDF", "Turn the captured photos stored inside PageForge into a PDF without first saving them to your phone Gallery.", "Convert captured photos", () -> startActivity(new Intent(this,PhotoToPdfActivity.class)));\n    }\n\n    private void buildFiles() {
         addEyebrow("WORKSPACE  /  LIBRARY");
         addTitle("Viewer");
         addBody("Open saved PDFs, exported text files and captured pages.");
