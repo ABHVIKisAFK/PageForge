@@ -17,18 +17,18 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import java.io.File;
-import java.io.FileInputStream;
+import java.io.InputStream;
 import java.io.OutputStream;
 
 public class PhotoPreviewActivity extends Activity {
     public static final String EXTRA_FILE_PATH = "photo_file_path";
     public static final String EXTRA_FILE_PATHS = "photo_file_paths";
     public static final String EXTRA_POSITION = "photo_position";
+    public static final String EXTRA_PHOTO_URIS = "photo_uris";
 
-    private String[] photoPaths;
+    private String[] photoUris;
     private int position;
-    private File photoFile;
+    private Uri currentUri;
     private ImageView image;
     private TextView title;
     private Button previous;
@@ -40,14 +40,18 @@ public class PhotoPreviewActivity extends Activity {
         getWindow().setStatusBarColor(PageForgeStyle.background(this));
         getWindow().setNavigationBarColor(PageForgeStyle.background(this));
 
-        photoPaths = getIntent().getStringArrayExtra(EXTRA_FILE_PATHS);
-        if (photoPaths == null || photoPaths.length == 0) {
-            String singlePath = getIntent().getStringExtra(EXTRA_FILE_PATH);
-            if (singlePath == null) { finish(); return; }
-            photoPaths = new String[]{singlePath};
+        photoUris = getIntent().getStringArrayExtra(EXTRA_PHOTO_URIS);
+        if (photoUris == null || photoUris.length == 0) {
+            String[] paths = getIntent().getStringArrayExtra(EXTRA_FILE_PATHS);
+            if (paths == null || paths.length == 0) {
+                String path = getIntent().getStringExtra(EXTRA_FILE_PATH);
+                if (path == null) { finish(); return; }
+                paths = new String[]{path};
+            }
+            photoUris = new String[paths.length];
+            for (int i = 0; i < paths.length; i++) photoUris[i] = Uri.fromFile(new java.io.File(paths[i])).toString();
         }
-        position = Math.max(0, Math.min(
-                getIntent().getIntExtra(EXTRA_POSITION, 0), photoPaths.length - 1));
+        position = Math.max(0, Math.min(getIntent().getIntExtra(EXTRA_POSITION, 0), photoUris.length - 1));
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -57,10 +61,8 @@ public class PhotoPreviewActivity extends Activity {
         LinearLayout toolbar = new LinearLayout(this);
         toolbar.setGravity(Gravity.CENTER_VERTICAL);
         toolbar.setOrientation(LinearLayout.HORIZONTAL);
-
         previous = arrowButton("‹");
         toolbar.addView(previous, new LinearLayout.LayoutParams(dp(48), dp(48)));
-
         title = new TextView(this);
         title.setText("Captured photo");
         title.setTextSize(17);
@@ -68,7 +70,6 @@ public class PhotoPreviewActivity extends Activity {
         title.setTypeface(PageForgeStyle.typeface(this, Typeface.BOLD));
         title.setGravity(Gravity.CENTER);
         toolbar.addView(title, new LinearLayout.LayoutParams(0, dp(48), 1f));
-
         next = arrowButton("›");
         toolbar.addView(next, new LinearLayout.LayoutParams(dp(48), dp(48)));
         root.addView(toolbar, new LinearLayout.LayoutParams(-1, dp(52)));
@@ -102,39 +103,50 @@ public class PhotoPreviewActivity extends Activity {
     }
 
     private void showPhoto(int newPosition) {
-        if (newPosition < 0 || newPosition >= photoPaths.length) return;
-        position = newPosition;
-        photoFile = new File(photoPaths[position]);
-        Bitmap nextBitmap = BitmapFactory.decodeFile(photoFile.getAbsolutePath());
-        if (nextBitmap == null) {
-            Toast.makeText(this, "This captured photo could not be opened.", Toast.LENGTH_LONG).show();
+        if (newPosition < 0 || newPosition >= photoUris.length) return;
+        Uri uri = Uri.parse(photoUris[newPosition]);
+        Bitmap bitmap = null;
+        try (InputStream input = openInput(uri)) {
+            if (input != null) bitmap = BitmapFactory.decodeStream(input);
+        } catch (Exception error) {
+            Toast.makeText(this, "This photo could not be opened: " + error.getMessage(), Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (bitmap == null) {
+            Toast.makeText(this, "This photo could not be opened.", Toast.LENGTH_LONG).show();
             return;
         }
         if (displayedBitmap != null && !displayedBitmap.isRecycled()) displayedBitmap.recycle();
-        displayedBitmap = nextBitmap;
+        displayedBitmap = bitmap;
+        currentUri = uri;
+        position = newPosition;
         image.setImageBitmap(displayedBitmap);
-        title.setText((position + 1) + " / " + photoPaths.length);
+        title.setText((position + 1) + " / " + photoUris.length);
         previous.setEnabled(position > 0);
-        next.setEnabled(position < photoPaths.length - 1);
+        next.setEnabled(position < photoUris.length - 1);
         previous.setAlpha(position > 0 ? 1f : 0.3f);
-        next.setAlpha(position < photoPaths.length - 1 ? 1f : 0.3f);
+        next.setAlpha(position < photoUris.length - 1 ? 1f : 0.3f);
+    }
+
+    private InputStream openInput(Uri uri) throws Exception {
+        if ("file".equalsIgnoreCase(uri.getScheme())) return new java.io.FileInputStream(new java.io.File(uri.getPath()));
+        return getContentResolver().openInputStream(uri);
     }
 
     private void saveToGallery() {
-        if (photoFile == null || !photoFile.exists()) return;
-        Uri uri = null;
+        if (currentUri == null) return;
+        Uri outputUri = null;
         try {
             ContentValues values = new ContentValues();
-            values.put(MediaStore.Images.Media.DISPLAY_NAME, photoFile.getName());
+            values.put(MediaStore.Images.Media.DISPLAY_NAME, "PageForge_" + System.currentTimeMillis() + ".png");
             values.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
-            values.put(MediaStore.Images.Media.RELATIVE_PATH,
-                    Environment.DIRECTORY_PICTURES + "/PageForge/Saved/");
+            values.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/PageForge/Saved/");
             values.put(MediaStore.Images.Media.IS_PENDING, 1);
-            uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
-            if (uri == null) throw new IllegalStateException("Gallery destination could not be created.");
-            try (FileInputStream input = new FileInputStream(photoFile);
-                 OutputStream output = getContentResolver().openOutputStream(uri, "w")) {
-                if (output == null) throw new IllegalStateException("Gallery destination could not be opened.");
+            outputUri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+            if (outputUri == null) throw new IllegalStateException("Gallery destination could not be created.");
+            try (InputStream input = openInput(currentUri);
+                 OutputStream output = getContentResolver().openOutputStream(outputUri, "w")) {
+                if (input == null || output == null) throw new IllegalStateException("Photo stream could not be opened.");
                 byte[] buffer = new byte[32768];
                 int count;
                 while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
@@ -142,10 +154,10 @@ public class PhotoPreviewActivity extends Activity {
             }
             ContentValues ready = new ContentValues();
             ready.put(MediaStore.Images.Media.IS_PENDING, 0);
-            getContentResolver().update(uri, ready, null, null);
+            getContentResolver().update(outputUri, ready, null, null);
             Toast.makeText(this, "Photo saved to your gallery.", Toast.LENGTH_SHORT).show();
         } catch (Exception error) {
-            if (uri != null) getContentResolver().delete(uri, null, null);
+            if (outputUri != null) getContentResolver().delete(outputUri, null, null);
             Toast.makeText(this, "Could not save photo: " + error.getMessage(), Toast.LENGTH_LONG).show();
         }
     }
