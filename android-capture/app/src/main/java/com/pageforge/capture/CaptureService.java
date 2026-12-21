@@ -75,6 +75,14 @@ public class CaptureService extends Service {
     private volatile boolean captureRequested = false;
     private int autoScrollStartAttempts;
     private final Runnable autoScrollStartRunnable = this::tryStartAutoScroll;
+    // ImageReader callbacks are not guaranteed to arrive after a request when the
+    // mirrored display is visually idle. Poll the latest buffer while a capture is pending.
+    private final Runnable captureRetryRunnable = () -> {
+        ImageReader reader = imageReader;
+        if (!stopping && captureRequested && reader != null) {
+            captureLatestImage(reader);
+        }
+    };
 
     private final MediaProjection.Callback projectionCallback =
             new MediaProjection.Callback() {
@@ -207,7 +215,11 @@ public class CaptureService extends Service {
         CaptureService service = activeInstance;
         if (service != null && !service.stopping) {
             service.captureRequested = true;
-            Log.i(TAG, "Page capture requested after scroll settled.");
+            Log.i(TAG, "Page capture requested; polling ImageReader for the next available frame.");
+            if (service.captureHandler != null) {
+                service.captureHandler.removeCallbacks(service.captureRetryRunnable);
+                service.captureHandler.post(service.captureRetryRunnable);
+            }
         }
     }
 
@@ -221,7 +233,8 @@ public class CaptureService extends Service {
             }
             image = reader.acquireLatestImage();
             if (image == null) {
-                if (callbackNumber <= 5) Log.w(TAG, "Callback had no available image.");
+                if (callbackNumber <= 5) Log.w(TAG, "No ImageReader frame available yet.");
+                scheduleCaptureRetry(reader);
                 return;
             }
             if (callbackNumber <= 5) {
@@ -242,7 +255,8 @@ public class CaptureService extends Service {
                 if (!captureRequested) return;
                 bitmap = imageToBitmap(image);
                 if (bitmap == null) {
-                    Log.w(TAG, "Frame conversion returned null.");
+                    Log.w(TAG, "Frame conversion returned null; retrying capture.");
+                    scheduleCaptureRetry(reader);
                     return;
                 }
                 if (callbackNumber <= 5) {
@@ -275,11 +289,13 @@ public class CaptureService extends Service {
                         AutoScrollAccessibilityService.onPageCaptured();
                     }
                 } else {
-                    Log.e(TAG, "saveBitmap returned null for frame #" + nextNumber);
+                    Log.e(TAG, "saveBitmap returned null for frame #" + nextNumber + "; retrying.");
+                    scheduleCaptureRetry(reader);
                 }
             }
         } catch (Exception error) {
             Log.e(TAG, "Could not save captured frame", error);
+            scheduleCaptureRetry(reader);
         } finally {
             if (bitmap != null && !bitmap.isRecycled()) {
                 bitmap.recycle();
@@ -288,6 +304,12 @@ public class CaptureService extends Service {
                 image.close();
             }
         }
+    }
+
+    private void scheduleCaptureRetry(ImageReader reader) {
+        if (stopping || !captureRequested || captureHandler == null || reader == null) return;
+        captureHandler.removeCallbacks(captureRetryRunnable);
+        captureHandler.postDelayed(captureRetryRunnable, 180);
     }
 
     private Bitmap imageToBitmap(Image image) {
@@ -572,7 +594,10 @@ public class CaptureService extends Service {
     }
 
     private void stopCapture() {
-        if (captureHandler != null) captureHandler.removeCallbacks(autoScrollStartRunnable);
+        if (captureHandler != null) {
+            captureHandler.removeCallbacks(autoScrollStartRunnable);
+            captureHandler.removeCallbacks(captureRetryRunnable);
+        }
         AutoScrollAccessibilityService.stopAutoScroll();
         autoScrollActive = false;
         synchronized (captureLock) {
