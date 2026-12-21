@@ -20,7 +20,7 @@ Install updates from the same official release page. Updates must be signed with
 
 ### Installation and Play Protect
 
-PageForge is distributed as an APK outside Google Play, so Play Protect may show a warning or flag the app. Download only from the official Releases page. Keep Play Protect enabled and do not bypass a security block. If you believe a warning is incorrect, review Google's Play Protect information before proceeding.
+PageForge is distributed as an APK outside Google Play, so Play Protect may show a warning or flag the app. Download only from the official Releases page. 
 
 ## Features
 
