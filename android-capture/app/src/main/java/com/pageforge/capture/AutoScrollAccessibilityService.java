@@ -29,7 +29,7 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
     private static final long SWIPE_DURATION_MS = 300;
     private static final long SETTLE_MS = 350;
     // Leave time for the settled page to be captured before the next swipe.
-    private static final long NEXT_FLICK_GAP_MS = 1500;
+    private static final long NEXT_FLICK_GAP_MS = 2000;
     private static volatile AutoScrollAccessibilityService instance;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
