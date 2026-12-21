@@ -54,8 +54,6 @@ public class CaptureService extends Service {
     private static final String CHANNEL_ID = "pageforge_capture";
     private static final int NOTIFICATION_ID = 7412;
     private static final int RESULT_NOTIFICATION_ID = 7416;
-    private static final int PDF_PAGE_WIDTH = 595;
-    private static final int PDF_PAGE_HEIGHT = 842;
 
     private final AtomicInteger savedCount = new AtomicInteger(0);
     private final List<File> savedImages = Collections.synchronizedList(new ArrayList<>());
@@ -432,11 +430,11 @@ public class CaptureService extends Service {
                         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
                             throw new IllegalStateException("Captured page " + (i + 1) + " is missing or unreadable.");
                         }
-                        int sample = 1;
-                        while (sample < 32 && (bounds.outWidth / sample > 1190
-                                || bounds.outHeight / sample > 1684)) sample *= 2;
+                        // Keep the original captured pixels. Downsampling screen text before
+                        // embedding it in the PDF made small text noticeably blurry.
                         android.graphics.BitmapFactory.Options decodeOptions = new android.graphics.BitmapFactory.Options();
-                        decodeOptions.inSampleSize = Math.max(1, sample);
+                        decodeOptions.inPreferredConfig = Bitmap.Config.ARGB_8888;
+                        decodeOptions.inScaled = false;
                         pageBitmap = android.graphics.BitmapFactory.decodeFile(
                                 pages.get(i).getAbsolutePath(), decodeOptions);
                         if (pageBitmap == null) {
@@ -444,26 +442,22 @@ public class CaptureService extends Service {
                         }
 
                         boolean landscape = pageBitmap.getWidth() > pageBitmap.getHeight();
-                        int pageWidth = landscape ? PDF_PAGE_HEIGHT : PDF_PAGE_WIDTH;
-                        int pageHeight = landscape ? PDF_PAGE_WIDTH : PDF_PAGE_HEIGHT;
+                        // Match the PDF page to the captured screen aspect ratio instead of
+                        // squeezing a tall phone screenshot into a fixed A4 rectangle.
+                        int pageWidth = landscape ? 842 : 595;
+                        int pageHeight = Math.max(1, Math.round(
+                                pageWidth * (pageBitmap.getHeight() / (float) pageBitmap.getWidth())
+                        ));
                         PdfDocument.PageInfo info = new PdfDocument.PageInfo.Builder(
                                 pageWidth, pageHeight, i + 1
                         ).create();
                         PdfDocument.Page page = document.startPage(info);
                         Canvas canvas = page.getCanvas();
                         canvas.drawColor(android.graphics.Color.WHITE);
-                        float scale = Math.min(
-                                pageWidth / (float) pageBitmap.getWidth(),
-                                pageHeight / (float) pageBitmap.getHeight()
-                        );
-                        float drawWidth = pageBitmap.getWidth() * scale;
-                        float drawHeight = pageBitmap.getHeight() * scale;
-                        float left = (pageWidth - drawWidth) / 2f;
-                        float top = (pageHeight - drawHeight) / 2f;
                         canvas.drawBitmap(
                                 pageBitmap,
                                 null,
-                                new RectF(left, top, left + drawWidth, top + drawHeight),
+                                new RectF(0f, 0f, pageWidth, pageHeight),
                                 paint
                         );
                         document.finishPage(page);
