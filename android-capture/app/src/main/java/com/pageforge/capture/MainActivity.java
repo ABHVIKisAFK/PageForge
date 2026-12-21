@@ -197,6 +197,27 @@ public class MainActivity extends Activity {
             public void onStopTrackingTouch(SeekBar seekBar){recreate();}
         });
         content.addView(fontCard,params(0,14));
+        LinearLayout storageCard=card();
+        storageCard.addView(label("CAPTURE PHOTO STORAGE"));
+        TextView storageHint=body("Choose where new captured page photos are kept. You can still save any individual in-app photo to your gallery from Viewer.");
+        storageCard.addView(storageHint,params(0,8));
+        android.widget.RadioGroup storageChoices=new android.widget.RadioGroup(this);
+        storageChoices.setOrientation(android.widget.RadioGroup.VERTICAL);
+        android.widget.RadioButton appStorage=new android.widget.RadioButton(this);
+        appStorage.setText("Keep photos inside PageForge (recommended)");
+        appStorage.setTextColor(textColor());
+        android.widget.RadioButton galleryStorage=new android.widget.RadioButton(this);
+        galleryStorage.setText("Save photos to the phone gallery");
+        galleryStorage.setTextColor(textColor());
+        storageChoices.addView(appStorage);
+        storageChoices.addView(galleryStorage);
+        String photoStorage=getSharedPreferences("pageforge",MODE_PRIVATE).getString("capture_photo_storage","app");
+        appStorage.setChecked(!"gallery".equals(photoStorage));
+        galleryStorage.setChecked("gallery".equals(photoStorage));
+        storageChoices.setOnCheckedChangeListener((group,checkedId)->getSharedPreferences("pageforge",MODE_PRIVATE)
+                .edit().putString("capture_photo_storage",checkedId==galleryStorage.getId()?"gallery":"app").apply());
+        storageCard.addView(storageChoices,params(4,0));
+        content.addView(storageCard,params(0,14));
         addCard("RESET DISPLAY", "Return the app to its default font size and light appearance.", "Reset appearance", () -> {
             getSharedPreferences("pageforge",MODE_PRIVATE).edit().putBoolean("dark_mode",false).putFloat("font_scale",1.0f).putString("font_family","hubhead").remove("custom_app_font_path").remove("custom_app_font_name").apply();
             recreate();
@@ -209,7 +230,7 @@ public class MainActivity extends Activity {
         addCard("AI CONNECTION", "Open the AI document assistant. Its secure connection is built in.", "Configure AI", () -> startActivity(new Intent(this,AiReaderActivity.class)));
         addCard("APP UPDATES", "Check GitHub for the latest signed PageForge release. Updates are downloaded in the background and verified against this app’s signing key.", "Check for updates", () -> UpdateChecker.check(this,true));
         addCard("GITHUB", "View the PageForge source code and release notes.", "Open repository", () -> { Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/ABHVIKisAFK/PageForge")); startActivity(i); });
-        addBody("Captured pages are saved in Pictures/PageForge/Captures. Finished PDFs go to Documents/PageForge.");
+        addBody("Captured photos follow your storage preference. Finished capture PDFs are saved to Documents/PageForge.");
     }
 
     private void buildNav() {
