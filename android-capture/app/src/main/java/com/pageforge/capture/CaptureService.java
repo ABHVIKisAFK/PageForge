@@ -47,6 +47,7 @@ public class CaptureService extends Service {
     public static final String EXTRA_RESULT_CODE = "capture_result_code";
     public static final String EXTRA_RESULT_DATA = "capture_result_data";
     public static final String ACTION_STOP = "com.pageforge.capture.STOP";
+    public static final String ACTION_STOP_AND_DISMISS = "com.pageforge.capture.STOP_AND_DISMISS";
 
     private static final String TAG = "PageForgeCapture";
     private static final String CHANNEL_ID = "pageforge_capture";
@@ -69,6 +70,7 @@ public class CaptureService extends Service {
     private String sessionFolder;
     private boolean stopping;
     private boolean autoScrollActive;
+    private boolean dismissPillWhenStopped;
     private static volatile CaptureService activeInstance;
     private volatile boolean captureRequested = false;
     private int autoScrollStartAttempts;
@@ -84,6 +86,16 @@ public class CaptureService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && ACTION_STOP_AND_DISMISS.equals(intent.getAction())) {
+            dismissPillWhenStopped = true;
+            if (projection == null) {
+                stopService(new Intent(this, PillService.class));
+                stopSelf();
+            } else {
+                stopCapture();
+            }
+            return START_NOT_STICKY;
+        }
         if (intent != null && ACTION_STOP.equals(intent.getAction())) {
             stopCapture();
             return START_NOT_STICKY;
@@ -591,7 +603,11 @@ public class CaptureService extends Service {
             captureThread = null;
             captureHandler = null;
         }
-        notifyPill(PillService.ACTION_CAPTURE_STOPPED);
+        if (dismissPillWhenStopped) {
+            stopService(new Intent(this, PillService.class));
+        } else {
+            notifyPill(PillService.ACTION_CAPTURE_STOPPED);
+        }
         createPdf();
     }
 
