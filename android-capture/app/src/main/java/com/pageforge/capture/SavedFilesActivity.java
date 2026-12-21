@@ -215,19 +215,20 @@ public class SavedFilesActivity extends Activity {
         return lower.endsWith(".jpg") || lower.endsWith(".jpeg") ? "image/jpeg" : "image/png";
     }
     private void openFile(Entry e) {
-        if(e.file!=null) {
-            List<Entry> privatePhotos=new ArrayList<>();
-            for(Entry photo:photos) if(photo.file!=null && photo.file.exists()) privatePhotos.add(photo);
-            Collections.sort(privatePhotos,(a,b)->Long.compare(b.date,a.date));
-            String[] paths=new String[privatePhotos.size()];
+        if(mime(e).startsWith("image/")) {
+            List<Entry> allPhotos=new ArrayList<>();
+            for(Entry photo:photos) if(photo.file==null || photo.file.exists()) allPhotos.add(photo);
+            Collections.sort(allPhotos,(a,b)->Long.compare(b.date,a.date));
+            String[] uris=new String[allPhotos.size()];
             int selected=0;
-            for(int i=0;i<privatePhotos.size();i++) {
-                paths[i]=privatePhotos.get(i).file.getAbsolutePath();
-                if(paths[i].equals(e.file.getAbsolutePath())) selected=i;
+            for(int i=0;i<allPhotos.size();i++) {
+                Entry photo=allPhotos.get(i);
+                uris[i]=(photo.file!=null?Uri.fromFile(photo.file):photo.uri).toString();
+                boolean matches=e.file!=null?photo.file!=null && photo.file.equals(e.file):photo.uri!=null && photo.uri.equals(e.uri);
+                if(matches) selected=i;
             }
             Intent preview=new Intent(this,PhotoPreviewActivity.class);
-            preview.putExtra(PhotoPreviewActivity.EXTRA_FILE_PATH,e.file.getAbsolutePath());
-            preview.putExtra(PhotoPreviewActivity.EXTRA_FILE_PATHS,paths);
+            preview.putExtra(PhotoPreviewActivity.EXTRA_PHOTO_URIS,uris);
             preview.putExtra(PhotoPreviewActivity.EXTRA_POSITION,selected);
             startActivity(preview);
             return;
@@ -280,7 +281,7 @@ public class SavedFilesActivity extends Activity {
         if(children==null) return;
         for(File child:children) {
             if(child.isDirectory()) addPrivatePhotos(child);
-            else if(child.isFile() && child.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".png")) {
+            else if(child.isFile() && (child.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".png") || child.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".jpg") || child.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".jpeg") || child.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".webp"))) {
                 photos.add(new Entry(child,child.getName(),child.length(),child.lastModified()/1000L));
             }
         }
