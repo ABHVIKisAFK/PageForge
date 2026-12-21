@@ -24,6 +24,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 
@@ -215,8 +216,19 @@ public class SavedFilesActivity extends Activity {
     }
     private void openFile(Entry e) {
         if(e.file!=null) {
+            List<Entry> privatePhotos=new ArrayList<>();
+            for(Entry photo:photos) if(photo.file!=null && photo.file.exists()) privatePhotos.add(photo);
+            Collections.sort(privatePhotos,(a,b)->Long.compare(b.date,a.date));
+            String[] paths=new String[privatePhotos.size()];
+            int selected=0;
+            for(int i=0;i<privatePhotos.size();i++) {
+                paths[i]=privatePhotos.get(i).file.getAbsolutePath();
+                if(paths[i].equals(e.file.getAbsolutePath())) selected=i;
+            }
             Intent preview=new Intent(this,PhotoPreviewActivity.class);
             preview.putExtra(PhotoPreviewActivity.EXTRA_FILE_PATH,e.file.getAbsolutePath());
+            preview.putExtra(PhotoPreviewActivity.EXTRA_FILE_PATHS,paths);
+            preview.putExtra(PhotoPreviewActivity.EXTRA_POSITION,selected);
             startActivity(preview);
             return;
         }
