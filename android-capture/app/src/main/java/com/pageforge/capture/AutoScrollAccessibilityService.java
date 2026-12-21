@@ -138,7 +138,9 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
     private void finishSwipeCycle() {
         if (!scrolling || gestureInFlight) return;
         checkingScroll = false;
-        // Scrolling is timer-driven and never waits for or requests a capture.
+        // Ask for exactly one frame after the swipe has completed and the page has settled.
+        // The next swipe remains on its own timer and never waits for capture completion.
+        CaptureService.requestPageCapture();
         handler.postDelayed(scrollRunnable, NEXT_FLICK_GAP_MS);
     }
 
