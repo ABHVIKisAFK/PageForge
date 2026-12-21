@@ -64,7 +64,7 @@ PageForge keeps imported files and generated documents on your device by default
 
 When a feature uses hosted OCR or AI, relevant document content is sent to the configured PageForge service for processing. Do not submit sensitive documents unless you are comfortable with that processing. Never share signing keys, passwords or service credentials.
 
-PageForge uses Android's system permission prompts for screen capture and requires the relevant overlay and accessibility capabilities for its user-initiated floating capture and scrolling features. These permissions are disclosed in the app documentation. Keep Android and Play Protect protections enabled.
+PageForge uses Android's system permission prompts for screen capture and requires the relevant overlay and accessibility capabilities for its user-initiated floating capture and scrolling features. These permissions are disclosed in the app documentation. 
 
 ## Important limitations
 
