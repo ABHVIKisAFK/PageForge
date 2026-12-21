@@ -35,7 +35,6 @@ import android.view.WindowManager;
 
 import java.io.OutputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -430,21 +429,19 @@ public class CaptureService extends Service {
                     for (int i = 0; i < pages.size(); i++) {
                         Log.i(TAG, "PDF: loading page " + (i + 1) + "/" + pages.size());
                         Bitmap pageBitmap;
-                        try (FileInputStream input = new FileInputStream(pages.get(i))) {
-                            if (input == null) {
-                                throw new IllegalStateException("A captured page could not be opened.");
-                            }
-                            android.graphics.BitmapFactory.Options bounds = new android.graphics.BitmapFactory.Options();
-                            bounds.inJustDecodeBounds = true;
-                            android.graphics.BitmapFactory.decodeFile(pages.get(i).getAbsolutePath(), bounds);
-                            int sample = 1;
-                            while (bounds.outWidth / (sample * 2) >= 1190
-                                    && bounds.outHeight / (sample * 2) >= 1684) sample *= 2;
-                            android.graphics.BitmapFactory.Options decodeOptions = new android.graphics.BitmapFactory.Options();
-                            decodeOptions.inSampleSize = Math.max(1, sample);
-                            pageBitmap = android.graphics.BitmapFactory.decodeFile(
-                                    pages.get(i).getAbsolutePath(), decodeOptions);
+                        android.graphics.BitmapFactory.Options bounds = new android.graphics.BitmapFactory.Options();
+                        bounds.inJustDecodeBounds = true;
+                        android.graphics.BitmapFactory.decodeFile(pages.get(i).getAbsolutePath(), bounds);
+                        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                            throw new IllegalStateException("Captured page " + (i + 1) + " is missing or unreadable.");
                         }
+                        int sample = 1;
+                        while (sample < 32 && (bounds.outWidth / (sample * 2) > 1190
+                                || bounds.outHeight / (sample * 2) > 1684)) sample *= 2;
+                        android.graphics.BitmapFactory.Options decodeOptions = new android.graphics.BitmapFactory.Options();
+                        decodeOptions.inSampleSize = Math.max(1, sample);
+                        pageBitmap = android.graphics.BitmapFactory.decodeFile(
+                                pages.get(i).getAbsolutePath(), decodeOptions);
                         if (pageBitmap == null) {
                             throw new IllegalStateException("Captured page " + (i + 1) + " could not be decoded.");
                         }
