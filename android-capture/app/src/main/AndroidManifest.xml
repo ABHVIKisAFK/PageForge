@@ -57,7 +57,6 @@
             android:name=".CaptureService"
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
-        <receiver android:name=".UpdateInstallReceiver" android:exported="false" />
         <service
             android:name=".PillService"
             android:exported="false"
