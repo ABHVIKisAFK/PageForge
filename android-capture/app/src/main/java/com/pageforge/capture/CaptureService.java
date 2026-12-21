@@ -74,6 +74,7 @@ public class CaptureService extends Service {
     private static volatile CaptureService activeInstance;
     private volatile boolean captureRequested = false;
     private int autoScrollStartAttempts;
+    private int consecutiveDuplicateFrames;
     private final Runnable autoScrollStartRunnable = this::tryStartAutoScroll;
 
     private final MediaProjection.Callback projectionCallback =
@@ -251,9 +252,17 @@ public class CaptureService extends Service {
                 }
                 long imageHash = sampleHash(bitmap);
                 if (imageHash == lastImageHash) {
-                    if (callbackNumber <= 5) Log.i(TAG, "Skipping duplicate frame.");
+                    consecutiveDuplicateFrames++;
+                    Log.w(TAG, "Skipping duplicate frame (" + consecutiveDuplicateFrames + "/2).");
                     captureRequested = false;
-                    AutoScrollAccessibilityService.onPageCaptured();
+                    if (consecutiveDuplicateFrames >= 2) {
+                        autoScrollActive = false;
+                        AutoScrollAccessibilityService.stopAutoScroll();
+                        Log.w(TAG, "Auto-scroll stopped because two consecutive captures showed no page movement.");
+                        updateNotification();
+                    } else {
+                        AutoScrollAccessibilityService.onPageCaptured();
+                    }
                     return;
                 }
                 int nextNumber = savedCount.get() + 1;
@@ -262,6 +271,7 @@ public class CaptureService extends Service {
                     savedImages.add(savedUri);
                     savedCount.set(nextNumber);
                     lastImageHash = imageHash;
+                    consecutiveDuplicateFrames = 0;
                     captureRequested = false;
                     Log.i(TAG, "Saved PNG #" + nextNumber + " at " + savedUri);
                     updateNotification();
