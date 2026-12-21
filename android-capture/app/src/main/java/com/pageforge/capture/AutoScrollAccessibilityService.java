@@ -94,12 +94,8 @@ public class AutoScrollAccessibilityService extends AccessibilityService {
         boolean reverse = rotation == SurfaceRotation.ROTATION_180
                 || rotation == SurfaceRotation.ROTATION_270;
         float startY = metrics.heightPixels * 0.5f;
-        float startX = metrics.widthPixels * (reverse ? 0.82f : 0.82f);
-        float endX = metrics.widthPixels * (reverse ? 0.18f : 0.18f);
-        if (reverse) {
-            startX = metrics.widthPixels * 0.18f;
-            endX = metrics.widthPixels * 0.82f;
-        }
+        float startX = metrics.widthPixels * (reverse ? 0.18f : 0.82f);
+        float endX = metrics.widthPixels * (reverse ? 0.82f : 0.18f);
 
         Path path = new Path();
         path.moveTo(startX, startY);
