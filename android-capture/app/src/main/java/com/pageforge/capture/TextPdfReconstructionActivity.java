@@ -481,15 +481,15 @@ public class TextPdfReconstructionActivity extends Activity {
         return s.matches("(?i)^(fig(?:ure)?\\.?|map)\\s*\\d+\\s*[-:–].*");
     }
     private static boolean isLayoutHeading(String s) {
-        if(s.matches("^#{1,6}\\s+.*")||s.matches("(?i)^chapter\\s+[0-9ivx]+.*"))return true;
+        if(s.matches("^#{1,6}\\s+.*")||s.matches("(?i)^chapter\\s+[0-9ivxl]+.*"))return true;
         if(s.matches("^\\d+(?:\\.\\d+)*\\s+.{3,100}$"))return true;
         if(s.length()<=90&&s.equals(s.toUpperCase(Locale.ROOT))&&s.matches(".*[A-Z].*")&&s.split("\\s+").length<=9)return true;
-        return s.length()<=86&&s.matches("(?i)^(the |a |an ).*")&&(s.contains(" and ")||s.contains(" of ")||s.contains(" in "));
+        return s.length()<=86&&s.matches("^[A-Z][a-z]+(?:\\s+(?:[A-Z][a-z]+|of|the|and|in|on|for|to|a|an|by|with)){1,10}$");
     }
     private static boolean isLayoutNoise(String s,java.util.Set<String> seen) {
         String k=s.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9 ]","").replaceAll("\\s+"," ").trim();
         if(k.isEmpty())return true;
-        if(k.matches("\\d{1,4}")||k.matches("\\d{4,6}ch\\d{2}")||k.matches("(?i)^reprint 20\\d{2}[-–]\\d{2}$")||
+        if(k.matches("\\d{1,2}")||k.matches("\\d{4,6}ch\\d{2}")||k.matches("(?i)^reprint 20\\d{2}[-–]\\d{2}$")||
            k.matches("(?i)^©?\\s*ncert$")||k.equals("not to be republished")||k.matches("(?i)^chapter [ivx0-9]+$")||
            k.equals("india and the contemporary world")||k.equals("nationalism in europe")||k.equals("ablishe")||k.equals("to"))return true;
         if(k.length()<=2)return true;
