@@ -104,7 +104,7 @@ jobs:
       - name: Verify release outputs
         shell: bash
         env:
-          KEYSTORE_PATH: ${{ env.ANDROID_KEYSTORE_PATH }}
+          KEYSTORE_PATH: ${{ runner.temp }}/pageforge-release.jks
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
