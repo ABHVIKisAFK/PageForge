@@ -33,12 +33,14 @@
 
 Check the display-over-other-apps permission and restart the capture setup from PageForge. Android may stop a foreground service if the system is under heavy resource pressure.
 
-## The AI Reader cannot connect
+## An online AI or OCR provider cannot connect
 
-- Check the internet connection.
-- Try the health status page configured for the PageForge API.
-- If the service is unavailable, use the local OCR and document viewer features while the hosted service is restored.
-- Do not add API keys to the app or share them in screenshots or support messages.
+- Check the internet connection and the provider's service status.
+- Confirm that the correct provider is selected in Settings → API keys.
+- Check that the provider key, endpoint and model are correct.
+- Review the provider's own usage limits and account quota.
+- On-device OCR remains available without an online provider.
+- Never share API keys in screenshots or support messages.
 
 ## Exported PDF does not look like the original
 
