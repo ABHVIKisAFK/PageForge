@@ -334,25 +334,42 @@ public class TextPdfReconstructionActivity extends Activity {
     }
 
     private CharSequence buildPreview(String source) {
-        SpannableStringBuilder out = new SpannableStringBuilder();
-        String[] lines = normalizeSource(source).split("\n", -1);
-        for (String raw : lines) {
-            String line = formatMath(raw);
-            int start = out.length();
-            out.append(line).append('\n');
-            int end = out.length() - 1;
-            String trimmed = raw.trim();
-            if (trimmed.isEmpty() || end <= start) continue;
-            if (isHeading(trimmed)) {
-                out.setSpan(new StyleSpan(Typeface.BOLD), start, end, 0);
-                out.setSpan(new ForegroundColorSpan(0xffe66725), start, end, 0);
-                out.setSpan(new RelativeSizeSpan(1.08f), start, end, 0);
-            } else if (isEquation(trimmed)) {
-                out.setSpan(new StyleSpan(Typeface.BOLD), start, end, 0);
-                out.setSpan(new RelativeSizeSpan(1.04f), start, end, 0);
+        SpannableStringBuilder out=new SpannableStringBuilder();
+        StringBuilder paragraph=new StringBuilder();
+        java.util.HashSet<String> seen=new java.util.HashSet<>();
+        for(String raw:normalizeSource(source).split("\\n",-1)) {
+            String line=raw.replaceAll("\\s+"," ").trim();
+            if(line.isEmpty()||line.matches("(?i)^\\[\\s*page\\s*\\d+\\s*\\]$")) {
+                appendPreviewParagraph(out,paragraph); continue;
+            }
+            if(isLayoutNoise(line,seen))continue;
+            if(isLayoutCallout(line)||isLayoutCaption(line)||isLayoutHeading(line)) {
+                appendPreviewParagraph(out,paragraph);
+                int st=out.length(); out.append(formatMath(line)).append("\n");
+                if(isLayoutHeading(line)) {
+                    out.setSpan(new StyleSpan(Typeface.BOLD),st,out.length()-1,0);
+                    out.setSpan(new ForegroundColorSpan(0xffe66725),st,out.length()-1,0);
+                    out.setSpan(new RelativeSizeSpan(1.12f),st,out.length()-1,0);
+                } else if(isLayoutCallout(line)) {
+                    out.setSpan(new StyleSpan(Typeface.BOLD),st,out.length()-1,0);
+                    out.setSpan(new ForegroundColorSpan(0xffa9471d),st,out.length()-1,0);
+                } else {
+                    out.setSpan(new StyleSpan(Typeface.ITALIC),st,out.length()-1,0);
+                    out.setSpan(new RelativeSizeSpan(0.9f),st,out.length()-1,0);
+                }
+            } else {
+                if(paragraph.length()>0)paragraph.append(" ");
+                paragraph.append(line);
             }
         }
+        appendPreviewParagraph(out,paragraph);
         return out;
+    }
+
+    private void appendPreviewParagraph(SpannableStringBuilder out,StringBuilder paragraph) {
+        String value=paragraph.toString().trim();
+        if(!value.isEmpty())out.append(formatMath(value)).append("\n\n");
+        paragraph.setLength(0);
     }
 
     private void export(String source) {
