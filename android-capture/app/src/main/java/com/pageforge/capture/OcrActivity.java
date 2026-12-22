@@ -347,7 +347,7 @@ public class OcrActivity extends Activity {
                 String backendError=e.getMessage()==null?"Unknown backend error":e.getMessage();
                 String terminalMessage=stopRequested
                     ? "Stopped. Completed pages are saved."
-                    : "OCR couldn't finish after retries and backup recognition. Backend error: "+backendError
+                    : "OCR couldn't finish. Error: "+backendError
                         +" Looks like the OCR service's day is over. Your completed pages are safe; try again later.";
                 running=false;
                 getSharedPreferences("pageforge",MODE_PRIVATE).edit().putBoolean("ocr_background_running",false)
