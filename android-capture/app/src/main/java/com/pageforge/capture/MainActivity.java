@@ -276,6 +276,7 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams tabParams=new LinearLayout.LayoutParams(-2,-1);
             tabParams.setMargins(dp(4),0,dp(4),0);
             nav.addView(item,tabParams);
+            if(selected) item.post(()->navScroll.smoothScrollTo(Math.max(0,item.getLeft()-dp(12)),0));
         }
     }
 
