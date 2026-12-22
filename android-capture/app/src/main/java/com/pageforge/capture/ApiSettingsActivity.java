@@ -142,6 +142,7 @@ public class ApiSettingsActivity extends Activity {
             saveKey(gemini,"gemini_key"); saveKey(groq,"groq_key"); saveKey(ocrSpace,"ocrspace_key");
             saveKey(customAiKey,"custom_ai_key"); saveKey(customOcrKey,"custom_ocr_key");
             String ai = selected(aiProviders,"groq"), ocr = selected(ocrProviders,"cloud");
+            if ("cloud".equals(ocr) && !ocrSpace.getText().toString().trim().isEmpty()) ocr = "ocrspace";
             if ("custom".equals(ai) && (!customAiEndpoint.getText().toString().trim().isEmpty() || !customAiModel.getText().toString().trim().isEmpty())) validateCustom(customAiEndpoint.getText().toString(), customAiModel.getText().toString(), "AI");
             if ("custom".equals(ocr)) { validateCustom(customOcrEndpoint.getText().toString(), customOcrModel.getText().toString(), "OCR"); if (ApiKeyStore.get(this, "custom_ocr_key").isEmpty()) throw new Exception("Add your custom OCR API key."); }
             if ("ocrspace".equals(ocr) && ApiKeyStore.get(this, "ocrspace_key").isEmpty()) throw new Exception("Add your OCR.space API key.");
@@ -155,7 +156,7 @@ public class ApiSettingsActivity extends Activity {
                 .putString("custom_ai_website", aiWebsite.getText().toString().trim())
                 .putString("custom_ocr_website", ocrWebsite.getText().toString().trim()).apply();
             gemini.setText(""); groq.setText(""); ocrSpace.setText(""); customAiKey.setText(""); customOcrKey.setText("");
-            status.setText("Settings saved. Keys are encrypted on this device.");
+            status.setText("Settings saved. Keys are encrypted on this device." + ("ocrspace".equals(ocr) ? " OCR.space is now your primary OCR provider." : ""));
             Toast.makeText(this, "API settings saved", Toast.LENGTH_SHORT).show();
         } catch (Exception error) { status.setText("Could not save settings: " + error.getMessage()); }
     }
