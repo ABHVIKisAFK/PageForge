@@ -77,6 +77,8 @@ jobs:
             fi
           done
 
+      # Keep using the same pageforge-release.jks for every public update.
+      # Replacing this key makes Android reject in-place updates and can cost users local API keys.
       - name: Restore release keystore
         shell: bash
         env:
@@ -101,12 +103,22 @@ jobs:
 
       - name: Verify release outputs
         shell: bash
+        env:
+          KEYSTORE_PATH: ${{ env.ANDROID_KEYSTORE_PATH }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           set -euo pipefail
           APK="android-capture/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           unzip -t "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          EXPECTED_CERT="$(keytool -exportcert -rfc -keystore "$KEYSTORE_PATH" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" 2>/dev/null | openssl x509 -noout -fingerprint -sha256 | cut -d= -f2 | tr -d ':')"
+          ACTUAL_CERT="$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$APK" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1 | tr -d ':')"
+          test -n "$EXPECTED_CERT" && test "$EXPECTED_CERT" = "$ACTUAL_CERT" || {
+            echo "APK signing certificate does not match the persistent PageForge release keystore."
+            exit 1
+          }
           BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
           printf '%s\n' "$BADGING" | grep -F "versionName='$APP_VERSION'" >/dev/null
           printf '%s\n' "$BADGING" | grep -F "versionCode='$APP_CODE'" >/dev/null
