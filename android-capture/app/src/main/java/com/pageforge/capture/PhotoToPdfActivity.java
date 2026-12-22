@@ -80,6 +80,7 @@ public class PhotoToPdfActivity extends Activity {
         root.addView(note, params(0, 0));
 
         setContentView(root);
+        PageForgeMotion.apply(root);
         if (state != null) {
             ArrayList<String> saved = state.getStringArrayList("selected_uris");
             if (saved != null) for (String value : saved) selected.add(Uri.parse(value));
