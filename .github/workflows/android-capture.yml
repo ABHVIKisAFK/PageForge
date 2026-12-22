@@ -94,7 +94,10 @@ jobs:
             'Lcom/pageforge/capture/TextPdfReconstructionActivity;' \
             'Lcom/pageforge/capture/ReconstructionActivity;' \
             'Lcom/pageforge/capture/AiReaderActivity;' \
-            'Lcom/pageforge/capture/PageForgeStyle;' \
+            'Lcom/pageforge/capture/PageForgeStyle;' \\
+            'Lcom/pageforge/capture/ApiSettingsActivity;' \\
+            'Lcom/pageforge/capture/ApiKeyStore;' \\
+            'Lcom/pageforge/capture/PageForgeMotion;' \\
             'Lcom/pageforge/capture/PageForgeApi;'
           do
             FOUND=false
