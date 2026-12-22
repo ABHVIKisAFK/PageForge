@@ -146,6 +146,7 @@ public class TextPdfReconstructionActivity extends Activity {
         LinearLayout.LayoutParams rp = wrap(); rp.topMargin = dp(7); root.addView(renderer, rp);
         renderer.setOnClickListener(v -> startActivity(new android.content.Intent(this, PdfSnapPageActivity.class)));
         setContentView(root);
+        PageForgeMotion.apply(root);
     }
 
     private void cycleReconstructionFont() {
