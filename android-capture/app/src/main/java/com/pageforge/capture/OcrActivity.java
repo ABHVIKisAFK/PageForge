@@ -240,7 +240,9 @@ public class OcrActivity extends Activity {
                             int batchCount=Math.min(2,count-batchStart);
                             prefs.edit().putInt("ocr_current_page",batchStart+1).putInt("ocr_total_pages",count)
                                 .putString("ocr_status","Preparing pages "+(batchStart+1)+"–"+(batchStart+batchCount)+" of "+count+"…").apply();
-                            main.post(()->status.setText("Preparing pages "+(batchStart+1)+"–"+(batchStart+batchCount)+" for OCR…"));
+                            final int progressStart = batchStart;
+                            final int progressCount = batchCount;
+                            main.post(()->status.setText("Preparing pages "+(progressStart+1)+"–"+(progressStart+progressCount)+" for OCR…"));
 
                             java.util.ArrayList<Bitmap> pageBitmaps=new java.util.ArrayList<>();
                             java.util.ArrayList<Exception> pageErrors=new java.util.ArrayList<>();
@@ -476,6 +478,7 @@ public class OcrActivity extends Activity {
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) new URL("https://api.ocr.space/parse/image").openConnection();
+            connection.setInstanceFollowRedirects(false);
             activeConnection = connection;
             connection.setRequestMethod("POST"); connection.setConnectTimeout(20000); connection.setReadTimeout(60000);
             connection.setDoOutput(true); connection.setRequestProperty("apikey", key);
@@ -531,7 +534,11 @@ public class OcrActivity extends Activity {
             JSONObject body = new JSONObject().put("model",model).put("messages",messages).put("temperature",0.1).put("max_tokens",8192);
             HttpURLConnection connection = null;
             try {
-                connection = (HttpURLConnection)new URL(endpoint).openConnection(); activeConnection = connection;
+                URL customEndpoint = new URL(endpoint);
+                if (!"https".equalsIgnoreCase(customEndpoint.getProtocol()) || customEndpoint.getHost().isEmpty()) throw new IOException("Custom OCR endpoint must use HTTPS.");
+                connection = (HttpURLConnection)customEndpoint.openConnection();
+                connection.setInstanceFollowRedirects(false);
+                activeConnection = connection;
                 connection.setRequestMethod("POST"); connection.setConnectTimeout(20000); connection.setReadTimeout(90000);
                 connection.setDoOutput(true); connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
                 connection.setRequestProperty("Authorization","Bearer "+key);
@@ -585,6 +592,7 @@ public class OcrActivity extends Activity {
             HttpURLConnection connection = null;
             try {
                 connection = (HttpURLConnection) new URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent").openConnection();
+                connection.setInstanceFollowRedirects(false);
                 activeConnection = connection;
                 connection.setRequestMethod("POST"); connection.setConnectTimeout(20000); connection.setReadTimeout(65000);
                 connection.setDoOutput(true); connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
