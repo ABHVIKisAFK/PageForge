@@ -130,6 +130,7 @@ public final class ReconstructionActivity extends Activity {
         });
         root.addView(preview, new LinearLayout.LayoutParams(-1, 0, 1f));
         setContentView(root);
+        PageForgeMotion.apply(root);
         render();
     }
 
