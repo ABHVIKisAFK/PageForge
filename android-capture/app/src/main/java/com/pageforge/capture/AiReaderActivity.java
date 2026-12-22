@@ -69,8 +69,8 @@ public class AiReaderActivity extends Activity {
         importPdf.setOnClickListener(v->choosePdf());
         ScrollView scroll=new ScrollView(this);messages=new LinearLayout(this);messages.setOrientation(1);scroll.addView(messages);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1f));
         question=new EditText(this);question.setHint("Ask something about this document…");question.setTextSize(PageForgeStyle.font(this,14));question.setTextColor(PageForgeStyle.primaryText(this));question.setHintTextColor(PageForgeStyle.mutedText(this));question.setTypeface(PageForgeStyle.typeface(this,android.graphics.Typeface.NORMAL));question.setMinLines(2);question.setMaxLines(4);question.setGravity(Gravity.TOP);question.setBackground(round(PageForgeStyle.surface(this),dp(14)));question.setPadding(dp(13),dp(10),dp(13),dp(10));LinearLayout.LayoutParams qp=wrap();qp.topMargin=dp(10);root.addView(question,qp);
-        send=button("Ask Groq",true);LinearLayout.LayoutParams bp=wrap();bp.topMargin=dp(8);root.addView(send,bp);send.setOnClickListener(v->submit());
-        addMessage("PageForge","Import any PDF or use saved OCR text. PDF pages are read locally on this device before relevant text is sent to the AI service.");
+        send=button("Ask AI",true);LinearLayout.LayoutParams bp=wrap();bp.topMargin=dp(8);root.addView(send,bp);send.setOnClickListener(v->submit());
+        addMessage("PageForge","Import any PDF or use saved OCR text. Choose Groq, Gemini or a compatible provider in Settings → API keys. Document excerpts are sent directly to the selected provider when you ask a question.");
         if(documentText.isEmpty())send.setEnabled(false);
         setContentView(root);
         PageForgeMotion.apply(root);
@@ -146,7 +146,7 @@ public class AiReaderActivity extends Activity {
         worker.execute(()->{
             String answer;
             try{answer=request(q,context);}
-            catch(Exception e){answer="Request failed: "+(e.getMessage()==null?"Check your internet connection and PageForge AI service.":e.getMessage());}
+            catch(Exception e){answer="Request failed: "+(e.getMessage()==null?"Check your internet connection and API provider settings.":e.getMessage());}
             final String finalAnswer=answer;
             main.post(()->{int last=messages.getChildCount()-1;if(last>=0)messages.removeViewAt(last);addMessage("AI",finalAnswer);busy=false;send.setEnabled(true);send.setText("Ask AI");});
         });
