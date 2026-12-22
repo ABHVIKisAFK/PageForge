@@ -238,11 +238,9 @@ public class OcrActivity extends Activity {
                             for(int batchStart=groupStart;batchStart<groupEnd;batchStart+=2){
                             if(isStopRequested()) throw new IOException("OCR stopped by you.");
                             int batchCount=Math.min(2,count-batchStart);
-                            batchCurrentPage=batchStart+1;
-                            batchTotalPages=count;
                             prefs.edit().putInt("ocr_current_page",batchStart+1).putInt("ocr_total_pages",count)
                                 .putString("ocr_status","Preparing pages "+(batchStart+1)+"–"+(batchStart+batchCount)+" of "+count+"…").apply();
-                            main.post(()->status.setText("Preparing the next "+batchCount+"-page OCR batch…"));
+                            main.post(()->status.setText("Preparing pages "+(batchStart+1)+"–"+(batchStart+batchCount)+" for OCR…"));
 
                             java.util.ArrayList<Bitmap> pageBitmaps=new java.util.ArrayList<>();
                             java.util.ArrayList<Exception> pageErrors=new java.util.ArrayList<>();
