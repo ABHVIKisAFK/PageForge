@@ -13,6 +13,8 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
 public final class ApiKeyStore {
+    // App-private preferences survive in-place APK updates. Keep STORE and KEY_ALIAS stable
+    // across versions so existing encrypted credentials remain readable after upgrades.
     private static final String STORE = "pageforge_api_keys";
     private static final String KEY_ALIAS = "pageforge_byok_master";
     private ApiKeyStore() {}
@@ -26,7 +28,8 @@ public final class ApiKeyStore {
         ByteBuffer payload = ByteBuffer.allocate(iv.length + encrypted.length);
         payload.put(iv);
         payload.put(encrypted);
-        prefs(context).edit().putString(name, Base64.encodeToString(payload.array(), Base64.NO_WRAP)).apply();
+        boolean saved = prefs(context).edit().putString(name, Base64.encodeToString(payload.array(), Base64.NO_WRAP)).commit();
+        if (!saved) throw new IllegalStateException("Could not persist the encrypted API key.");
     }
 
     public static String get(Context context, String name) {
