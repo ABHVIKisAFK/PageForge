@@ -63,7 +63,7 @@ public class AiReaderActivity extends Activity {
         LinearLayout.LayoutParams dp=wrap();dp.topMargin=dp(5);dp.bottomMargin=dp(6);root.addView(doc,dp);
         TextView privacy=text("Privacy: when you ask a question, selected document excerpts are sent directly to your chosen AI provider. Review that provider's privacy terms before sharing sensitive files.",12,0xff7e6c5e,false);
         LinearLayout.LayoutParams privacyParams=wrap();privacyParams.bottomMargin=dp(10);root.addView(privacy,privacyParams);
-        TextView connection=text("AI connection is built in. No URL or key setup is needed in the app.",12,0xff7e6c5e,false);root.addView(connection,withBottom(8));
+        TextView connection=text("Connect Groq, Gemini or a compatible AI provider in Settings → API keys.",12,0xff7e6c5e,false);root.addView(connection,withBottom(8));
         importPdf=button("Import any PDF",false);
         root.addView(importPdf,withBottom(10));
         importPdf.setOnClickListener(v->choosePdf());
