@@ -46,7 +46,7 @@ public class ApiSettingsActivity extends Activity {
         addRadio(aiProviders, "Groq", "groq"); addRadio(aiProviders, "Gemini", "gemini");
         addRadio(aiProviders, "Custom OpenAI-compatible API", "custom");
         root.addView(aiProviders, params(0, 8));
-        gemini = keyField("Gemini API key", "gemini_key"); root.addView(gemini, params(0, 8));
+        gemini = keyField("Gemini API key (AI + OCR)", "gemini_key"); root.addView(gemini, params(0, 8));
         groq = keyField("Groq API key", "groq_key"); root.addView(groq, params(0, 8));
         customAiEndpoint = field("Custom AI endpoint URL", prefs.getString("custom_ai_endpoint", ""));
         customAiModel = field("Model name (from your provider)", prefs.getString("custom_ai_model", ""));
@@ -142,9 +142,12 @@ public class ApiSettingsActivity extends Activity {
             saveKey(gemini,"gemini_key"); saveKey(groq,"groq_key"); saveKey(ocrSpace,"ocrspace_key");
             saveKey(customAiKey,"custom_ai_key"); saveKey(customOcrKey,"custom_ocr_key");
             String ai = selected(aiProviders,"groq"), ocr = selected(ocrProviders,"cloud");
-            if ("custom".equals(ai)) validateCustom(customAiEndpoint.getText().toString(), customAiModel.getText().toString(), "AI");
-            if ("custom".equals(ocr)) validateCustom(customOcrEndpoint.getText().toString(), customOcrModel.getText().toString(), "OCR");
-            if ("gemini".equals(ocr) && ApiKeyStore.get(this, "gemini_key").isEmpty() && gemini.getText().toString().trim().isEmpty()) throw new Exception("Add a Gemini API key or select PageForge Cloud OCR.");
+            if ("custom".equals(ai)) { validateCustom(customAiEndpoint.getText().toString(), customAiModel.getText().toString(), "AI"); if (ApiKeyStore.get(this, "custom_ai_key").isEmpty()) throw new Exception("Add your custom AI API key."); }
+            if ("groq".equals(ai) && ApiKeyStore.get(this, "groq_key").isEmpty()) throw new Exception("Add your Groq API key.");
+            if ("gemini".equals(ai) && ApiKeyStore.get(this, "gemini_key").isEmpty()) throw new Exception("Add your Gemini API key.");
+            if ("custom".equals(ocr)) { validateCustom(customOcrEndpoint.getText().toString(), customOcrModel.getText().toString(), "OCR"); if (ApiKeyStore.get(this, "custom_ocr_key").isEmpty()) throw new Exception("Add your custom OCR API key."); }
+            if ("ocrspace".equals(ocr) && ApiKeyStore.get(this, "ocrspace_key").isEmpty()) throw new Exception("Add your OCR.space API key.");
+            if ("gemini".equals(ocr) && ApiKeyStore.get(this, "gemini_key").isEmpty()) throw new Exception("Add a Gemini API key or select PageForge Cloud OCR.");
             getSharedPreferences("pageforge", MODE_PRIVATE).edit()
                 .putString("ai_provider", ai).putString("ocr_provider", ocr)
                 .putString("custom_ai_endpoint", customAiEndpoint.getText().toString().trim())
