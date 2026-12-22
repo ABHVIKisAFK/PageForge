@@ -138,6 +138,7 @@ public class OcrActivity extends Activity {
         runButton.setOnClickListener(v->startOcr());
         if(!previous.trim().isEmpty()) askButton.setEnabled(true);
         setContentView(root);
+        PageForgeMotion.apply(root);
         restoreBackgroundJobState();
     }
 
