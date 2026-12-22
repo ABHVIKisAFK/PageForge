@@ -93,6 +93,7 @@ public class SavedFilesActivity extends Activity {
         scroll.addView(fileList);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1f));
         setContentView(root);
+        PageForgeMotion.apply(root);
         loadFiles();
     }
 
