@@ -162,7 +162,8 @@ public class ApiSettingsActivity extends Activity {
             if ("cloud".equals(ocr)) ocr = "device";
             if ("custom".equals(ai) && (!customAiEndpoint.getText().toString().trim().isEmpty() || !customAiModel.getText().toString().trim().isEmpty())) validateCustom(customAiEndpoint.getText().toString(), customAiModel.getText().toString(), "AI");
             if ("custom".equals(ocr)) { validateCustom(customOcrEndpoint.getText().toString(), customOcrModel.getText().toString(), "OCR"); if (ApiKeyStore.get(this, "custom_ocr_key").isEmpty()) throw new Exception("Add your custom OCR API key."); }
-            if ("gemini".equals(ai) && ApiKeyStore.get(this, "gemini_ai_key").isEmpty()) throw new Exception("Add your Gemini AI Reader API key.");
+            // AI Reader credentials are validated when AI Reader is used, not when saving OCR settings.
+            // This lets users select and save private on-device OCR without configuring an AI provider.
             if ("ocrspace".equals(ocr) && ApiKeyStore.get(this, "ocrspace_key").isEmpty()) throw new Exception("Add your OCR.space API key.");
             if ("gemini".equals(ocr) && ApiKeyStore.get(this, "gemini_ocr_key").isEmpty()) throw new Exception("Add your separate Gemini OCR API key or select on-device OCR.");
             getSharedPreferences("pageforge", MODE_PRIVATE).edit()
