@@ -11,7 +11,7 @@ import android.view.Gravity;
 import android.graphics.drawable.GradientDrawable;
 
 public class ApiSettingsActivity extends Activity {
-    private EditText gemini, groq, ocrSpace, customAiKey, customAiEndpoint, customAiModel,
+    private EditText geminiAi, geminiOcr, groq, ocrSpace, customAiKey, customAiEndpoint, customAiModel,
         customOcrKey, customOcrEndpoint, customOcrModel, aiWebsite, ocrWebsite;
     private RadioGroup aiProviders, ocrProviders;
     private Spinner aiPreset;
@@ -22,6 +22,7 @@ public class ApiSettingsActivity extends Activity {
         super.onCreate(state);
         PageForgeStyle.applyBars(this);
         android.content.SharedPreferences prefs = getSharedPreferences("pageforge", MODE_PRIVATE);
+        migrateLegacyGeminiKey();
         ScrollView scroll = new ScrollView(this);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -46,7 +47,7 @@ public class ApiSettingsActivity extends Activity {
         addRadio(aiProviders, "Groq", "groq"); addRadio(aiProviders, "Gemini", "gemini");
         addRadio(aiProviders, "Custom OpenAI-compatible API", "custom");
         root.addView(aiProviders, params(0, 8));
-        gemini = keyField("Gemini API key (AI + OCR)", "gemini_key"); root.addView(gemini, params(0, 8));
+        geminiAi = keyField("Gemini API key (AI Reader only)", "gemini_ai_key"); root.addView(geminiAi, params(0, 8));
         groq = keyField("Groq API key", "groq_key"); root.addView(groq, params(0, 8));
         customAiEndpoint = field("Custom AI endpoint URL", prefs.getString("custom_ai_endpoint", ""));
         customAiModel = field("Model name (from your provider)", prefs.getString("custom_ai_model", ""));
@@ -78,6 +79,7 @@ public class ApiSettingsActivity extends Activity {
         addRadio(ocrProviders, "On-device OCR (private)", "device"); addRadio(ocrProviders, "Gemini Vision OCR", "gemini"); addRadio(ocrProviders, "OCR.space", "ocrspace");
         addRadio(ocrProviders, "Custom OpenAI-compatible Vision API", "custom");
         root.addView(ocrProviders, params(0, 8));
+        geminiOcr = keyField("Gemini API key (OCR only)", "gemini_ocr_key"); root.addView(geminiOcr, params(0, 8));
         ocrSpace = keyField("OCR.space API key", "ocrspace_key"); root.addView(ocrSpace, params(0, 8));
         customOcrEndpoint = field("Custom OCR endpoint URL", prefs.getString("custom_ocr_endpoint", ""));
         customOcrModel = field("Vision model name (from your provider)", prefs.getString("custom_ocr_model", ""));
@@ -108,8 +110,8 @@ public class ApiSettingsActivity extends Activity {
             .setMessage("This removes all saved provider keys from this device.")
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Clear", (d, w) -> {
-                for (String key : new String[]{"gemini_key","groq_key","ocrspace_key","custom_ai_key","custom_ocr_key"}) ApiKeyStore.remove(this, key);
-                gemini.setText(""); groq.setText(""); ocrSpace.setText(""); customAiKey.setText(""); customOcrKey.setText("");
+                for (String key : new String[]{"gemini_ai_key","gemini_ocr_key","gemini_key","groq_key","ocrspace_key","custom_ai_key","custom_ocr_key"}) ApiKeyStore.remove(this, key);
+                geminiAi.setText(""); geminiOcr.setText(""); groq.setText(""); ocrSpace.setText(""); customAiKey.setText(""); customOcrKey.setText("");
                 status.setText("Saved keys cleared from this device.");
             }).show());
 
@@ -123,6 +125,20 @@ public class ApiSettingsActivity extends Activity {
         root.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         setContentView(scroll);
         PageForgeMotion.apply(scroll);
+    }
+
+    private void migrateLegacyGeminiKey() {
+        String legacy = ApiKeyStore.get(this, "gemini_key");
+        if (legacy.isEmpty()) return;
+        try {
+            if (ApiKeyStore.get(this, "gemini_ai_key").isEmpty())
+                ApiKeyStore.put(this, "gemini_ai_key", legacy);
+            if (ApiKeyStore.get(this, "gemini_ocr_key").isEmpty())
+                ApiKeyStore.put(this, "gemini_ocr_key", legacy);
+            ApiKeyStore.remove(this, "gemini_key");
+        } catch (Exception error) {
+            // Keep the legacy credential intact if migration cannot be completed.
+        }
     }
 
     private void updateProviderFields() {
@@ -140,14 +156,15 @@ public class ApiSettingsActivity extends Activity {
 
     private void saveKeys() {
         try {
-            saveKey(gemini,"gemini_key"); saveKey(groq,"groq_key"); saveKey(ocrSpace,"ocrspace_key");
+            saveKey(geminiAi,"gemini_ai_key"); saveKey(geminiOcr,"gemini_ocr_key"); saveKey(groq,"groq_key"); saveKey(ocrSpace,"ocrspace_key");
             saveKey(customAiKey,"custom_ai_key"); saveKey(customOcrKey,"custom_ocr_key");
             String ai = selected(aiProviders,"groq"), ocr = selected(ocrProviders,"device");
             if ("cloud".equals(ocr)) ocr = "device";
             if ("custom".equals(ai) && (!customAiEndpoint.getText().toString().trim().isEmpty() || !customAiModel.getText().toString().trim().isEmpty())) validateCustom(customAiEndpoint.getText().toString(), customAiModel.getText().toString(), "AI");
             if ("custom".equals(ocr)) { validateCustom(customOcrEndpoint.getText().toString(), customOcrModel.getText().toString(), "OCR"); if (ApiKeyStore.get(this, "custom_ocr_key").isEmpty()) throw new Exception("Add your custom OCR API key."); }
+            if ("gemini".equals(ai) && ApiKeyStore.get(this, "gemini_ai_key").isEmpty()) throw new Exception("Add your Gemini AI Reader API key.");
             if ("ocrspace".equals(ocr) && ApiKeyStore.get(this, "ocrspace_key").isEmpty()) throw new Exception("Add your OCR.space API key.");
-            if ("gemini".equals(ocr) && ApiKeyStore.get(this, "gemini_key").isEmpty()) throw new Exception("Add a Gemini API key or select on-device OCR.");
+            if ("gemini".equals(ocr) && ApiKeyStore.get(this, "gemini_ocr_key").isEmpty()) throw new Exception("Add your separate Gemini OCR API key or select on-device OCR.");
             getSharedPreferences("pageforge", MODE_PRIVATE).edit()
                 .putString("ai_provider", ai).putString("ocr_provider", ocr)
                 .putString("custom_ai_endpoint", customAiEndpoint.getText().toString().trim())
@@ -156,7 +173,7 @@ public class ApiSettingsActivity extends Activity {
                 .putString("custom_ocr_model", customOcrModel.getText().toString().trim())
                 .putString("custom_ai_website", aiWebsite.getText().toString().trim())
                 .putString("custom_ocr_website", ocrWebsite.getText().toString().trim()).apply();
-            gemini.setText(""); groq.setText(""); ocrSpace.setText(""); customAiKey.setText(""); customOcrKey.setText("");
+            geminiAi.setText(""); geminiOcr.setText(""); groq.setText(""); ocrSpace.setText(""); customAiKey.setText(""); customOcrKey.setText("");
             status.setText("Settings saved. Keys are encrypted on this device." + ("ocrspace".equals(ocr) ? " OCR.space is now your primary OCR provider." : ""));
             Toast.makeText(this, "API settings saved", Toast.LENGTH_SHORT).show();
         } catch (Exception error) { status.setText("Could not save settings: " + error.getMessage()); }

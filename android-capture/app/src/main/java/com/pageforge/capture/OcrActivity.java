@@ -565,7 +565,7 @@ public class OcrActivity extends Activity {
     }
 
     private OcrResult requestGeminiOcr(Bitmap bitmap) throws Exception {
-        String key = ApiKeyStore.get(this, "gemini_key");
+        String key = ApiKeyStore.get(this, "gemini_ocr_key");
         if (key.isEmpty()) throw new IOException("Add your Gemini API key in Settings → API keys.");
         Bitmap scaled = bitmap;
         try {
