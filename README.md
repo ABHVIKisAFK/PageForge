@@ -39,7 +39,13 @@ Open saved PDFs in the built-in viewer, browse PageForge files and share support
 ### AI Reader
 Ask questions about an imported PDF or extracted text. The AI Reader uses relevant document content to help answer questions. Connect Groq, Gemini or a compatible OpenAI Chat Completions provider in Settings → API keys. Requests go directly from the device to the selected provider.
 
-### API providers
+### API key storage and app updates
+
+API keys are encrypted with Android Keystore and stored in PageForge's app-private preferences. They are retained during normal in-place app updates when the package name and signing certificate stay the same. The signed release workflow always uses the persistent `pageforge-release.jks` GitHub Actions secret and verifies the APK certificate against that keystore before publishing.
+
+Do not replace or regenerate the release keystore. Installing an APK signed with a different certificate requires uninstalling the old app, which erases its private API keys and other app data. Uninstalling the app or clearing its storage also erases locally stored keys. Unsigned/debug preview APKs are not the update path for signed public releases.
+
+## API providers
 
 Open **Settings → API keys** to configure:
 
