@@ -225,7 +225,7 @@ public class OcrActivity extends Activity {
             int startPage=resume ? Math.max(1,prefs.getInt("ocr_next_page",1)) : 1;
             int failedPages=0;
             int retakePages=0;
-            int fallbackPages=0;
+            int onlineProviderPages=0;
             try {
                 String type=getContentResolver().getType(input);
                 if("application/pdf".equals(type) || input.toString().toLowerCase().endsWith(".pdf")) {
@@ -283,7 +283,7 @@ public class OcrActivity extends Activity {
                                             .append("\nPlease retake this page with sharp focus, bright even lighting, the whole page visible and the camera held straight.\n\n");
                                     }else{
                                         String pageText=aiResult.text;
-                                        if("ocr.space".equals(aiResult.provider))fallbackPages++;
+                                        if(!"On-device".equals(aiResult.provider))onlineProviderPages++;
                                         if(pageText.startsWith("[IMAGE_QUALITY: RETAKE]")){
                                             retakePages++;
                                             pageText=pageText.substring("[IMAGE_QUALITY: RETAKE]".length()).trim();
@@ -309,13 +309,14 @@ public class OcrActivity extends Activity {
                         if(pdf.getPageCount()>500)all.append("\n[Only the first 500 pages were processed. Import the remaining pages separately.]");
                     }
                 } else {
+                    prefs.edit().putInt("ocr_total_pages",1).putInt("ocr_current_page",1).apply();
                     if(stopRequested) throw new IOException("OCR stopped by you.");
                     Bitmap bitmap=decodeImageSampled(input);
                     if(bitmap==null)throw new IllegalStateException("Could not decode the selected image. Try a standard JPEG or PNG photo.");
                     OcrResult aiResult;
                     try { aiResult=requestAiOcrWithFallback(bitmap); }
                     finally { bitmap.recycle(); }
-                    if("ocr.space".equals(aiResult.provider)) fallbackPages++;
+                    if(!"On-device".equals(aiResult.provider)) onlineProviderPages++;
                     String pageText=aiResult.text;
                     if(pageText.startsWith("[IMAGE_QUALITY: RETAKE]")){
                         retakePages++;
@@ -329,16 +330,16 @@ public class OcrActivity extends Activity {
                     prefs.edit().putBoolean("ocr_complete",true).putInt("ocr_next_page",1).apply();
                     main.post(()->{progressBar.setProgress(100);result.setText(all.toString());});
                 }
-                final int failedTotalForSummary=failedPages, retakeTotalForSummary=retakePages, fallbackTotalForSummary=fallbackPages;
+                final int failedTotalForSummary=failedPages, retakeTotalForSummary=retakePages, onlineProviderTotalForSummary=onlineProviderPages;
                 String extracted=all.toString().trim();
                 if(extracted.isEmpty())throw new IllegalStateException("No readable text found. Try a clearer scan or image.");
                 getSharedPreferences("pageforge",MODE_PRIVATE).edit().putString("last_ocr_text",extracted)
                     .putBoolean("ocr_background_running",false).putBoolean("ocr_complete",true).putBoolean("ocr_interrupted",false)
-                    .putString("ocr_status","Extraction complete.").putInt("ocr_next_page",1).putInt("ocr_current_page",batchTotalPages).apply();
+                    .putString("ocr_status","Extraction complete.").putInt("ocr_next_page",1).putInt("ocr_current_page",prefs.getInt("ocr_total_pages",1)).apply();
                 running=false;
                 stopService(new Intent(this,OcrKeepAliveService.class));
                 workerThread=null;
-                main.post(()->{result.setText(extracted);status.setText("Extraction complete. "+failedTotalForSummary+" page(s) could not be read; "+retakeTotalForSummary+" page(s) need clearer photos; backup recognition was used on "+fallbackTotalForSummary+" page(s). Your text is saved in PageForge.");runButton.setText("Extract again");runButton.setEnabled(true);askButton.setEnabled(true);stopButton.setEnabled(false);progressBar.setProgress(100);running=false;});
+                main.post(()->{result.setText(extracted);status.setText("Extraction complete. "+failedTotalForSummary+" page(s) could not be read; "+retakeTotalForSummary+" page(s) need clearer photos; your online OCR provider was used on "+onlineProviderTotalForSummary+" page(s). Your text is saved in PageForge.");runButton.setText("Extract again");runButton.setEnabled(true);askButton.setEnabled(true);stopButton.setEnabled(false);progressBar.setProgress(100);running=false;});
             } catch(Exception e) {
                 workerThread=null;
                 String partial=all.toString().trim();
