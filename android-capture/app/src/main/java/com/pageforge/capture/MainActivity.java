@@ -23,6 +23,7 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.LinearLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
@@ -39,6 +40,7 @@ public class MainActivity extends Activity {
     private float fontScale(){return getSharedPreferences("pageforge",MODE_PRIVATE).getFloat("font_scale",1.0f);}
     private int font(int base){return Math.round(base*fontScale());}
     private LinearLayout root, content, nav;
+    private HorizontalScrollView navScroll;
     private CheckBox authorizationCheck;
     private TextView statusText;
     private int selectedTab = 0;
@@ -56,18 +58,23 @@ public class MainActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.addView(content);
+        navScroll = new HorizontalScrollView(this);
+        navScroll.setHorizontalScrollBarEnabled(false);
+        navScroll.setFillViewport(false);
         nav = new LinearLayout(this);
         nav.setOrientation(LinearLayout.HORIZONTAL);
-        nav.setPadding(dp(10),dp(8),dp(10),dp(8));
-        nav.setBackground(round(surface(),dp(20)));
+        nav.setPadding(dp(8),dp(7),dp(8),dp(7));
+        nav.setBackground(round(surface(),dp(22)));
         nav.setElevation(dp(5));
+        navScroll.addView(nav,new HorizontalScrollView.LayoutParams(-2,-1));
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1f));
         LinearLayout.LayoutParams navParams=new LinearLayout.LayoutParams(-1,dp(66));
         navParams.setMargins(dp(12),dp(5),dp(12),dp(10));
-        root.addView(nav,navParams);
+        root.addView(navScroll,navParams);
         setContentView(root);
         if(state!=null) selectedTab=state.getInt("selected_tab",0);
         showTab(selectedTab);
+        PageForgeMotion.apply(root);
         UpdateChecker.check(this, false);
     }
 
@@ -96,6 +103,8 @@ public class MainActivity extends Activity {
             case 6: buildPhotoPdf(); break;
         }
         buildNav();
+        PageForgeMotion.refresh(content);
+        PageForgeMotion.refresh(nav);
     }
 
     private void addBrandHeader() {
@@ -241,7 +250,8 @@ public class MainActivity extends Activity {
             Intent i=new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:"+getPackageName()));
             startActivity(i);
         });
-        addCard("AI CONNECTION", "Open the AI document assistant. Its secure connection is built in.", "Configure AI", () -> startActivity(new Intent(this,AiReaderActivity.class)));
+        addCard("API KEYS & PROVIDERS", "Connect Groq, Gemini, OCR.space or a custom compatible provider. Keys are encrypted on this device.", "Manage API settings", () -> startActivity(new Intent(this,ApiSettingsActivity.class)));
+        addCard("AI READER", "Open the document assistant and ask questions about your files.", "Open AI Reader", () -> startActivity(new Intent(this,AiReaderActivity.class)));
         addCard("APP UPDATES", "Check GitHub for the latest signed PageForge release. Updates are downloaded in the background and verified against this app’s signing key.", "Check for updates", () -> UpdateChecker.check(this,true));
         addCard("GITHUB", "View the PageForge source code and release notes.", "Open repository", () -> { Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/ABHVIKisAFK/PageForge")); startActivity(i); });
         addBody("Captured photos follow your storage preference. Finished capture PDFs are saved to Documents/PageForge.");
@@ -249,20 +259,24 @@ public class MainActivity extends Activity {
 
     private void buildNav() {
         nav.removeAllViews();
-        String[] labels={"Home","OCR","AI","Photos","Viewer","Settings"};
-        int[] targets={0,2,3,6,5,4};
+        String[] labels={"Home","Capture","OCR","AI","Photos","Viewer","Settings"};
+        int[] targets={0,1,2,3,6,5,4};
         for(int i=0;i<labels.length;i++) {
             final int target=targets[i];
             boolean selected = selectedTab==target || (i==0 && selectedTab==1);
             TextView item=new TextView(this);
             item.setText(labels[i]);
             item.setTextSize(font(11));
+            item.setMinWidth(dp(68));
+            item.setPadding(dp(11),0,dp(11),0);
             item.setGravity(Gravity.CENTER);
             item.setTypeface(PageForgeStyle.typeface(this,selected?Typeface.BOLD:Typeface.NORMAL));
             item.setTextColor(selected?ACCENT:mutedColor());
             item.setBackground(round(selected?(darkMode()?Color.rgb(75,48,35):Color.rgb(255,239,226)):surface(),dp(14)));
             item.setOnClickListener(v->{if(target==5)startActivity(new Intent(this,SavedFilesActivity.class));else showTab(target);});
-            nav.addView(item,new LinearLayout.LayoutParams(0,-1,1f));
+            LinearLayout.LayoutParams tabParams=new LinearLayout.LayoutParams(-2,-1);
+            tabParams.setMargins(dp(4),0,dp(4),0);
+            nav.addView(item,tabParams);
         }
     }
 
