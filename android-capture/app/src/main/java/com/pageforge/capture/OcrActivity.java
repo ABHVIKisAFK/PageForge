@@ -33,6 +33,11 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import org.json.JSONObject;
+import com.google.android.gms.tasks.Tasks;
+import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.text.TextRecognition;
+import com.google.mlkit.vision.text.TextRecognizer;
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 
 public class OcrActivity extends Activity {
     private static final int PICK_DOCUMENT = 7301;
@@ -95,7 +100,7 @@ public class OcrActivity extends Activity {
         root.addView(eyebrow);
         TextView title = text("Turn pages into text.",28,0xff30251d,true);
         LinearLayout.LayoutParams tp=wrap(); tp.topMargin=dp(8); root.addView(title,tp);
-        TextView intro=text("Import a PDF or image. PageForge cloud OCR reads scanned pages and handwriting, preserves page labels and saves progress as it works.",14,0xff7e6c5e,false);
+        TextView intro=text("Import a PDF or image. Recognise pages privately on this device, or connect your own Gemini Vision or compatible OCR provider.",14,0xff7e6c5e,false);
         LinearLayout.LayoutParams ip=wrap(); ip.topMargin=dp(7); ip.bottomMargin=dp(16); root.addView(intro,ip);
         LinearLayout sourceCard=card();
         source=text("No document selected.",13,0xff7e6c5e,false);
@@ -263,31 +268,12 @@ public class OcrActivity extends Activity {
                                 pageErrors.add(renderError);
                             }
 
-                            boolean canBatch="cloud".equals(prefs.getString("ocr_provider","cloud")) && batchCount==2 && !batchOcrDisabled && pageErrors.get(0)==null && pageErrors.get(1)==null;
-                            if(canBatch){
-                                try{
-                                    pageResults.addAll(requestAiOcrBatch(pageBitmaps));
-                                    pageErrors.set(0,null);
-                                    pageErrors.set(1,null);
-                                }catch(Exception batchError){
-                                    // A batch is an optimisation only. If the response is too large,
-                                    // malformed, overloaded or otherwise unusable, retain the
-                                    // original per-page OCR path for both pages.
-                                    pageResults.clear();
-                                    for(int offset=0;offset<batchCount;offset++){
-                                        if(isStopRequested())throw new IOException("OCR stopped by you.");
-                                        try{pageResults.add(requestAiOcrWithFallback(pageBitmaps.get(offset)));}
-                                        catch(Exception individualError){pageResults.add(null);pageErrors.set(offset,individualError);}
-                                    }
-                                }
-                            }else{
-                                for(int offset=0;offset<batchCount;offset++){
-                                    if(pageErrors.get(offset)!=null){pageResults.add(null);continue;}
-                                    if(isStopRequested())throw new IOException("OCR stopped by you.");
-                                    try{pageResults.add(requestAiOcrWithFallback(pageBitmaps.get(offset)));}
-                                    catch(Exception individualError){pageResults.add(null);pageErrors.set(offset,individualError);}
-                                }
-                            }
+                            for(int offset=0;offset<batchCount;offset++){
+                if(pageErrors.get(offset)!=null){pageResults.add(null);continue;}
+                if(isStopRequested())throw new IOException("OCR stopped by you.");
+                try{pageResults.add(requestAiOcrWithFallback(pageBitmaps.get(offset)));}
+                catch(Exception individualError){pageResults.add(null);pageErrors.set(offset,individualError);}
+            }
 
                             try{
                                 for(int offset=0;offset<batchCount;offset++){
@@ -437,218 +423,27 @@ public class OcrActivity extends Activity {
         OcrResult(String text,String provider,String model){this.text=text;this.provider=provider;this.model=model;}
     }
 
-    private static final class RateLimitException extends IOException {
-        final long retryAfterMs;
-        RateLimitException(String message, long retryAfterMs) {
-            super(message);
-            this.retryAfterMs = Math.max(1_000L, Math.min(retryAfterMs, 180_000L));
-        }
-    }
-
-    // Respect the server's Retry-After header instead of terminating a long PDF
-    // after the server's 12-requests-per-minute OCR window is exhausted.
-    // The OCR endpoint allows 10 requests per minute per IP. Start requests
-    // at least 6.1 seconds apart, but let the OCR processing time count toward
-    // that interval instead of sleeping a fixed amount after every page.
-    private void waitForPrimaryOcrSlot() throws IOException {
-        // A batch of up to nine pages fits inside the server's ten-request
-        // minute window, so do not slow down short PDFs unnecessarily.
-        if (batchTotalPages <= 9) {
-            lastPrimaryOcrRequestAt = System.currentTimeMillis();
-            return;
-        }
-        long remaining = PRIMARY_OCR_MIN_INTERVAL_MS - (System.currentTimeMillis() - lastPrimaryOcrRequestAt);
-        while (remaining > 0 && !isStopRequested()) {
-            long seconds = Math.max(1L, (remaining + 999L) / 1000L);
-            final int page = batchCurrentPage;
-            final int total = batchTotalPages;
-            main.post(() -> status.setText("Balancing OCR speed · page " + page + " of " + total
-                + " · next request in about " + seconds + "s"));
-            try {
-                long slice = Math.min(remaining, 250L);
-                Thread.sleep(slice);
-            } catch (InterruptedException interrupted) {
-                if (isStopRequested()) throw new IOException("OCR stopped by you.", interrupted);
-                Thread.currentThread().interrupt();
-                throw new IOException("OCR pacing was interrupted.", interrupted);
-            }
-            remaining = PRIMARY_OCR_MIN_INTERVAL_MS - (System.currentTimeMillis() - lastPrimaryOcrRequestAt);
-        }
-        if (isStopRequested()) throw new IOException("OCR stopped by you.");
-        lastPrimaryOcrRequestAt = System.currentTimeMillis();
-    }
-
-    private java.util.List<OcrResult> requestAiOcrBatch(java.util.List<Bitmap> bitmaps) throws Exception {
-        if(bitmaps==null||bitmaps.size()!=2)throw new IOException("A batch must contain exactly two pages.");
-        waitForPrimaryOcrSlot();
-        org.json.JSONArray images=new org.json.JSONArray();
-        int totalEncodedLength=0;
-        for(Bitmap bitmap:bitmaps){
-            Bitmap scaled=bitmap;
-            try{
-                if(bitmap.getWidth()>2400||bitmap.getHeight()>2400){
-                    float factor=Math.min(2400f/bitmap.getWidth(),2400f/bitmap.getHeight());
-                    scaled=Bitmap.createScaledBitmap(bitmap,Math.max(1,Math.round(bitmap.getWidth()*factor)),Math.max(1,Math.round(bitmap.getHeight()*factor)),true);
-                }
-                ByteArrayOutputStream bytes=new ByteArrayOutputStream();
-                int[] qualities={82,76,68,60};
-                for(int quality:qualities){
-                    bytes.reset();
-                    scaled.compress(Bitmap.CompressFormat.JPEG,quality,bytes);
-                    if(bytes.size()<=2_700_000)break;
-                }
-                if(bytes.size()>2_700_000)throw new IOException("A page is too large for a safe OCR batch.");
-                String data="data:image/jpeg;base64,"+Base64.encodeToString(bytes.toByteArray(),Base64.NO_WRAP);
-                totalEncodedLength+=data.length();
-                if(totalEncodedLength>3_650_000)throw new IOException("The two-page batch exceeds the safe request size. Using individual OCR.");
-                JSONObject item=new JSONObject();
-                item.put("image",data);
-                item.put("mimeType","image/jpeg");
-                images.put(item);
-            }finally{
-                if(scaled!=bitmap)scaled.recycle();
-            }
-        }
-        JSONObject body=new JSONObject();
-        body.put("images",images);
-        HttpURLConnection connection=null;
-        try{
-            connection=(HttpURLConnection)new URL(PageForgeApi.OCR_BATCH_URL).openConnection();
-            activeConnection=connection;
-            connection.setRequestMethod("POST");
-            connection.setConnectTimeout(20000);
-            connection.setReadTimeout(65000);
-            connection.setDoOutput(true);
-            connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
-            try(OutputStream out=connection.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}
-            int code=connection.getResponseCode();
-            InputStream stream=code>=200&&code<300?connection.getInputStream():connection.getErrorStream();
-            if(stream==null)throw new IOException("PageForge batch OCR returned an empty server response.");
-            StringBuilder raw=new StringBuilder();
-            try(BufferedReader reader=new BufferedReader(new InputStreamReader(stream,StandardCharsets.UTF_8))){
-                String line;while((line=reader.readLine())!=null)raw.append(line);
-            }
-            if(code<200||code>=300){
-                if(code==404)batchOcrDisabled=true;
-                String message;
-                try{message=new JSONObject(raw.toString()).optString("error","Batch OCR failed (HTTP "+code+").");}
-                catch(Exception ignored){message="Batch OCR endpoint returned a non-JSON response (HTTP "+code+").";}
-                String retry=connection.getHeaderField("Retry-After");
-                if(code==429||(code==503&&retry!=null)){
-                    long seconds=60L;
-                    try{if(retry!=null)seconds=Long.parseLong(retry.trim());}catch(NumberFormatException ignored){}
-                    throw new RateLimitException(message,seconds*1000L);
-                }
-                throw new IOException(message);
-            }
-            JSONObject response=new JSONObject(raw.toString());
-            org.json.JSONArray pages=response.optJSONArray("pages");
-            if(pages==null||pages.length()!=2)throw new IOException("Batch OCR did not return two separate pages.");
-            String provider=response.optString("provider","gemini");
-            String model=response.optString("model","gemini-3.5-flash-lite");
-            java.util.ArrayList<OcrResult> results=new java.util.ArrayList<>();
-            for(int i=0;i<2;i++){
-                String pageText=pages.optString(i,"").trim();
-                if(pageText.isEmpty())throw new IOException("Batch OCR returned an empty page. Retrying individually.");
-                results.add(new OcrResult(pageText,provider,model));
-            }
-            return results;
-        }finally{
-            if(connection!=null)connection.disconnect();
-            if(activeConnection==connection)activeConnection=null;
-        }
-    }
-
-    private OcrResult requestAiOcrWithRetry(Bitmap bitmap) throws Exception {
-        int transientRetries = 0;
-        int rateLimitRetries = 0;
-        while (!isStopRequested()) {
-            try {
-                waitForPrimaryOcrSlot();
-                return requestAiOcr(bitmap);
-            } catch (Exception error) {
-                if (isStopRequested()) throw new IOException("OCR stopped by you.", error);
-                if (error instanceof RateLimitException) {
-                    // Temporary overload and server rate limits are recoverable.
-                    // Honour Retry-After and keep trying this same page before fallback.
-                    if (rateLimitRetries >= 5) throw error;
-                    long waitMs = ((RateLimitException) error).retryAfterMs + 1_000L;
-                    rateLimitRetries++;
-                    final int attempt = rateLimitRetries;
-                    main.post(() -> status.setText("OCR service is busy. Retry " + attempt +
-                        " of 5 in " + Math.max(1, (waitMs + 999L) / 1000L) + " seconds…"));
-                    waitForOcrRetry(waitMs);
-                    continue;
-                }
-                String message = error.getMessage() == null ? "" : error.getMessage().toLowerCase(java.util.Locale.ROOT);
-                boolean transientFailure = message.contains("timed out")
-                    || message.contains("empty ocr result") || message.contains("empty server response")
-                    || message.contains("could not reach") || message.contains("502")
-                    || message.contains("503") || message.contains("408") || message.contains("temporarily unavailable")
-                    || message.contains("high demand") || message.contains("overload") || message.contains("try again later")
-                    || message.contains("capacity") || message.contains("resource exhausted")
-                    || message.contains("internal server error") || message.contains("bad gateway")
-                    || message.contains("service unavailable");
-                if (!transientFailure || transientRetries >= 4) throw error;
-                long waitMs = Math.min(30_000L, 2_000L * (1L << transientRetries));
-                transientRetries++;
-                final int attempt = transientRetries;
-                main.post(() -> status.setText("Temporary OCR service error. Retrying this same page (" +
-                    attempt + " of 4)…"));
-                waitForOcrRetry(waitMs);
-            }
-        }
-        throw new IOException("OCR stopped by you.");
-    }
-
-    private void waitForOcrRetry(long waitMs) throws IOException {
-        long remaining = Math.max(0L, waitMs);
-        while (remaining > 0L && !isStopRequested()) {
-            long slice = Math.min(remaining, 500L);
-            try {
-                Thread.sleep(slice);
-            } catch (InterruptedException interrupted) {
-                if (isStopRequested()) throw new IOException("OCR stopped by you.", interrupted);
-                Thread.currentThread().interrupt();
-                throw new IOException("OCR retry was interrupted.", interrupted);
-            }
-            remaining -= slice;
-        }
-        if (isStopRequested()) throw new IOException("OCR stopped by you.");
-    }
-
     private OcrResult requestAiOcrWithFallback(Bitmap bitmap) throws Exception {
-        String selected = getSharedPreferences("pageforge", MODE_PRIVATE).getString("ocr_provider", "cloud");
-        Exception primaryError;
-        try {
-            if ("ocrspace".equals(selected)) return requestOcrSpace(bitmap);
-            if ("custom".equals(selected)) return requestCustomVisionOcr(bitmap);
-            if ("gemini".equals(selected)) return requestGeminiOcr(bitmap);
-            return requestAiOcrWithRetry(bitmap);
-        } catch (Exception error) {
-            if (isStopRequested()) throw error;
-            primaryError = error;
-        }
-        main.post(() -> status.setText("Selected OCR provider unavailable. Trying PageForge backup OCR…"));
-        try {
-            if ("cloud".equals(selected)) return requestCloudflareOcr(bitmap);
-            try { return requestAiOcrWithRetry(bitmap); }
-            catch (Exception cloudError) {
-                try { return requestCloudflareOcr(bitmap); }
-                catch (Exception backupError) {
-                    throw new IOException("Selected provider and PageForge backups failed. Selected: "
-                        + safeMessage(primaryError) + " PageForge: " + safeMessage(cloudError)
-                        + " Backup: " + safeMessage(backupError), backupError);
-                }
-            }
-        } catch (Exception backupError) {
-            throw new IOException("OCR failed. Selected provider: " + safeMessage(primaryError)
-                + " Backup: " + safeMessage(backupError), backupError);
-        }
+        String selected = getSharedPreferences("pageforge", MODE_PRIVATE).getString("ocr_provider", "device");
+        if ("cloud".equals(selected)) selected = "device"; // Migrate settings from older versions.
+        if ("device".equals(selected)) return requestOnDeviceOcr(bitmap);
+        if ("ocrspace".equals(selected)) return requestOcrSpace(bitmap);
+        if ("custom".equals(selected)) return requestCustomVisionOcr(bitmap);
+        if ("gemini".equals(selected)) return requestGeminiOcr(bitmap);
+        throw new IOException("Choose an OCR provider in Settings → API keys.");
     }
 
-    private String safeMessage(Exception error) {
-        return error.getMessage() == null ? "Recognition failed." : error.getMessage();
+    private OcrResult requestOnDeviceOcr(Bitmap bitmap) throws Exception {
+        TextRecognizer recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+        try {
+            com.google.mlkit.vision.text.Text result =
+                Tasks.await(recognizer.process(InputImage.fromBitmap(bitmap, 0)));
+            String extracted = result.getText() == null ? "" : result.getText().trim();
+            if (extracted.isEmpty()) throw new IOException("On-device OCR found no readable text on this page.");
+            return new OcrResult(extracted, "On-device", "ML Kit");
+        } finally {
+            recognizer.close();
+        }
     }
 
     // The backup service accepts images up to 1 MB. Compress a copy so the
@@ -677,83 +472,6 @@ public class OcrActivity extends Activity {
         } finally {
             if (ownsCurrent && !current.isRecycled()) current.recycle();
         }
-    }
-
-    private OcrResult requestCloudflareOcr(Bitmap bitmap) throws Exception {
-        HttpURLConnection connection = null;
-        try {
-            byte[] imageBytes = compressForOcrSpace(bitmap);
-            String encoded = Base64.encodeToString(imageBytes, Base64.NO_WRAP);
-            JSONObject body = new JSONObject();
-            body.put("image", "data:image/jpeg;base64," + encoded);
-            body.put("mimeType", "image/jpeg");
-            connection = (HttpURLConnection) new URL(PageForgeApi.OCR_BACKUP_URL).openConnection();
-            activeConnection = connection;
-            connection.setRequestMethod("POST");
-            connection.setConnectTimeout(20000);
-            connection.setReadTimeout(45000);
-            connection.setDoOutput(true);
-            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
-            try (OutputStream out = connection.getOutputStream()) {
-                out.write(body.toString().getBytes(StandardCharsets.UTF_8));
-            }
-            int code = connection.getResponseCode();
-            InputStream stream = code >= 200 && code < 300 ? connection.getInputStream() : connection.getErrorStream();
-            if (stream == null) throw new IOException("Backup OCR returned an empty response (HTTP " + code + ").");
-            StringBuilder raw = new StringBuilder();
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
-                String line;
-                while ((line = reader.readLine()) != null) raw.append(line);
-            }
-            JSONObject response = new JSONObject(raw.toString());
-            if (code < 200 || code >= 300 || !response.optBoolean("success", false)) {
-                String message = response.optString("error", "Backup OCR failed (HTTP " + code + ").");
-                throw new IOException(message);
-            }
-            String text = response.optString("text", "").trim();
-            if (text.isEmpty()) throw new IOException("Backup OCR returned no readable text.");
-            return new OcrResult(text, "ocr.space", "Engine 3");
-        } finally {
-            if (connection != null) connection.disconnect();
-            if (activeConnection == connection) activeConnection = null;
-        }
-    }
-
-    private OcrResult requestAiOcr(Bitmap bitmap) throws Exception {
-        HttpURLConnection connection=null;
-        try {
-            Bitmap scaled=bitmap;
-            int max=2400;
-            if(bitmap.getWidth()>max||bitmap.getHeight()>max){
-                float factor=Math.min(max/(float)bitmap.getWidth(),max/(float)bitmap.getHeight());
-                scaled=Bitmap.createScaledBitmap(bitmap,Math.max(1,Math.round(bitmap.getWidth()*factor)),Math.max(1,Math.round(bitmap.getHeight()*factor)),true);
-            }
-            ByteArrayOutputStream bytes=new ByteArrayOutputStream();
-            int[] qualities={82,76,68,60};
-            for(int quality:qualities){
-                bytes.reset();
-                scaled.compress(Bitmap.CompressFormat.JPEG,quality,bytes);
-                if(bytes.size()<=2700000)break;
-            }
-            if(scaled!=bitmap)scaled.recycle();
-            if(bytes.size()>2700000)throw new IOException("This page image is too large for cloud OCR. Try a lower-resolution scan.");
-            String encoded=Base64.encodeToString(bytes.toByteArray(),Base64.NO_WRAP);
-            JSONObject body=new JSONObject();body.put("image","data:image/jpeg;base64,"+encoded);body.put("mimeType","image/jpeg");
-            connection=(HttpURLConnection)new URL(PageForgeApi.OCR_URL).openConnection();
-            activeConnection=connection;
-            connection.setRequestMethod("POST");connection.setConnectTimeout(20000);connection.setReadTimeout(65000);connection.setDoOutput(true);
-            connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
-            try(OutputStream out=connection.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}
-            int code=connection.getResponseCode();InputStream stream=code>=200&&code<300?connection.getInputStream():connection.getErrorStream();
-            if(stream==null)throw new IOException("PageForge OCR returned an empty server response.");
-            StringBuilder raw=new StringBuilder();try(BufferedReader reader=new BufferedReader(new InputStreamReader(stream,StandardCharsets.UTF_8))){String line;while((line=reader.readLine())!=null)raw.append(line);}
-            if(code<200||code>=300){android.util.Log.w("PageForgeOCR","PageForge OCR failed ("+code+"): "+raw);String message;try{message=new JSONObject(raw.toString()).optString("error","PageForge OCR failed (HTTP "+code+").");}catch(Exception ignored){message="PageForge OCR endpoint returned a non-JSON response (HTTP "+code+"). Check the deployment URL and protection settings.";}String retry=connection.getHeaderField("Retry-After");if(code==429||(code==503&&retry!=null)){long seconds=code==429?60L:30L;try{if(retry!=null)seconds=Long.parseLong(retry.trim());}catch(NumberFormatException ignored){}throw new RateLimitException(message,seconds*1000L);}throw new IOException(message);}
-            JSONObject response=new JSONObject(raw.toString());
-            String text=response.optString("text",null);
-            if(text==null||text.trim().isEmpty())throw new IOException("PageForge OCR returned an empty result.");
-            return new OcrResult(text,response.optString("provider","gemini"),response.optString("model","gemini-3.5-flash-lite"));
-        } catch(Exception error){android.util.Log.w("PageForgeOCR","PageForge OCR failed.",error);throw error;}
-        finally{if(connection!=null)connection.disconnect();if(activeConnection==connection)activeConnection=null;}
     }
 
     private OcrResult requestOcrSpace(Bitmap bitmap) throws Exception {
