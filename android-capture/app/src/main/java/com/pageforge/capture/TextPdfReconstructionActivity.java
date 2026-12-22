@@ -383,24 +383,7 @@ public class TextPdfReconstructionActivity extends Activity {
                 equation.setTextSize(12f);
                 equation.setTypeface(Typeface.create(selectedTypeface, Typeface.BOLD));
 
-                String[] lines = normalizeSource(source).split("\n", -1);
-                for (String raw : lines) {
-                    String trimmed = raw.trim();
-                    if (trimmed.isEmpty()) {
-                        composer.addGap(7f);
-                        continue;
-                    }
-                    if (isHeading(trimmed)) {
-                        String value = trimmed.startsWith("# ") ? trimmed.substring(2).trim() : trimmed;
-                        composer.drawWrapped(formatMath(value), heading, false, 19f, 8f);
-                    } else if (isEquation(trimmed)) {
-                        composer.drawWrapped(formatMath(trimmed), equation, true, 19f, 10f);
-                    } else {
-                        String value = formatMath(trimmed);
-                        if (value.startsWith("- ") || value.startsWith("* ")) value = "• " + value.substring(2);
-                        composer.drawWrapped(value, body, false, 16f, 7f);
-                    }
-                }
+                renderStructuredDocument(source, composer, body, heading, equation);
                 composer.finish();
 
                 ContentValues values = new ContentValues();
@@ -435,6 +418,83 @@ public class TextPdfReconstructionActivity extends Activity {
                 document.close();
             }
         });
+    }
+
+
+    private static final int BLOCK_PARAGRAPH=0, BLOCK_HEADING=1, BLOCK_CAPTION=2, BLOCK_CALLOUT=3;
+    private static final class LayoutBlock {
+        int type; String title; String text;
+        LayoutBlock(int t,String h,String v){type=t;title=h;text=v;}
+    }
+
+    // Join wrapped OCR lines into paragraphs and rebuild common textbook structures.
+    private void renderStructuredDocument(String source,PdfComposer c,Paint body,Paint heading,Paint equation) {
+        java.util.ArrayList<LayoutBlock> blocks=new java.util.ArrayList<>();
+        StringBuilder paragraph=new StringBuilder(), callout=new StringBuilder();
+        String calloutTitle=null;
+        java.util.HashSet<String> seen=new java.util.HashSet<>();
+        for(String raw:normalizeSource(source).split("\\n",-1)) {
+            String s=raw.replaceAll("\\s+"," ").trim();
+            if(s.isEmpty()){flushParagraph(blocks,paragraph);continue;}
+            if(s.matches("(?i)^\\[\\s*page\\s*\\d+\\s*\\]$")) {
+                flushParagraph(blocks,paragraph); flushCallout(blocks,calloutTitle,callout); calloutTitle=null; continue;
+            }
+            if(isLayoutNoise(s,seen)) continue;
+            if(isLayoutCallout(s)) {
+                flushParagraph(blocks,paragraph); flushCallout(blocks,calloutTitle,callout);
+                calloutTitle=s; callout.setLength(0); continue;
+            }
+            if(isLayoutCaption(s)) {
+                flushParagraph(blocks,paragraph); flushCallout(blocks,calloutTitle,callout); calloutTitle=null;
+                blocks.add(new LayoutBlock(BLOCK_CAPTION,"",s)); continue;
+            }
+            if(isLayoutHeading(s)) {
+                flushParagraph(blocks,paragraph); flushCallout(blocks,calloutTitle,callout); calloutTitle=null;
+                blocks.add(new LayoutBlock(BLOCK_HEADING,"",s)); continue;
+            }
+            if(calloutTitle!=null) { if(callout.length()>0)callout.append(" "); callout.append(s); }
+            else { if(paragraph.length()>0)paragraph.append(" "); paragraph.append(s); }
+        }
+        flushParagraph(blocks,paragraph); flushCallout(blocks,calloutTitle,callout);
+
+        Paint caption=new Paint(Paint.ANTI_ALIAS_FLAG);
+        caption.setColor(0xff686868); caption.setTextSize(8.8f);
+        caption.setTypeface(Typeface.create("serif",Typeface.ITALIC));
+        for(LayoutBlock block:blocks) {
+            if(block.type==BLOCK_HEADING) c.drawHeading(formatMath(block.text),heading);
+            else if(block.type==BLOCK_CAPTION) c.drawCaption(formatMath(block.text),caption);
+            else if(block.type==BLOCK_CALLOUT) c.drawCallout(block.title,formatMath(block.text),body);
+            else c.drawParagraph(formatMath(block.text),body,isEquation(block.text));
+        }
+    }
+
+    private static void flushParagraph(java.util.List<LayoutBlock> out,StringBuilder text) {
+        String s=text.toString().trim(); if(!s.isEmpty())out.add(new LayoutBlock(BLOCK_PARAGRAPH,"",s)); text.setLength(0);
+    }
+    private static void flushCallout(java.util.List<LayoutBlock> out,String title,StringBuilder text) {
+        if(title!=null){out.add(new LayoutBlock(BLOCK_CALLOUT,title,text.toString().trim()));text.setLength(0);}
+    }
+    private static boolean isLayoutCallout(String s) {
+        return s.matches("(?i)^(new words|activity|discuss|source(?:\\s+[a-z0-9]+)?|some important dates|did you know)$");
+    }
+    private static boolean isLayoutCaption(String s) {
+        return s.matches("(?i)^(fig(?:ure)?\\.?|map)\\s*\\d+\\s*[-:–].*");
+    }
+    private static boolean isLayoutHeading(String s) {
+        if(s.matches("^#{1,6}\\s+.*")||s.matches("(?i)^chapter\\s+[0-9ivx]+.*"))return true;
+        if(s.matches("^\\d+(?:\\.\\d+)*\\s+.{3,100}$"))return true;
+        if(s.length()<=90&&s.equals(s.toUpperCase(Locale.ROOT))&&s.matches(".*[A-Z].*")&&s.split("\\s+").length<=9)return true;
+        return s.length()<=86&&s.matches("(?i)^(the |a |an ).*")&&(s.contains(" and ")||s.contains(" of ")||s.contains(" in "));
+    }
+    private static boolean isLayoutNoise(String s,java.util.Set<String> seen) {
+        String k=s.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9 ]","").replaceAll("\\s+"," ").trim();
+        if(k.isEmpty())return true;
+        if(k.matches("\\d{1,4}")||k.matches("\\d{4,6}ch\\d{2}")||k.matches("(?i)^reprint 20\\d{2}[-–]\\d{2}$")||
+           k.matches("(?i)^©?\\s*ncert$")||k.equals("not to be republished")||k.matches("(?i)^chapter [ivx0-9]+$")||
+           k.equals("india and the contemporary world")||k.equals("nationalism in europe")||k.equals("ablishe")||k.equals("to"))return true;
+        if(k.length()<=2)return true;
+        if(seen.contains(k))return true;
+        seen.add(k); return false;
     }
 
     private final class PdfComposer {
@@ -484,6 +544,38 @@ public class TextPdfReconstructionActivity extends Activity {
         void addGap(float amount) {
             y += amount;
             ensureSpace(1f);
+        }
+
+
+        void drawHeading(String value,Paint paint) {
+            ensureSpace(34f); y+=7f;
+            Paint accent=new Paint(Paint.ANTI_ALIAS_FLAG); accent.setColor(0xffe66725);
+            canvas.drawRect(left,y-14f,left+3f,y+5f,accent);
+            drawWrapped(value,paint,false,paint.getTextSize()+5f,10f);
+        }
+        void drawCaption(String value,Paint paint) { ensureSpace(24f); drawWrapped(value,paint,false,12f,10f); }
+        void drawParagraph(String value,Paint paint,boolean centered) {
+            if(value==null||value.trim().isEmpty())return;
+            drawWrapped(value,paint,centered,15.2f,10f);
+        }
+        void drawCallout(String title,String value,Paint body) {
+            Paint label=new Paint(Paint.ANTI_ALIAS_FLAG); label.setColor(0xffa9471d); label.setTextSize(9f);
+            label.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));
+            Paint fill=new Paint(Paint.ANTI_ALIAS_FLAG); fill.setColor(0xfffff6ef);
+            Paint border=new Paint(Paint.ANTI_ALIAS_FLAG); border.setColor(0xffedc7ad); border.setStyle(Paint.Style.STROKE); border.setStrokeWidth(0.8f);
+            float lines=1f;
+            String rem=value==null?"":value;
+            while(!rem.isEmpty()){int n=body.breakText(rem,true,pageWidth-left-right-24f,null);if(n<=0)n=1;
+                if(n<rem.length()){int sp=rem.lastIndexOf(' ',n-1);if(sp>n/2)n=sp;}
+                rem=rem.substring(Math.min(n,rem.length())).trim();lines++;}
+            float h=27f+lines*14f+12f;
+            if(h>pageHeight-top-bottom){drawHeading(title,label);drawParagraph(value,body,false);return;}
+            if(y+h>pageHeight-bottom){finishPage();startPage();}
+            float topY=y-5f,bottomY=y+h-5f;
+            canvas.drawRoundRect(left,topY,pageWidth-right,bottomY,8f,8f,fill);
+            canvas.drawRoundRect(left,topY,pageWidth-right,bottomY,8f,8f,border);
+            canvas.drawText(title.toUpperCase(Locale.ROOT),left+12f,y+13f,label);
+            y+=34f; drawWrapped(value,body,false,14f,0f); y=Math.max(y,bottomY+13f);
         }
 
         void drawWrapped(String value, Paint paint, boolean centered, float lineHeight, float after) {
