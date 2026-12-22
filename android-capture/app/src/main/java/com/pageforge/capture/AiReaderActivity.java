@@ -155,7 +155,7 @@ public class AiReaderActivity extends Activity {
     private String request(String q, String context) throws Exception {
         android.content.SharedPreferences prefs = getSharedPreferences("pageforge", MODE_PRIVATE);
         String provider = prefs.getString("ai_provider", "groq");
-        String key = ApiKeyStore.get(this, "groq".equals(provider) ? "groq_key" : ("custom".equals(provider) ? "custom_ai_key" : "gemini_key"));
+        String key = ApiKeyStore.get(this, "groq".equals(provider) ? "groq_key" : ("custom".equals(provider) ? "custom_ai_key" : "gemini_ai_key"));
         if (key.isEmpty()) throw new Exception("Add the selected provider's API key in Settings → API keys.");
         JSONObject body = new JSONObject();
         HttpURLConnection connection = null;
