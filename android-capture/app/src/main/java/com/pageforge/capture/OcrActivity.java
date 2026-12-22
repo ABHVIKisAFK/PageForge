@@ -441,8 +441,8 @@ public class OcrActivity extends Activity {
         }
     }
 
-    // The backup service accepts images up to 1 MB. Compress a copy so the
-    // primary OCR image and its original resolution are left untouched.
+    // OCR.space accepts images up to 1 MB. Compress a copy so the
+    // source image and its original resolution are left untouched.
     private byte[] compressForOcrSpace(Bitmap original) throws IOException {
         Bitmap current = original;
         boolean ownsCurrent = false;
@@ -463,7 +463,7 @@ public class OcrActivity extends Activity {
                 current = smaller;
                 ownsCurrent = true;
             }
-            throw new IOException("The page is too large for backup OCR after compression. Try a lower-resolution scan.");
+            throw new IOException("The page is too large for OCR.space after compression. Try a lower-resolution scan.");
         } finally {
             if (ownsCurrent && !current.isRecycled()) current.recycle();
         }
