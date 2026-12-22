@@ -138,6 +138,7 @@ public class OcrActivity extends Activity {
         runButton.setOnClickListener(v->startOcr());
         if(!previous.trim().isEmpty()) askButton.setEnabled(true);
         setContentView(root);
+        PageForgeMotion.apply(root);
         restoreBackgroundJobState();
     }
 
@@ -262,7 +263,7 @@ public class OcrActivity extends Activity {
                                 pageErrors.add(renderError);
                             }
 
-                            boolean canBatch=batchCount==2 && !batchOcrDisabled && pageErrors.get(0)==null && pageErrors.get(1)==null;
+                            boolean canBatch="cloud".equals(prefs.getString("ocr_provider","cloud")) && batchCount==2 && !batchOcrDisabled && pageErrors.get(0)==null && pageErrors.get(1)==null;
                             if(canBatch){
                                 try{
                                     pageResults.addAll(requestAiOcrBatch(pageBitmaps));
@@ -617,22 +618,37 @@ public class OcrActivity extends Activity {
     }
 
     private OcrResult requestAiOcrWithFallback(Bitmap bitmap) throws Exception {
+        String selected = getSharedPreferences("pageforge", MODE_PRIVATE).getString("ocr_provider", "cloud");
         Exception primaryError;
         try {
+            if ("ocrspace".equals(selected)) return requestOcrSpace(bitmap);
+            if ("custom".equals(selected)) return requestCustomVisionOcr(bitmap);
+            if ("gemini".equals(selected)) return requestGeminiOcr(bitmap);
             return requestAiOcrWithRetry(bitmap);
         } catch (Exception error) {
             if (isStopRequested()) throw error;
             primaryError = error;
         }
-        main.post(() -> status.setText("Primary OCR is unavailable. Trying the backup recognition service…"));
+        main.post(() -> status.setText("Selected OCR provider unavailable. Trying PageForge backup OCR…"));
         try {
-            return requestCloudflareOcr(bitmap);
+            if ("cloud".equals(selected)) return requestCloudflareOcr(bitmap);
+            try { return requestAiOcrWithRetry(bitmap); }
+            catch (Exception cloudError) {
+                try { return requestCloudflareOcr(bitmap); }
+                catch (Exception backupError) {
+                    throw new IOException("Selected provider and PageForge backups failed. Selected: "
+                        + safeMessage(primaryError) + " PageForge: " + safeMessage(cloudError)
+                        + " Backup: " + safeMessage(backupError), backupError);
+                }
+            }
         } catch (Exception backupError) {
-            String primary = primaryError.getMessage() == null ? "Primary recognition failed." : primaryError.getMessage();
-            String backup = backupError.getMessage() == null ? "Backup recognition failed." : backupError.getMessage();
-            // Preserve provider/backend error text verbatim for actionable diagnostics.
-            throw new IOException("Both recognition services failed. Primary: " + primary + " Backup: " + backup, backupError);
+            throw new IOException("OCR failed. Selected provider: " + safeMessage(primaryError)
+                + " Backup: " + safeMessage(backupError), backupError);
         }
+    }
+
+    private String safeMessage(Exception error) {
+        return error.getMessage() == null ? "Recognition failed." : error.getMessage();
     }
 
     // The backup service accepts images up to 1 MB. Compress a copy so the
@@ -738,6 +754,158 @@ public class OcrActivity extends Activity {
             return new OcrResult(text,response.optString("provider","gemini"),response.optString("model","gemini-3.5-flash-lite"));
         } catch(Exception error){android.util.Log.w("PageForgeOCR","PageForge OCR failed.",error);throw error;}
         finally{if(connection!=null)connection.disconnect();if(activeConnection==connection)activeConnection=null;}
+    }
+
+    private OcrResult requestOcrSpace(Bitmap bitmap) throws Exception {
+        String key = ApiKeyStore.get(this, "ocrspace_key");
+        if (key.isEmpty()) throw new IOException("Add your OCR.space API key in Settings → API keys.");
+        byte[] imageBytes = compressForOcrSpace(bitmap);
+        String encoded = Base64.encodeToString(imageBytes, Base64.NO_WRAP);
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL("https://api.ocr.space/parse/image").openConnection();
+            activeConnection = connection;
+            connection.setRequestMethod("POST"); connection.setConnectTimeout(20000); connection.setReadTimeout(60000);
+            connection.setDoOutput(true); connection.setRequestProperty("apikey", key);
+            connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
+            String form = "base64Image=" + java.net.URLEncoder.encode("data:image/jpeg;base64," + encoded, "UTF-8")
+                + "&language=eng&OCREngine=2&scale=true&isOverlayRequired=false";
+            try (OutputStream out = connection.getOutputStream()) { out.write(form.getBytes(StandardCharsets.UTF_8)); }
+            int code = connection.getResponseCode();
+            InputStream stream = code >= 200 && code < 300 ? connection.getInputStream() : connection.getErrorStream();
+            if (stream == null) throw new IOException("OCR.space returned an empty response (HTTP " + code + ").");
+            StringBuilder raw = new StringBuilder();
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                String line; while ((line = reader.readLine()) != null) raw.append(line);
+            }
+            JSONObject response = new JSONObject(raw.toString());
+            if (code < 200 || code >= 300 || response.optBoolean("IsErroredOnProcessing", false)) {
+                String message = response.optString("ErrorMessage", "OCR.space request failed (HTTP " + code + ").");
+                if (message.startsWith("[")) { try { message = new org.json.JSONArray(message).optString(0, message); } catch (Exception ignored) {} }
+                throw new IOException(message);
+            }
+            org.json.JSONArray results = response.optJSONArray("ParsedResults");
+            String text = results == null || results.length() == 0 ? "" : results.optJSONObject(0).optString("ParsedText", "").trim();
+            if (text.isEmpty()) throw new IOException("OCR.space returned no readable text.");
+            return new OcrResult(text, "OCR.space", "Engine 2");
+        } finally {
+            if (connection != null) connection.disconnect();
+            if (activeConnection == connection) activeConnection = null;
+        }
+    }
+
+    private OcrResult requestCustomVisionOcr(Bitmap bitmap) throws Exception {
+        String key = ApiKeyStore.get(this, "custom_ocr_key");
+        android.content.SharedPreferences prefs = getSharedPreferences("pageforge", MODE_PRIVATE);
+        String endpoint = prefs.getString("custom_ocr_endpoint", "");
+        String model = prefs.getString("custom_ocr_model", "");
+        if (key.isEmpty()) throw new IOException("Add your custom OCR API key in Settings → API keys.");
+        if (endpoint.trim().isEmpty() || model.trim().isEmpty()) throw new IOException("Set the custom OCR endpoint and vision model in Settings → API keys.");
+        Bitmap scaled = bitmap;
+        try {
+            int max = 1800;
+            if (bitmap.getWidth() > max || bitmap.getHeight() > max) {
+                float factor = Math.min(max / (float) bitmap.getWidth(), max / (float) bitmap.getHeight());
+                scaled = Bitmap.createScaledBitmap(bitmap, Math.max(1, Math.round(bitmap.getWidth()*factor)), Math.max(1, Math.round(bitmap.getHeight()*factor)), true);
+            }
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            scaled.compress(Bitmap.CompressFormat.JPEG, 78, bytes);
+            if (bytes.size() > 5_000_000) throw new IOException("Image is too large for the custom vision API.");
+            String dataUrl = "data:image/jpeg;base64," + Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP);
+            org.json.JSONArray content = new org.json.JSONArray()
+                .put(new JSONObject().put("type","text").put("text","Transcribe all visible printed and handwritten text faithfully. Preserve reading order, headings, equations and tables. Do not summarise or invent text. Return only the transcription."))
+                .put(new JSONObject().put("type","image_url").put("image_url",new JSONObject().put("url",dataUrl)));
+            org.json.JSONArray messages = new org.json.JSONArray().put(new JSONObject().put("role","user").put("content",content));
+            JSONObject body = new JSONObject().put("model",model).put("messages",messages).put("temperature",0.1).put("max_tokens",8192);
+            HttpURLConnection connection = null;
+            try {
+                connection = (HttpURLConnection)new URL(endpoint).openConnection(); activeConnection = connection;
+                connection.setRequestMethod("POST"); connection.setConnectTimeout(20000); connection.setReadTimeout(90000);
+                connection.setDoOutput(true); connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
+                connection.setRequestProperty("Authorization","Bearer "+key);
+                try(OutputStream out=connection.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}
+                int code=connection.getResponseCode();
+                InputStream stream=code>=200&&code<300?connection.getInputStream():connection.getErrorStream();
+                if(stream==null)throw new IOException("Custom OCR returned an empty response (HTTP "+code+").");
+                StringBuilder raw=new StringBuilder();
+                try(BufferedReader reader=new BufferedReader(new InputStreamReader(stream,StandardCharsets.UTF_8))){String line;while((line=reader.readLine())!=null)raw.append(line);}
+                JSONObject response=new JSONObject(raw.toString());
+                if(code<200||code>=300){
+                    JSONObject error=response.optJSONObject("error");
+                    String message=error==null?"Custom OCR request failed (HTTP "+code+").":error.optString("message","Custom OCR request failed.");
+                    throw new IOException(message);
+                }
+                org.json.JSONArray choices=response.optJSONArray("choices");
+                JSONObject choice=choices==null?null:choices.optJSONObject(0);
+                JSONObject message=choice==null?null:choice.optJSONObject("message");
+                String extracted=message==null?"":message.optString("content","").trim();
+                if(extracted.isEmpty())throw new IOException("Custom OCR returned no text. Check that the model supports image input and OpenAI-compatible vision requests.");
+                return new OcrResult(extracted,"Custom vision API",model);
+            } finally {if(connection!=null)connection.disconnect();if(activeConnection==connection)activeConnection=null;}
+        } finally {if(scaled!=bitmap&&!scaled.isRecycled())scaled.recycle();}
+    }
+
+    private OcrResult requestGeminiOcr(Bitmap bitmap) throws Exception {
+        String key = ApiKeyStore.get(this, "gemini_key");
+        if (key.isEmpty()) throw new IOException("Add your Gemini API key in Settings → API keys.");
+        Bitmap scaled = bitmap;
+        try {
+            int max = 2400;
+            if (bitmap.getWidth() > max || bitmap.getHeight() > max) {
+                float factor = Math.min(max / (float) bitmap.getWidth(), max / (float) bitmap.getHeight());
+                scaled = Bitmap.createScaledBitmap(bitmap, Math.max(1, Math.round(bitmap.getWidth() * factor)),
+                    Math.max(1, Math.round(bitmap.getHeight() * factor)), true);
+            }
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            int[] qualities = {82, 76, 68, 60};
+            for (int quality : qualities) { bytes.reset(); scaled.compress(Bitmap.CompressFormat.JPEG, quality, bytes); if (bytes.size() <= 2700000) break; }
+            if (bytes.size() > 2700000) throw new IOException("This page image is too large for Gemini OCR. Try a lower-resolution scan.");
+            String encoded = Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP);
+            JSONObject instructions = new JSONObject().put("parts", new org.json.JSONArray().put(new JSONObject().put("text",
+                "You are PageForge's accurate OCR engine. Transcribe all visible printed and handwritten text, headings, equations, table cells and diagram labels. Preserve reading order and structure. Do not summarise or invent text. Mark unreadable spans as [unclear]. Return only the transcription.")));
+            org.json.JSONArray parts = new org.json.JSONArray();
+            parts.put(new JSONObject().put("text", "Transcribe this entire document page faithfully."));
+            parts.put(new JSONObject().put("inline_data", new JSONObject().put("mime_type", "image/jpeg").put("data", encoded)));
+            JSONObject body = new JSONObject();
+            body.put("systemInstruction", instructions);
+            body.put("contents", new org.json.JSONArray().put(new JSONObject().put("role", "user").put("parts", parts)));
+            body.put("generationConfig", new JSONObject().put("temperature", 0.1).put("maxOutputTokens", 8192));
+            HttpURLConnection connection = null;
+            try {
+                connection = (HttpURLConnection) new URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent").openConnection();
+                activeConnection = connection;
+                connection.setRequestMethod("POST"); connection.setConnectTimeout(20000); connection.setReadTimeout(65000);
+                connection.setDoOutput(true); connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                connection.setRequestProperty("x-goog-api-key", key);
+                try (OutputStream out = connection.getOutputStream()) { out.write(body.toString().getBytes(StandardCharsets.UTF_8)); }
+                int code = connection.getResponseCode();
+                InputStream stream = code >= 200 && code < 300 ? connection.getInputStream() : connection.getErrorStream();
+                if (stream == null) throw new IOException("Gemini OCR returned an empty response (HTTP " + code + ").");
+                StringBuilder raw = new StringBuilder();
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) { String line; while ((line = reader.readLine()) != null) raw.append(line); }
+                JSONObject response = new JSONObject(raw.toString());
+                if (code < 200 || code >= 300) {
+                    JSONObject error = response.optJSONObject("error");
+                    String message = error == null ? "Gemini OCR failed (HTTP " + code + ")." : error.optString("message", "Gemini OCR failed.");
+                    if (code == 429 || code == 503) throw new RateLimitException(message, 30000L);
+                    throw new IOException(message);
+                }
+                org.json.JSONArray candidates = response.optJSONArray("candidates");
+                JSONObject candidate = candidates == null ? null : candidates.optJSONObject(0);
+                JSONObject content = candidate == null ? null : candidate.optJSONObject("content");
+                org.json.JSONArray responseParts = content == null ? null : content.optJSONArray("parts");
+                StringBuilder extracted = new StringBuilder();
+                if (responseParts != null) for (int i = 0; i < responseParts.length(); i++) extracted.append(responseParts.optJSONObject(i).optString("text", ""));
+                String text = extracted.toString().trim();
+                if (text.isEmpty()) throw new IOException("Gemini returned an empty OCR result.");
+                return new OcrResult(text, "Gemini", "gemini-2.5-flash");
+            } finally {
+                if (connection != null) connection.disconnect();
+                if (activeConnection == connection) activeConnection = null;
+            }
+        } finally {
+            if (scaled != bitmap && !scaled.isRecycled()) scaled.recycle();
+        }
     }
 
     @Override protected void onResume() {

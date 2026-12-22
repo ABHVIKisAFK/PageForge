@@ -85,6 +85,7 @@ public class PhotoPreviewActivity extends Activity {
         root.addView(save, new LinearLayout.LayoutParams(-1, dp(52)));
 
         setContentView(root);
+        PageForgeMotion.apply(root);
         previous.setOnClickListener(v -> showPhoto(position - 1));
         next.setOnClickListener(v -> showPhoto(position + 1));
         save.setOnClickListener(v -> saveToGallery());

@@ -167,6 +167,7 @@ public class PdfSnapPageActivity extends Activity {
         scroll.addView(content);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
         setContentView(root);
+        PageForgeMotion.apply(root);
     }
 
     private void choosePdf() {
