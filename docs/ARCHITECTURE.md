@@ -1,6 +1,6 @@
 # PageForge architecture
 
-PageForge is an Android-first document application with two hosted services for network-assisted features.
+PageForge is an Android-first document application. Document recognition and AI requests are handled locally or directly by providers selected and configured by the user.
 
 ## Android application
 
@@ -9,27 +9,24 @@ The app lives in `android-capture/` and is written in Java.
 - `MainActivity.java` provides the main workspace and navigation.
 - `CaptureService.java` manages user-started Android screen capture and captured page sessions.
 - `AutoScrollAccessibilityService.java` dispatches requested scroll gestures and observes scroll events.
-- `OcrActivity.java` manages document import, OCR progress, recovery and exports.
+- `OcrActivity.java` manages document import, on-device or user-configured OCR, progress, recovery and exports.
 - `ReconstructionActivity.java` and `TextPdfReconstructionActivity.java` handle reconstructed document presentation and export.
-- `AiReaderActivity.java` provides document question answering.
+- `AiReaderActivity.java` provides document question answering through a provider configured by the user.
 - `PdfSnapPageActivity.java` renders local PDF pages into image files.
 - `SavedFilesActivity.java` lists supported saved documents and page images.
 - `PageForgeStyle.java` manages shared typography and appearance.
 
-## OCR service
+## OCR and AI providers
 
-The Android app uses on-device ML Kit text recognition and the hosted OCR worker configured in `PageForgeApi.java`.
+- On-device OCR uses ML Kit and does not require a network connection.
+- Optional Gemini Vision, OCR.space and compatible vision providers are called directly by the Android app with the user's own API key.
+- AI Reader calls the selected user's AI provider directly from the device.
+- API keys are encrypted locally with Android Keystore and stored in app-private preferences.
 
-The Cloudflare Worker in `cloudflare/` provides single-page OCR, two-page batch OCR and an OCR.space backup route. Provider credentials are stored as Worker secrets, not in the Android source.
-
-## AI service
-
-The Vercel API in `api/` provides the hosted AI endpoints. The shared request and response helpers live in `lib/ai.js`. The Android app calls the configured PageForge API address for document questions.
-
-Server-side credentials must remain in the hosting provider's secret store. They must never be added to Android resources, source code or the APK.
+PageForge does not operate a hosted OCR or AI API. The repository contains no PageForge server endpoints or provider secrets.
 
 ## Data flow and privacy
 
-Documents are selected by the user through Android's document picker or captured through an explicitly started screen-capture session. Files and exports are stored on the device. Only content needed for a hosted OCR or AI request is sent to the relevant service.
+Documents are selected by the user through Android's document picker or captured through an explicitly started screen-capture session. Files and exports are stored on the device. Document content leaves the device only when the user selects an online BYOK provider and submits a request to that provider.
 
 PageForge must not attempt to bypass DRM, subscriptions, secure-screen protections or other access controls.

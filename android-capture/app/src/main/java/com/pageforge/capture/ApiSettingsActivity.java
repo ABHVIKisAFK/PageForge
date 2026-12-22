@@ -75,7 +75,7 @@ public class ApiSettingsActivity extends Activity {
 
         root.addView(section("OCR PROVIDER"), params(0, 7));
         ocrProviders = new RadioGroup(this); ocrProviders.setOrientation(RadioGroup.VERTICAL);
-        addRadio(ocrProviders, "PageForge Cloud OCR", "cloud"); addRadio(ocrProviders, "Gemini Vision OCR", "gemini"); addRadio(ocrProviders, "OCR.space", "ocrspace");
+        addRadio(ocrProviders, "On-device OCR (private)", "device"); addRadio(ocrProviders, "Gemini Vision OCR", "gemini"); addRadio(ocrProviders, "OCR.space", "ocrspace");
         addRadio(ocrProviders, "Custom OpenAI-compatible Vision API", "custom");
         root.addView(ocrProviders, params(0, 8));
         ocrSpace = keyField("OCR.space API key", "ocrspace_key"); root.addView(ocrSpace, params(0, 8));
@@ -86,7 +86,7 @@ public class ApiSettingsActivity extends Activity {
         root.addView(text("Custom OCR requires an OpenAI-compatible vision model that accepts image_url inputs. Text-only models will not work. Providers with a different image format or authentication need a dedicated adapter.", 12, false), params(0, 8));
         setCustomOcrVisibility(false);
         root.addView(linkButton("Get OCR.space API key", "https://ocr.space/ocrapi"), params(0, 18));
-        root.addView(text("PageForge Cloud uses the built-in service. Gemini, OCR.space and custom providers send requests directly from this device using your own keys.", 12, false), params(0, 18));
+        root.addView(text("On-device OCR keeps page images on your phone. Online OCR providers receive page images directly using the API key you supply.", 12, false), params(0, 18));
 
         aiWebsite = field("Optional AI provider website URL", prefs.getString("custom_ai_website", ""));
         ocrWebsite = field("Optional OCR provider website URL", prefs.getString("custom_ocr_website", ""));
@@ -114,7 +114,8 @@ public class ApiSettingsActivity extends Activity {
             }).show());
 
         check(aiProviders, prefs.getString("ai_provider", "groq"));
-        check(ocrProviders, prefs.getString("ocr_provider", "cloud"));
+        String savedOcrProvider = prefs.getString("ocr_provider", "device");
+        check(ocrProviders, "cloud".equals(savedOcrProvider) ? "device" : savedOcrProvider);
         updateProviderFields();
         aiProviders.setOnCheckedChangeListener((group, id) -> updateProviderFields());
         ocrProviders.setOnCheckedChangeListener((group, id) -> updateProviderFields());
@@ -126,7 +127,7 @@ public class ApiSettingsActivity extends Activity {
 
     private void updateProviderFields() {
         setCustomAiVisibility("custom".equals(selected(aiProviders, "groq")));
-        setCustomOcrVisibility("custom".equals(selected(ocrProviders, "cloud")));
+        setCustomOcrVisibility("custom".equals(selected(ocrProviders, "device")));
     }
     private void setCustomAiVisibility(boolean visible) {
         int state = visible ? View.VISIBLE : View.GONE;
@@ -141,12 +142,12 @@ public class ApiSettingsActivity extends Activity {
         try {
             saveKey(gemini,"gemini_key"); saveKey(groq,"groq_key"); saveKey(ocrSpace,"ocrspace_key");
             saveKey(customAiKey,"custom_ai_key"); saveKey(customOcrKey,"custom_ocr_key");
-            String ai = selected(aiProviders,"groq"), ocr = selected(ocrProviders,"cloud");
-            if ("cloud".equals(ocr) && !ocrSpace.getText().toString().trim().isEmpty()) ocr = "ocrspace";
+            String ai = selected(aiProviders,"groq"), ocr = selected(ocrProviders,"device");
+            if ("cloud".equals(ocr)) ocr = "device";
             if ("custom".equals(ai) && (!customAiEndpoint.getText().toString().trim().isEmpty() || !customAiModel.getText().toString().trim().isEmpty())) validateCustom(customAiEndpoint.getText().toString(), customAiModel.getText().toString(), "AI");
             if ("custom".equals(ocr)) { validateCustom(customOcrEndpoint.getText().toString(), customOcrModel.getText().toString(), "OCR"); if (ApiKeyStore.get(this, "custom_ocr_key").isEmpty()) throw new Exception("Add your custom OCR API key."); }
             if ("ocrspace".equals(ocr) && ApiKeyStore.get(this, "ocrspace_key").isEmpty()) throw new Exception("Add your OCR.space API key.");
-            if ("gemini".equals(ocr) && ApiKeyStore.get(this, "gemini_key").isEmpty()) throw new Exception("Add a Gemini API key or select PageForge Cloud OCR.");
+            if ("gemini".equals(ocr) && ApiKeyStore.get(this, "gemini_key").isEmpty()) throw new Exception("Add a Gemini API key or select on-device OCR.");
             getSharedPreferences("pageforge", MODE_PRIVATE).edit()
                 .putString("ai_provider", ai).putString("ocr_provider", ocr)
                 .putString("custom_ai_endpoint", customAiEndpoint.getText().toString().trim())
