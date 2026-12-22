@@ -80,11 +80,6 @@ public class OcrActivity extends Activity {
     private static volatile Thread workerThread;
     private Uri selected;
     private static volatile boolean running;
-    private static volatile long lastPrimaryOcrRequestAt;
-    private static volatile int batchCurrentPage = 1;
-    private static volatile int batchTotalPages = 1;
-    private static volatile boolean batchOcrDisabled;
-    private static final long PRIMARY_OCR_MIN_INTERVAL_MS = 6_100L;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -605,7 +600,7 @@ public class OcrActivity extends Activity {
                 if (code < 200 || code >= 300) {
                     JSONObject error = response.optJSONObject("error");
                     String message = error == null ? "Gemini OCR failed (HTTP " + code + ")." : error.optString("message", "Gemini OCR failed.");
-                    if (code == 429 || code == 503) throw new RateLimitException(message, 30000L);
+                    if (code == 429 || code == 503) throw new IOException(message);
                     throw new IOException(message);
                 }
                 org.json.JSONArray candidates = response.optJSONArray("candidates");
