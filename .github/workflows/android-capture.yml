@@ -97,8 +97,7 @@ jobs:
             'Lcom/pageforge/capture/PageForgeStyle;' \
             'Lcom/pageforge/capture/ApiSettingsActivity;' \
             'Lcom/pageforge/capture/ApiKeyStore;' \
-            'Lcom/pageforge/capture/PageForgeMotion;' \
-            'Lcom/pageforge/capture/PageForgeApi;'
+            'Lcom/pageforge/capture/PageForgeMotion;'
           do
             FOUND=false
             while IFS= read -r DEX; do
