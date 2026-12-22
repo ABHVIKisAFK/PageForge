@@ -161,9 +161,11 @@ public class SavedFilesActivity extends Activity {
             message.setLineSpacing(dp(4),1f);
             empty.addView(message,wrap());
             fileList.addView(empty,wrap());
+            PageForgeMotion.refresh(fileList);
             return;
         }
         for(Entry entry:entries) addFileCard(entry);
+        PageForgeMotion.refresh(fileList);
     }
 
     private List<Entry> query(Uri collection,String selection,String[] args) {
