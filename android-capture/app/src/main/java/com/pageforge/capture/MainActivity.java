@@ -74,7 +74,6 @@ public class MainActivity extends Activity {
         setContentView(root);
         if(state!=null) selectedTab=state.getInt("selected_tab",0);
         showTab(selectedTab);
-        PageForgeMotion.apply(root);
         UpdateChecker.check(this, false);
     }
 
@@ -263,7 +262,7 @@ public class MainActivity extends Activity {
         int[] targets={0,1,2,3,6,5,4};
         for(int i=0;i<labels.length;i++) {
             final int target=targets[i];
-            boolean selected = selectedTab==target || (i==0 && selectedTab==1);
+            boolean selected = selectedTab==target;
             TextView item=new TextView(this);
             item.setText(labels[i]);
             item.setTextSize(font(11));
