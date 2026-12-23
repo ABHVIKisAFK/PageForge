@@ -1,0 +1,2 @@
+Temporary harmless security-watcher smoke test marker: cheopis
+This file is only for testing the repository's detection workflow and will be removed.
