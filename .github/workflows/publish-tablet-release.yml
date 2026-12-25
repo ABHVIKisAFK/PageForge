@@ -1,0 +1,45 @@
+name: Publish signed PageForge tablet APK
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/publish-tablet-release.yml
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish-tablet:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the verified signed tablet artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run download 51783961991 \
+            --repo "${GITHUB_REPOSITORY}" \
+            --name pageforge-tablet-signed-apk \
+            --dir tablet-artifact
+          APK="$(find tablet-artifact -type f -name '*.apk' -print -quit)"
+          test -n "$APK"
+          cp "$APK" PageForge-tablet-signed.apk
+          test -s PageForge-tablet-signed.apk
+          sha256sum PageForge-tablet-signed.apk > PageForge-tablet-signed.apk.sha256
+
+      - name: Publish permanent tablet release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create tablet-2026.12.25 \
+            PageForge-tablet-signed.apk \
+            PageForge-tablet-signed.apk.sha256 \
+            --repo "${GITHUB_REPOSITORY}" \
+            --target "${GITHUB_SHA}" \
+            --title "PageForge Tablet 2026.12.25" \
+            --notes "Signed PageForge tablet edition. This is a permanent release download, not a temporary Actions artifact. Package: com.pageforge.capture.tablet. SHA-256 checksum is attached."
