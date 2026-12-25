@@ -29,6 +29,19 @@ android {
         }
     }
 
+    flavorDimensions += "device"
+
+    productFlavors {
+        mobile {
+            dimension "device"
+        }
+        tablet {
+            dimension "device"
+            applicationIdSuffix ".tablet"
+            versionNameSuffix "-tablet"
+        }
+    }
+
     buildTypes {
         debug {
             // Debug builds remain suitable for CI and local development only.
