@@ -2,6 +2,19 @@ package com.pageforge.capture;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.database.Cursor;
+import android.net.Uri;
+import android.provider.OpenableColumns;
+import android.provider.Settings;
+import android.widget.RadioGroup;
+import android.widget.RadioButton;
+import android.widget.SeekBar;
+import android.widget.Toast;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.util.Locale;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -16,9 +29,11 @@ import android.widget.TextView;
 /** Dedicated large-screen workspace. Core tools and services are shared with mobile. */
 public class TabletMainActivity extends Activity {
     private static final int ORANGE = Color.rgb(230, 103, 37);
-    private static final int INK = Color.rgb(43, 34, 29);
-    private static final int MUTED = Color.rgb(126, 111, 101);
-    private static final int BACKGROUND = Color.rgb(255, 248, 242);
+    private static final int PICK_APP_FONT = 7402;
+    private int ink() { return PageForgeStyle.primaryText(this); }
+    private int muted() { return PageForgeStyle.mutedText(this); }
+    private int background() { return PageForgeStyle.background(this); }
+    private int surface() { return PageForgeStyle.surface(this); }
     private LinearLayout page;
     private LinearLayout cardsRow;
     private int cardsInRow;
@@ -28,10 +43,7 @@ public class TabletMainActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         if (state != null) selected = Math.max(0, Math.min(6, state.getInt("tablet_tab", 0)));
-        getWindow().setStatusBarColor(BACKGROUND);
-        getWindow().setNavigationBarColor(BACKGROUND);
-        getWindow().getDecorView().setSystemUiVisibility(
-                View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        PageForgeStyle.applyBars(this);
         render();
     }
 
@@ -49,14 +61,14 @@ public class TabletMainActivity extends Activity {
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.HORIZONTAL);
-        root.setBackgroundColor(BACKGROUND);
+        root.setBackgroundColor(background());
 
         LinearLayout rail = new LinearLayout(this);
         rail.setOrientation(LinearLayout.VERTICAL);
         rail.setPadding(dp(18), dp(25), dp(18), dp(20));
-        rail.setBackgroundColor(Color.WHITE);
+        rail.setBackgroundColor(surface());
 
-        TextView brand = text("PageForge", 23, INK, true);
+        TextView brand = text("PageForge", 23, ink(), true);
         brand.setPadding(dp(8), dp(8), dp(8), dp(4));
         rail.addView(brand);
         TextView edition = text("TABLET EDITION", 10, ORANGE, true);
@@ -74,7 +86,7 @@ public class TabletMainActivity extends Activity {
             View marker = new View(this);
             marker.setBackground(round(selected == i ? ORANGE : Color.TRANSPARENT, 3));
             item.addView(marker, new LinearLayout.LayoutParams(dp(4), dp(22)));
-            TextView label = text(labels[i], 14, selected == i ? ORANGE : MUTED, selected == i);
+            TextView label = text(labels[i], 14, selected == i ? ORANGE : muted(), selected == i);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
             lp.leftMargin = dp(11);
             item.addView(label, lp);
@@ -100,7 +112,7 @@ public class TabletMainActivity extends Activity {
 
         String[] titles = {"Your workspace", "Viewer capture", "OCR workspace",
                 "AI Reader", "Photos to PDF", "Document library", "Preferences"};
-        TextView heading = text(titles[selected], 32, INK, true);
+        TextView heading = text(titles[selected], 32, ink(), true);
         LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, -2);
         hp.topMargin = dp(9);
         page.addView(heading, hp);
@@ -114,7 +126,7 @@ public class TabletMainActivity extends Activity {
                 "Find PDFs, extracted text and captured pages saved by PageForge.",
                 "Manage the API providers used by PageForge on this device."
         };
-        TextView intro = text(intros[selected], 15, MUTED, false);
+        TextView intro = text(intros[selected], 15, muted(), false);
         LinearLayout.LayoutParams introParams = new LinearLayout.LayoutParams(-1, -2);
         introParams.topMargin = dp(8);
         introParams.bottomMargin = dp(25);
@@ -153,10 +165,159 @@ public class TabletMainActivity extends Activity {
             addCard("DOCUMENT LIBRARY", "Browse and open your saved PageForge files.",
                     "Open Viewer", SavedFilesActivity.class);
         } else {
-            addCard("API PROVIDERS", "Manage Gemini, Groq and OCR provider keys on this device.",
-                    "Manage API keys", ApiSettingsActivity.class);
-            addCard("ANDROID PERMISSIONS", "Review the app's system permissions and accessibility access.",
-                    "Open app settings", null, 3);
+            buildSettings();
+        }
+    }
+
+    /** Mirrors every preference and maintenance control in the mobile edition. */
+    private void buildSettings() {
+        addCard("APPEARANCE", "Switch between the warm light theme and the low-glare dark theme.",
+                PageForgeStyle.dark(this) ? "Use light theme" : "Use dark theme", null, 10);
+        addCard("FONT FAMILY", "Current font: " + currentFontName() + ". Switch between Hubhead, Sans, Serif and Monospace.",
+                "Change built-in font", null, 11);
+        addCard("CUSTOM APP FONT", "Import a .TTF or .OTF font for the PageForge interface. PDF reconstruction typography is unchanged.",
+                "Import TTF / OTF", null, 12);
+        addWidePanel("TEXT SIZE", "Text scale: " + Math.round(getSharedPreferences("pageforge", MODE_PRIVATE).getFloat("font_scale", 1f) * 100) + "%", true);
+        addStorageSettings();
+        addCard("RESET DISPLAY", "Restore Hubhead, default text size and the light appearance.",
+                "Reset appearance", null, 13);
+        addCard("BACKGROUND BATTERY ACCESS", "For reliable capture, allow PageForge unrestricted background activity and enable Autostart if Android provides it.",
+                "Open app settings", null, 3);
+        addCard("ACCESSIBILITY", "Enable or disable PageForge's automatic scrolling service.",
+                "Accessibility settings", null, 2);
+        addCard("DISPLAY OVER OTHER APPS", "Required for the floating PageForge capture controls.",
+                "Overlay permission", null, 14);
+        addCard("API KEYS & PROVIDERS", "Manage Groq, Gemini, OCR.space and custom compatible providers. Keys are encrypted on this device.",
+                "Manage API settings", ApiSettingsActivity.class);
+        addCard("AI READER", "Open the document assistant and ask questions about your PDFs.",
+                "Open AI Reader", AiReaderActivity.class);
+        addCard("APP UPDATES", "Check GitHub for the latest signed PageForge release. Updates are verified against the app signing key.",
+                "Check for updates", null, 15);
+        addCard("GITHUB", "View the PageForge source code and release notes.",
+                "Open repository", null, 16);
+        TextView note = text("Captured photos follow your storage preference. Finished capture PDFs are saved to Documents/PageForge.", 13, muted(), false);
+        LinearLayout.LayoutParams noteParams = new LinearLayout.LayoutParams(-1, -2);
+        noteParams.topMargin = dp(8);
+        page.addView(note, noteParams);
+    }
+
+    private String currentFontName() {
+        String imported = getSharedPreferences("pageforge", MODE_PRIVATE).getString("custom_app_font_name", "");
+        return imported.isEmpty() ? PageForgeStyle.fontFamilyLabel(this) : imported;
+    }
+
+    private void addWidePanel(String heading, String value, boolean slider) {
+        cardsRow = null;
+        cardsInRow = 0;
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(21), dp(19), dp(21), dp(18));
+        panel.setBackground(round(surface(), 19));
+        TextView tag = text(heading, 11, ORANGE, true);
+        tag.setLetterSpacing(0.08f);
+        panel.addView(tag);
+        TextView current = text(value, 14, muted(), false);
+        LinearLayout.LayoutParams currentParams = new LinearLayout.LayoutParams(-1, -2);
+        currentParams.topMargin = dp(9);
+        panel.addView(current, currentParams);
+        if (slider) {
+            SeekBar seek = new SeekBar(this);
+            seek.setMax(80);
+            float scale = getSharedPreferences("pageforge", MODE_PRIVATE).getFloat("font_scale", 1f);
+            seek.setProgress(Math.max(0, Math.min(80, Math.round((scale - 0.8f) * 100))));
+            seek.setProgressTintList(ColorStateList.valueOf(ORANGE));
+            seek.setThumbTintList(ColorStateList.valueOf(ORANGE));
+            panel.addView(seek, new LinearLayout.LayoutParams(-1, dp(44)));
+            seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                    float next = 0.8f + progress / 100f;
+                    current.setText("Text scale: " + Math.round(next * 100) + "%");
+                    if (fromUser) getSharedPreferences("pageforge", MODE_PRIVATE).edit().putFloat("font_scale", next).apply();
+                }
+                public void onStartTrackingTouch(SeekBar bar) {}
+                public void onStopTrackingTouch(SeekBar bar) { recreate(); }
+            });
+        }
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.bottomMargin = dp(15);
+        page.addView(panel, params);
+    }
+
+    private void addStorageSettings() {
+        cardsRow = null;
+        cardsInRow = 0;
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(21), dp(19), dp(21), dp(18));
+        panel.setBackground(round(surface(), 19));
+        TextView tag = text("CAPTURE PHOTO STORAGE", 11, ORANGE, true);
+        tag.setLetterSpacing(0.08f);
+        panel.addView(tag);
+        TextView hint = text("Choose the default for every new capture. PageForge-only photos stay private in the app. Individual photos can still be saved to Gallery from Viewer.", 14, muted(), false);
+        LinearLayout.LayoutParams hintParams = new LinearLayout.LayoutParams(-1, -2);
+        hintParams.topMargin = dp(9);
+        panel.addView(hint, hintParams);
+        RadioGroup choices = new RadioGroup(this);
+        choices.setOrientation(RadioGroup.VERTICAL);
+        RadioButton appOnly = new RadioButton(this);
+        appOnly.setId(View.generateViewId());
+        appOnly.setText("Keep photos in PageForge only");
+        appOnly.setTextColor(ink());
+        RadioButton gallery = new RadioButton(this);
+        gallery.setId(View.generateViewId());
+        gallery.setText("Save captured photos to Gallery");
+        gallery.setTextColor(ink());
+        choices.addView(appOnly);
+        choices.addView(gallery);
+        String storage = getSharedPreferences("pageforge", MODE_PRIVATE).getString("capture_photo_storage", "app");
+        appOnly.setChecked(!"gallery".equals(storage));
+        gallery.setChecked("gallery".equals(storage));
+        choices.setOnCheckedChangeListener((group, id) -> getSharedPreferences("pageforge", MODE_PRIVATE).edit()
+                .putString("capture_photo_storage", id == gallery.getId() ? "gallery" : "app").apply());
+        panel.addView(choices);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.bottomMargin = dp(15);
+        page.addView(panel, params);
+    }
+
+    private void pickAppFont() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"font/otf", "font/ttf", "application/x-font-otf", "application/x-font-ttf"});
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        startActivityForResult(intent, PICK_APP_FONT);
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != PICK_APP_FONT || resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        try {
+            String displayName = "custom-font.ttf";
+            try (Cursor cursor = getContentResolver().query(uri, null, null, null, null)) {
+                if (cursor != null && cursor.moveToFirst()) {
+                    int index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                    if (index >= 0) displayName = cursor.getString(index);
+                }
+            }
+            String lower = displayName.toLowerCase(Locale.ROOT);
+            if (!lower.endsWith(".ttf") && !lower.endsWith(".otf")) throw new IllegalArgumentException("Choose a .TTF or .OTF file.");
+            File target = new File(getFilesDir(), "pageforge_app_font" + (lower.endsWith(".otf") ? ".otf" : ".ttf"));
+            try (InputStream in = getContentResolver().openInputStream(uri); FileOutputStream out = new FileOutputStream(target)) {
+                if (in == null) throw new IllegalStateException("Could not read the font.");
+                byte[] buffer = new byte[8192];
+                int count;
+                while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+            }
+            Typeface.createFromFile(target);
+            getSharedPreferences("pageforge", MODE_PRIVATE).edit()
+                    .putString("custom_app_font_path", target.getAbsolutePath())
+                    .putString("custom_app_font_name", displayName).apply();
+            Toast.makeText(this, "App font applied: " + displayName, Toast.LENGTH_LONG).show();
+            recreate();
+        } catch (Exception error) {
+            Toast.makeText(this, "Could not import font: " + error.getMessage(), Toast.LENGTH_LONG).show();
         }
     }
 
@@ -178,13 +339,13 @@ public class TabletMainActivity extends Activity {
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(21), dp(20), dp(21), dp(19));
         card.setMinimumHeight(dp(210));
-        card.setBackground(round(Color.WHITE, 19));
+        card.setBackground(round(surface(), 19));
 
         TextView tag = text(title, 11, ORANGE, true);
         tag.setLetterSpacing(0.08f);
         card.addView(tag);
 
-        TextView body = text(description, 15, INK, false);
+        TextView body = text(description, 15, ink(), false);
         LinearLayout.LayoutParams bodyParams = new LinearLayout.LayoutParams(-1, -2);
         bodyParams.topMargin = dp(11);
         card.addView(body, bodyParams);
@@ -197,7 +358,7 @@ public class TabletMainActivity extends Activity {
         button.setTextColor(Color.WHITE);
         button.setTextSize(13);
         button.setAllCaps(false);
-        button.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        button.setTypeface(PageForgeStyle.typeface(this, Typeface.BOLD));
         button.setBackground(round(ORANGE, 13));
         LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(-1, dp(46));
         buttonParams.topMargin = dp(17);
@@ -209,8 +370,27 @@ public class TabletMainActivity extends Activity {
             } else if (route == 2) {
                 startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));
             } else if (route == 3) {
-                startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        android.net.Uri.parse("package:" + getPackageName())));
+                startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:" + getPackageName())));
+            } else if (route == 10) {
+                getSharedPreferences("pageforge", MODE_PRIVATE).edit().putBoolean("dark_mode", !PageForgeStyle.dark(this)).apply();
+                recreate();
+            } else if (route == 11) {
+                getSharedPreferences("pageforge", MODE_PRIVATE).edit().remove("custom_app_font_path").remove("custom_app_font_name").apply();
+                PageForgeStyle.cycleFontFamily(this);
+                recreate();
+            } else if (route == 12) {
+                pickAppFont();
+            } else if (route == 13) {
+                getSharedPreferences("pageforge", MODE_PRIVATE).edit().putBoolean("dark_mode", false).putFloat("font_scale", 1f)
+                        .putString("font_family", "hubhead").remove("custom_app_font_path").remove("custom_app_font_name").apply();
+                recreate();
+            } else if (route == 14) {
+                startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
+            } else if (route == 15) {
+                UpdateChecker.check(this, true);
+            } else if (route == 16) {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/ABHVIKisAFK/PageForge")));
             }
         });
 
@@ -225,10 +405,10 @@ public class TabletMainActivity extends Activity {
     private TextView text(String value, int size, int color, boolean bold) {
         TextView t = new TextView(this);
         t.setText(value);
-        t.setTextSize(size);
+        t.setTextSize(PageForgeStyle.font(this, size));
         t.setTextColor(color);
         t.setLineSpacing(dp(3), 1f);
-        if (bold) t.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        t.setTypeface(PageForgeStyle.typeface(this, bold ? Typeface.BOLD : Typeface.NORMAL));
         return t;
     }
 
