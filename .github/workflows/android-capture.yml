@@ -11,6 +11,7 @@ on:
   push:
     branches:
       - main
+      - feature/tablet-edition
       - "cleanup/**"
       - feature/android-mediaprojection-capture
       - fix/ocr-progress-cancel-reliability
