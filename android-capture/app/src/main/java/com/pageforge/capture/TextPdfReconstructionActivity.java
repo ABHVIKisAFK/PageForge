@@ -334,42 +334,30 @@ public class TextPdfReconstructionActivity extends Activity {
     }
 
     private CharSequence buildPreview(String source) {
-        SpannableStringBuilder out=new SpannableStringBuilder();
-        StringBuilder paragraph=new StringBuilder();
-        java.util.HashSet<String> seen=new java.util.HashSet<>();
-        for(String raw:normalizeSource(source).split("\\n",-1)) {
-            String line=raw.replaceAll("\\s+"," ").trim();
-            if(line.isEmpty()||line.matches("(?i)^\\[\\s*page\\s*\\d+\\s*\\]$")) {
-                appendPreviewParagraph(out,paragraph); continue;
-            }
-            if(isLayoutNoise(line,seen))continue;
-            if(isLayoutCallout(line)||isLayoutCaption(line)||isLayoutHeading(line)) {
-                appendPreviewParagraph(out,paragraph);
-                int st=out.length(); out.append(formatMath(line)).append("\n");
-                if(isLayoutHeading(line)) {
-                    out.setSpan(new StyleSpan(Typeface.BOLD),st,out.length()-1,0);
-                    out.setSpan(new ForegroundColorSpan(0xffe66725),st,out.length()-1,0);
-                    out.setSpan(new RelativeSizeSpan(1.12f),st,out.length()-1,0);
-                } else if(isLayoutCallout(line)) {
-                    out.setSpan(new StyleSpan(Typeface.BOLD),st,out.length()-1,0);
-                    out.setSpan(new ForegroundColorSpan(0xffa9471d),st,out.length()-1,0);
-                } else {
-                    out.setSpan(new StyleSpan(Typeface.ITALIC),st,out.length()-1,0);
-                    out.setSpan(new RelativeSizeSpan(0.9f),st,out.length()-1,0);
-                }
+        SpannableStringBuilder out = new SpannableStringBuilder();
+        for (LayoutBlock block : parseLayoutBlocks(source)) {
+            String value = formatMath(block.text);
+            int start = out.length();
+            if (block.type == BLOCK_HEADING) {
+                out.append(value).append("\n");
+                out.setSpan(new StyleSpan(Typeface.BOLD), start, out.length() - 1, 0);
+                out.setSpan(new ForegroundColorSpan(0xffe66725), start, out.length() - 1, 0);
+                out.setSpan(new RelativeSizeSpan(1.18f), start, out.length() - 1, 0);
+                out.append("\n");
+            } else if (block.type == BLOCK_CALLOUT) {
+                out.append(block.title.toUpperCase(Locale.ROOT)).append("\n");
+                out.setSpan(new StyleSpan(Typeface.BOLD), start, out.length() - 1, 0);
+                out.setSpan(new ForegroundColorSpan(0xffa9471d), start, out.length() - 1, 0);
+                out.append(value).append("\n\n");
+            } else if (block.type == BLOCK_CAPTION) {
+                out.append(value).append("\n");
+                out.setSpan(new StyleSpan(Typeface.ITALIC), start, out.length() - 1, 0);
+                out.setSpan(new RelativeSizeSpan(0.9f), start, out.length() - 1, 0);
             } else {
-                if(paragraph.length()>0)paragraph.append(" ");
-                paragraph.append(line);
+                out.append(value).append("\n\n");
             }
         }
-        appendPreviewParagraph(out,paragraph);
         return out;
-    }
-
-    private void appendPreviewParagraph(SpannableStringBuilder out,StringBuilder paragraph) {
-        String value=paragraph.toString().trim();
-        if(!value.isEmpty())out.append(formatMath(value)).append("\n\n");
-        paragraph.setLength(0);
     }
 
     private void export(String source) {
@@ -438,58 +426,114 @@ public class TextPdfReconstructionActivity extends Activity {
     }
 
 
-    private static final int BLOCK_PARAGRAPH=0, BLOCK_HEADING=1, BLOCK_CAPTION=2, BLOCK_CALLOUT=3;
+    private static final int BLOCK_PARAGRAPH=0, BLOCK_HEADING=1, BLOCK_CAPTION=2, BLOCK_CALLOUT=3, BLOCK_LIST=4;
     private static final class LayoutBlock {
         int type; String title; String text;
         LayoutBlock(int t,String h,String v){type=t;title=h;text=v;}
     }
 
-    // Join wrapped OCR lines into paragraphs and rebuild common textbook structures.
-    private void renderStructuredDocument(String source,PdfComposer c,Paint body,Paint heading,Paint equation) {
-        java.util.ArrayList<LayoutBlock> blocks=new java.util.ArrayList<>();
-        StringBuilder paragraph=new StringBuilder(), callout=new StringBuilder();
-        String calloutTitle=null;
-        java.util.HashSet<String> seen=new java.util.HashSet<>();
-        for(String raw:normalizeSource(source).split("\\n",-1)) {
-            String s=raw.replaceAll("\\s+"," ").trim();
-            if(s.isEmpty()){flushParagraph(blocks,paragraph);continue;}
-            if(s.matches("(?i)^\\[\\s*page\\s*\\d+\\s*\\]$")) {
-                flushParagraph(blocks,paragraph); flushCallout(blocks,calloutTitle,callout); calloutTitle=null; continue;
+    // Shared by the tablet preview and PDF export so both show the same structure.
+    private java.util.ArrayList<LayoutBlock> parseLayoutBlocks(String source) {
+        java.util.ArrayList<LayoutBlock> blocks = new java.util.ArrayList<>();
+        StringBuilder paragraph = new StringBuilder(), callout = new StringBuilder();
+        String calloutTitle = null;
+        java.util.Set<String> seenBoilerplate = new java.util.HashSet<>();
+        for (String raw : normalizeSource(source).split("\n", -1)) {
+            String s = raw.replaceAll("\\s+", " ").trim();
+            boolean pageMarker = s.matches("(?i)^\\[\\s*page\\s*\\d+\\s*\\]$");
+            if (s.isEmpty() || pageMarker) {
+                flushParagraph(blocks, paragraph);
+                if (pageMarker) {
+                    flushCallout(blocks, calloutTitle, callout);
+                    calloutTitle = null;
+                }
+                continue;
             }
-            if(isLayoutNoise(s,seen)) continue;
-            if(isLayoutCallout(s)) {
-                flushParagraph(blocks,paragraph); flushCallout(blocks,calloutTitle,callout);
-                calloutTitle=s; callout.setLength(0); continue;
+            if (isLayoutNoise(s, seenBoilerplate)) continue;
+            if (isLayoutCallout(s)) {
+                flushParagraph(blocks, paragraph);
+                flushCallout(blocks, calloutTitle, callout);
+                calloutTitle = s;
+                callout.setLength(0);
+                continue;
             }
-            if(isLayoutCaption(s)) {
-                flushParagraph(blocks,paragraph); flushCallout(blocks,calloutTitle,callout); calloutTitle=null;
-                blocks.add(new LayoutBlock(BLOCK_CAPTION,"",s)); continue;
+            if (isLayoutCaption(s)) {
+                flushParagraph(blocks, paragraph);
+                flushCallout(blocks, calloutTitle, callout);
+                calloutTitle = null;
+                blocks.add(new LayoutBlock(BLOCK_CAPTION, "", s));
+                continue;
             }
-            if(isLayoutHeading(s)) {
-                flushParagraph(blocks,paragraph); flushCallout(blocks,calloutTitle,callout); calloutTitle=null;
-                blocks.add(new LayoutBlock(BLOCK_HEADING,"",s)); continue;
+            if (isListItem(s)) {
+                flushParagraph(blocks, paragraph);
+                flushCallout(blocks, calloutTitle, callout);
+                calloutTitle = null;
+                blocks.add(new LayoutBlock(BLOCK_LIST, "", normaliseListMarker(s)));
+                continue;
             }
-            if(calloutTitle!=null) { if(callout.length()>0)callout.append(" "); callout.append(s); }
-            else { if(paragraph.length()>0)paragraph.append(" "); paragraph.append(s); }
+            if (isLayoutHeading(s)) {
+                flushParagraph(blocks, paragraph);
+                flushCallout(blocks, calloutTitle, callout);
+                calloutTitle = null;
+                blocks.add(new LayoutBlock(BLOCK_HEADING, "", s));
+                continue;
+            }
+            StringBuilder target = calloutTitle != null ? callout : paragraph;
+            // If OCR removed blank lines, split at a clear sentence boundary rather
+            // than merging an entire page into one paragraph.
+            if (target.length() > 0 && endsSentence(target.toString()) && startsNewSentence(s)) {
+                if (calloutTitle != null) flushCallout(blocks, calloutTitle, callout);
+                else flushParagraph(blocks, paragraph);
+                target = calloutTitle != null ? callout : paragraph;
+            }
+            if (target.length() > 0) target.append(" ");
+            target.append(s);
         }
-        flushParagraph(blocks,paragraph); flushCallout(blocks,calloutTitle,callout);
+        flushParagraph(blocks, paragraph);
+        flushCallout(blocks, calloutTitle, callout);
+        return blocks;
+    }
 
-        Paint caption=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private void renderStructuredDocument(String source, PdfComposer c, Paint body, Paint heading, Paint equation) {
+        Paint caption = new Paint(Paint.ANTI_ALIAS_FLAG);
         caption.setColor(0xff686868); caption.setTextSize(8.8f);
-        caption.setTypeface(Typeface.create("serif",Typeface.ITALIC));
-        for(LayoutBlock block:blocks) {
-            if(block.type==BLOCK_HEADING) c.drawHeading(formatMath(block.text),heading);
-            else if(block.type==BLOCK_CAPTION) c.drawCaption(formatMath(block.text),caption);
-            else if(block.type==BLOCK_CALLOUT) c.drawCallout(block.title,formatMath(block.text),body);
-            else c.drawParagraph(formatMath(block.text),body,isEquation(block.text));
+        caption.setTypeface(Typeface.create("serif", Typeface.ITALIC));
+        for (LayoutBlock block : parseLayoutBlocks(source)) {
+            if (block.type == BLOCK_HEADING) c.drawHeading(formatMath(block.text), heading);
+            else if (block.type == BLOCK_CAPTION) c.drawCaption(formatMath(block.text), caption);
+            else if (block.type == BLOCK_CALLOUT) c.drawCallout(block.title, formatMath(block.text), body);
+            else if (block.type == BLOCK_LIST) c.drawParagraph(formatMath(block.text), body, false);
+            else c.drawParagraph(formatMath(block.text), body, isEquation(block.text));
         }
     }
 
-    private static void flushParagraph(java.util.List<LayoutBlock> out,StringBuilder text) {
-        String s=text.toString().trim(); if(!s.isEmpty())out.add(new LayoutBlock(BLOCK_PARAGRAPH,"",s)); text.setLength(0);
+    private static boolean endsSentence(String value) {
+        return value.trim().matches("(?s).*[.!?][\\\"'”’)]*$");
     }
-    private static void flushCallout(java.util.List<LayoutBlock> out,String title,StringBuilder text) {
-        if(title!=null){out.add(new LayoutBlock(BLOCK_CALLOUT,title,text.toString().trim()));text.setLength(0);}
+    private static boolean startsNewSentence(String value) {
+        String s = value.trim();
+        return !s.isEmpty() && (Character.isUpperCase(s.charAt(0)) || s.matches("^[“\\\"'‘(].*"));
+    }
+    private static boolean isListItem(String s) {
+        return s.matches("^(?:[•●▪◦‣]|[-*])\\s+.+")
+            || s.matches("^\\(?\\d{1,2}[.)]\\s+.+")
+            || s.matches("^[a-zA-Z][.)]\\s+.+");
+    }
+    private static String normaliseListMarker(String s) {
+        String value = s.trim();
+        if (value.matches("^(?:[-*])\\s+.*")) return "• " + value.substring(2).trim();
+        return value;
+    }
+    private static void flushParagraph(java.util.List<LayoutBlock> out, StringBuilder text) {
+        String s = text.toString().trim();
+        if (!s.isEmpty()) out.add(new LayoutBlock(BLOCK_PARAGRAPH, "", s));
+        text.setLength(0);
+    }
+    private static void flushCallout(java.util.List<LayoutBlock> out, String title, StringBuilder text) {
+        if (title != null) {
+            out.add(new LayoutBlock(BLOCK_CALLOUT, title, text.toString().trim()));
+            text.setLength(0);
+        }
     }
     private static boolean isLayoutCallout(String s) {
         return s.matches("(?i)^(new words|activity|discuss|source(?:\\s+[a-z0-9]+)?|some important dates|did you know)$");
@@ -498,20 +542,21 @@ public class TextPdfReconstructionActivity extends Activity {
         return s.matches("(?i)^(fig(?:ure)?\\.?|map)\\s*\\d+\\s*[-:–].*");
     }
     private static boolean isLayoutHeading(String s) {
-        if(s.matches("^#{1,6}\\s+.*")||s.matches("(?i)^chapter\\s+[0-9ivxl]+.*"))return true;
-        if(s.matches("^\\d+(?:\\.\\d+)*\\s+.{3,100}$"))return true;
-        if(s.length()<=90&&s.equals(s.toUpperCase(Locale.ROOT))&&s.matches(".*[A-Z].*")&&s.split("\\s+").length<=9)return true;
-        return s.length()<=86&&s.matches("^[A-Z][a-z]+(?:\\s+(?:[A-Z][a-z]+|of|the|and|in|on|for|to|a|an|by|with)){1,10}$");
+        if (s.matches("^#{1,6}\\s+.*") || s.matches("(?i)^chapter\\s+[0-9ivxl]+(?:\\s*[:.-].*|\\s+.*)?$")) return true;
+        if (s.matches("^\\d+(?:\\.\\d+){1,3}\\s+.{3,100}$")) return true;
+        if (s.length() <= 76 && !s.matches(".*[.!?].*")
+            && s.equals(s.toUpperCase(Locale.ROOT)) && s.matches(".*[A-Z].*")
+            && s.split("\\s+").length <= 9) return true;
+        return s.length() <= 62 && !s.matches(".*[.!?].*")
+            && s.split("\\s+").length <= 7
+            && s.matches("^[A-Z][a-zA-Z0-9’'&(),:-]*(?:\\s+(?:[A-Z][a-zA-Z0-9’'&(),:-]*|of|the|and|in|on|for|to|a|an|by|with|from|into)){1,6}$");
     }
-    private static boolean isLayoutNoise(String s,java.util.Set<String> seen) {
-        String k=s.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9 ]","").replaceAll("\\s+"," ").trim();
-        if(k.isEmpty())return true;
-        if(k.matches("\\d{1,2}")||k.matches("\\d{4,6}ch\\d{2}")||k.matches("(?i)^reprint 20\\d{2}[-–]\\d{2}$")||
-           k.matches("(?i)^©?\\s*ncert$")||k.equals("not to be republished")||k.matches("(?i)^chapter [ivx0-9]+$")||
-           k.equals("india and the contemporary world")||k.equals("nationalism in europe")||k.equals("ablishe")||k.equals("to"))return true;
-        if(k.length()<=2)return true;
-        if(seen.contains(k))return true;
-        seen.add(k); return false;
+    private static boolean isLayoutNoise(String s, java.util.Set<String> ignored) {
+        String k = s.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9 ]", "").replaceAll("\\s+", " ").trim();
+        return k.isEmpty() || k.matches("\\d{4,6}ch\\d{2}")
+            || k.matches("(?i)^reprint 20\\d{2}[-–]\\d{2}$")
+            || k.matches("(?i)^©?\\s*ncert$")
+            || k.equals("not to be republished");
     }
 
     private final class PdfComposer {
