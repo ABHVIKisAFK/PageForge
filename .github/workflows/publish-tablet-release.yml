@@ -21,7 +21,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh run download 51787273066 \
+          gh run download 51787789083 \
             --repo "${GITHUB_REPOSITORY}" \
             --name pageforge-tablet-signed-apk \
             --dir tablet-artifact
@@ -36,10 +36,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release create tablet-2026.12.25-v2 \
+          gh release create tablet-2026.12.25-v3 \
             PageForge-tablet-signed.apk \
             PageForge-tablet-signed.apk.sha256 \
             --repo "${GITHUB_REPOSITORY}" \
             --target "${GITHUB_SHA}" \
-            --title "PageForge Tablet 2026.12.25 v2" \
-            --notes "Signed PageForge tablet edition with restored mobile settings and Hubhead typography. This is a permanent release download, not a temporary Actions artifact. Package: com.pageforge.capture.tablet. SHA-256 checksum is attached."
+            --title "PageForge Tablet 2026.12.25 v3" \
+            --notes "Signed PageForge tablet edition with restored mobile settings, Hubhead typography and versionCode 30. This is a permanent release download, not a temporary Actions artifact. Package: com.pageforge.capture.tablet. SHA-256 checksum is attached."
