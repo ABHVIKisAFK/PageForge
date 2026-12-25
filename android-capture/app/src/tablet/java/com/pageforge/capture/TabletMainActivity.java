@@ -167,6 +167,10 @@ public class TabletMainActivity extends Activity {
         } else {
             buildSettings();
         }
+
+        // Use the same motion system as the mobile screens after the full
+        // tablet page has been assembled, including when switching tabs.
+        PageForgeMotion.apply(root);
     }
 
     /** Mirrors every preference and maintenance control in the mobile edition. */
