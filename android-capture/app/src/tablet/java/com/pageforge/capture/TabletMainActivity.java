@@ -140,8 +140,7 @@ public class TabletMainActivity extends Activity {
         if (selected == 0) {
             addCard("OCR WORKSPACE", "Recognise text from PDFs and images, then reconstruct or export it.",
                     "Open OCR", OcrActivity.class);
-            addCard("EXTRACTION VIA PILL", "Start the floating extraction controls directly from this tablet workspace. Confirm permission, enable the pill, then use it over your document viewer.",
-                    "Set up extraction pill", null, 17);
+            buildHomeExtractionPill();
             addCard("AI READER", "Import a PDF and ask questions about the document.",
                     "Open AI Reader", AiReaderActivity.class);
             addCard("DOCUMENT LIBRARY", "Browse saved PDFs, extracted text and captured pages.",
@@ -170,12 +169,6 @@ public class TabletMainActivity extends Activity {
             buildSettings();
         }
 
-        // Rebind tablet interactions and animate the newly rendered workspace.
-        PageForgeMotion.apply(root);
-        root.setAlpha(0f);
-        root.setTranslationY(dp(14));
-        root.animate().alpha(1f).translationY(0f).setStartDelay(25).setDuration(320)
-                .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
     }
 
     /** Mirrors every preference and maintenance control in the mobile edition. */
@@ -208,6 +201,30 @@ public class TabletMainActivity extends Activity {
         LinearLayout.LayoutParams noteParams = new LinearLayout.LayoutParams(-1, -2);
         noteParams.topMargin = dp(8);
         page.addView(note, noteParams);
+    }
+
+    /** Home-screen shortcut that enables the extraction pill without opening another tab. */
+    private void buildHomeExtractionPill() {
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(21), dp(15), dp(21), dp(13));
+        panel.setBackground(round(surface(), 19));
+        TextView tag = text("EXTRACTION PERMISSION", 11, ORANGE, true);
+        tag.setLetterSpacing(0.08f);
+        panel.addView(tag);
+        extractionPermissionCheck = new CheckBox(this);
+        extractionPermissionCheck.setText("I own this document or have permission to capture and reproduce it.");
+        extractionPermissionCheck.setTextColor(ink());
+        extractionPermissionCheck.setButtonTintList(ColorStateList.valueOf(ORANGE));
+        LinearLayout.LayoutParams checkParams = new LinearLayout.LayoutParams(-1, -2);
+        checkParams.topMargin = dp(7);
+        panel.addView(extractionPermissionCheck, checkParams);
+        LinearLayout.LayoutParams panelParams = new LinearLayout.LayoutParams(-1, -2);
+        panelParams.bottomMargin = dp(15);
+        page.addView(panel, panelParams);
+        addCard("EXTRACTION VIA PILL",
+                "Enable the floating extraction control from Home. Once enabled, open your document viewer and tap Extract on the pill.",
+                "Enable extraction pill", null, 18);
     }
 
     /** Dedicated tablet-native setup for the floating extraction pill. */
