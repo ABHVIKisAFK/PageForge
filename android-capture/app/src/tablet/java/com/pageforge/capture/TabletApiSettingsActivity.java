@@ -34,7 +34,7 @@ public class TabletApiSettingsActivity extends Activity {
         scroll.addView(frame, new ScrollView.LayoutParams(-1, -2));
         frame.addView(root, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
         frame.addOnLayoutChangeListener((v,l,t,rr,b,ol,ot,orr,ob) -> {
-            int width = Math.min(rr - l, dp(980));
+            int width = Math.min(rr - l, dp(1280));
             FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) root.getLayoutParams();
             if (lp.width != width) { lp.width = width; lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL; root.setLayoutParams(lp); }
         });
@@ -43,13 +43,26 @@ public class TabletApiSettingsActivity extends Activity {
         root.addView(text("Configure AI Reader and OCR separately. Requests go directly from this device to the provider you select.", 15, false), params(0, 12));
         root.addView(text("Keys are encrypted with Android Keystore and stored only on this device. Never share your keys.", 13, false), params(0, 22));
 
-        root.addView(section("AI PROVIDER"), params(0, 7));
+        // Tablet-native provider workspace: AI and OCR are presented side by side.
+        LinearLayout providerColumns = new LinearLayout(this);
+        providerColumns.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout aiColumn = new LinearLayout(this);
+        aiColumn.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout ocrColumn = new LinearLayout(this);
+        ocrColumn.setOrientation(LinearLayout.VERTICAL);
+        providerColumns.addView(aiColumn, new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout.LayoutParams ocrColumnParams = new LinearLayout.LayoutParams(0, -2, 1f);
+        ocrColumnParams.leftMargin = dp(22);
+        providerColumns.addView(ocrColumn, ocrColumnParams);
+        root.addView(providerColumns, params(0, 12));
+
+        aiColumn.addView(section("AI PROVIDER"), params(0, 7));
         aiProviders = new RadioGroup(this); aiProviders.setOrientation(RadioGroup.VERTICAL);
         addRadio(aiProviders, "Groq", "groq"); addRadio(aiProviders, "Gemini", "gemini");
         addRadio(aiProviders, "Custom OpenAI-compatible API", "custom");
-        root.addView(aiProviders, params(0, 8));
-        geminiAi = keyField("Gemini API key (AI Reader only)", "gemini_ai_key"); root.addView(geminiAi, params(0, 8));
-        groq = keyField("Groq API key", "groq_key"); root.addView(groq, params(0, 8));
+        aiColumn.addView(aiProviders, params(0, 8));
+        geminiAi = keyField("Gemini API key (AI Reader only)", "gemini_ai_key"); aiColumn.addView(geminiAi, params(0, 8));
+        groq = keyField("Groq API key", "groq_key"); aiColumn.addView(groq, params(0, 8));
         customAiEndpoint = field("Custom AI endpoint URL", prefs.getString("custom_ai_endpoint", ""));
         customAiModel = field("Model name (from your provider)", prefs.getString("custom_ai_model", ""));
         customAiKey = keyField("Custom AI API key", "custom_ai_key");
@@ -68,28 +81,28 @@ public class TabletApiSettingsActivity extends Activity {
                 }
             }
         });
-        root.addView(aiPreset, params(0, 7));
-        root.addView(customAiEndpoint, params(0, 7)); root.addView(customAiModel, params(0, 7)); root.addView(customAiKey, params(0, 7));
-        root.addView(text("Quick presets cover common OpenAI-compatible providers. Choose the exact model ID shown in your provider dashboard. Other providers must support the OpenAI Chat Completions request format and Bearer API-key authentication.", 12, false), params(0, 8));
+        aiColumn.addView(aiPreset, params(0, 7));
+        aiColumn.addView(customAiEndpoint, params(0, 7)); aiColumn.addView(customAiModel, params(0, 7)); aiColumn.addView(customAiKey, params(0, 7));
+        aiColumn.addView(text("Quick presets cover common OpenAI-compatible providers. Choose the exact model ID shown in your provider dashboard. Other providers must support the OpenAI Chat Completions request format and Bearer API-key authentication.", 12, false), params(0, 8));
         setCustomAiVisibility(false);
-        root.addView(linkButton("Get Groq API key", "https://console.groq.com/keys"), params(0, 6));
-        root.addView(linkButton("Get Gemini API key", "https://aistudio.google.com/api-keys"), params(0, 18));
+        aiColumn.addView(linkButton("Get Groq API key", "https://console.groq.com/keys"), params(0, 6));
+        aiColumn.addView(linkButton("Get Gemini API key", "https://aistudio.google.com/api-keys"), params(0, 18));
 
-        root.addView(section("OCR PROVIDER"), params(0, 7));
+        ocrColumn.addView(section("OCR PROVIDER"), params(0, 7));
         ocrProviders = new RadioGroup(this); ocrProviders.setOrientation(RadioGroup.VERTICAL);
         addRadio(ocrProviders, "On-device OCR (private)", "device"); addRadio(ocrProviders, "Gemini Vision OCR", "gemini"); addRadio(ocrProviders, "OCR.space", "ocrspace");
         addRadio(ocrProviders, "Custom OpenAI-compatible Vision API", "custom");
-        root.addView(ocrProviders, params(0, 8));
-        geminiOcr = keyField("Gemini API key (OCR only)", "gemini_ocr_key"); root.addView(geminiOcr, params(0, 8));
-        ocrSpace = keyField("OCR.space API key", "ocrspace_key"); root.addView(ocrSpace, params(0, 8));
+        ocrColumn.addView(ocrProviders, params(0, 8));
+        geminiOcr = keyField("Gemini API key (OCR only)", "gemini_ocr_key"); ocrColumn.addView(geminiOcr, params(0, 8));
+        ocrSpace = keyField("OCR.space API key", "ocrspace_key"); ocrColumn.addView(ocrSpace, params(0, 8));
         customOcrEndpoint = field("Custom OCR endpoint URL", prefs.getString("custom_ocr_endpoint", ""));
         customOcrModel = field("Vision model name (from your provider)", prefs.getString("custom_ocr_model", ""));
         customOcrKey = keyField("Custom OCR API key", "custom_ocr_key");
-        root.addView(customOcrEndpoint, params(0, 7)); root.addView(customOcrModel, params(0, 7)); root.addView(customOcrKey, params(0, 7));
-        root.addView(text("Custom OCR requires an OpenAI-compatible vision model that accepts image_url inputs. Text-only models will not work. Providers with a different image format or authentication need a dedicated adapter.", 12, false), params(0, 8));
+        ocrColumn.addView(customOcrEndpoint, params(0, 7)); ocrColumn.addView(customOcrModel, params(0, 7)); ocrColumn.addView(customOcrKey, params(0, 7));
+        ocrColumn.addView(text("Custom OCR requires an OpenAI-compatible vision model that accepts image_url inputs. Text-only models will not work. Providers with a different image format or authentication need a dedicated adapter.", 12, false), params(0, 8));
         setCustomOcrVisibility(false);
-        root.addView(linkButton("Get OCR.space API key", "https://ocr.space/ocrapi"), params(0, 18));
-        root.addView(text("On-device OCR keeps page images on your phone. Online OCR providers receive page images directly using the API key you supply.", 12, false), params(0, 18));
+        ocrColumn.addView(linkButton("Get OCR.space API key", "https://ocr.space/ocrapi"), params(0, 18));
+        ocrColumn.addView(text("On-device OCR keeps page images on your phone. Online OCR providers receive page images directly using the API key you supply.", 12, false), params(0, 18));
 
         aiWebsite = field("Optional AI provider website URL", prefs.getString("custom_ai_website", ""));
         ocrWebsite = field("Optional OCR provider website URL", prefs.getString("custom_ocr_website", ""));
