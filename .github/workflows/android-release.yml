@@ -7,6 +7,7 @@ on:
       - main
     paths:
       - android-capture/app/build.gradle
+      - README.md
 
 permissions:
   contents: write
@@ -16,7 +17,32 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  label-existing-phone-releases:
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Mark existing signed phone releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release list --repo "${GITHUB_REPOSITORY}" --limit 100 --json tagName,isPrerelease --jq '.[] | select(.tagName | test("^v[0-9]")) | select(.isPrerelease == false) | .tagName' |
+          while IFS= read -r TAG; do
+            [ -n "$TAG" ] || continue
+            VERSION="${TAG#v}"
+            BODY="$(gh release view "$TAG" --repo "${GITHUB_REPOSITORY}" --json body --jq '.body')"
+            if ! printf '%s' "$BODY" | grep -Fq 'Phone edition'; then
+              BODY="${BODY}
+
+          Phone edition. Package: com.pageforge.capture. Tablet APKs are published separately."
+            fi
+            gh release edit "$TAG" --repo "${GITHUB_REPOSITORY}" \
+              --title "PageForge Phone ${VERSION}" \
+              --notes "$BODY"
+          done
+
   release:
+    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.modified, 'android-capture/app/build.gradle') }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
