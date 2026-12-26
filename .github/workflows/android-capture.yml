@@ -11,6 +11,7 @@ on:
   push:
     branches:
       - main
+      - feature/tablet-edition
       - "cleanup/**"
       - feature/android-mediaprojection-capture
       - fix/ocr-progress-cancel-reliability
@@ -56,7 +57,7 @@ jobs:
         run: |
           for attempt in 1 2 3; do
             echo "Gradle build attempt ${attempt}/3"
-            if gradle -p android-capture assembleDebug --no-daemon; then
+            if gradle -p android-capture assembleMobileDebug assembleTabletDebug --no-daemon; then
               exit 0
             fi
             if [ "${attempt}" -lt 3 ]; then
@@ -69,7 +70,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          APK="android-capture/app/build/outputs/apk/debug/app-debug.apk"
+          APK="android-capture/app/build/outputs/apk/mobile/debug/app-mobile-debug.apk"
           test -s "$APK"
           APK_SIZE="$(stat -c%s "$APK")"
           echo "Built APK size: ${APK_SIZE} bytes"
@@ -121,7 +122,33 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: pageforge-capture-debug-apk
-          path: android-capture/app/build/outputs/apk/debug/app-debug.apk
+          path: android-capture/app/build/outputs/apk/mobile/debug/app-mobile-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Validate tablet APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="android-capture/app/build/outputs/apk/tablet/debug/app-tablet-debug.apk"
+          test -s "$APK"
+          unzip -t "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
+          printf '%s\\n' "$BADGING" | grep -F "package: name='com.pageforge.capture.tablet'" >/dev/null
+          echo "Tablet APK validation passed: $(stat -c%s "$APK") bytes"
+      - name: Upload mobile APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: pageforge-mobile-debug-apk
+          path: android-capture/app/build/outputs/apk/mobile/debug/app-mobile-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload tablet APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: pageforge-tablet-debug-apk
+          path: android-capture/app/build/outputs/apk/tablet/debug/app-tablet-debug.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -132,7 +159,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          APK="android-capture/app/build/outputs/apk/debug/app-debug.apk"
+          APK="android-capture/app/build/outputs/apk/mobile/debug/app-mobile-debug.apk"
           VERSION="$(sed -nE 's/.*versionName "([^"]+)".*/\1/p' android-capture/app/build.gradle)"
           TAG="preview-v${VERSION}"
           cp "$APK" "PageForge-${VERSION}-preview-unsigned.apk"
