@@ -186,13 +186,15 @@ public class PillService extends Service {
         Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 ? new Notification.Builder(this, CHANNEL_ID)
                 : new Notification.Builder(this);
-        return builder.setSmallIcon(android.R.drawable.ic_menu_view)
+        builder.setSmallIcon(android.R.drawable.ic_menu_view)
                 .setContentTitle("PageForge floating pill is enabled")
                 .setContentText(capturing ? "Capture is running. Tap Stop when finished."
                         : "Tap Extract on the floating pill to start capture.")
-                .setContentIntent(pending)
-                .setOngoing(true)
-                .build();
+                .setOngoing(true);
+        // Keep the phone notification behavior unchanged. The tablet pill's
+        // notification is status-only and must not offer an Open PageForge action.
+        if (!getPackageName().endsWith(".tablet")) builder.setContentIntent(pending);
+        return builder.build();
     }
 
     private Typeface appFont(boolean bold) {
