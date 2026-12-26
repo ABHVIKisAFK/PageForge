@@ -159,7 +159,7 @@ public class TabletMainActivity extends Activity {
             addCard("AI READER", "Import PDFs directly or work with text already extracted by PageForge.",
                     "Open AI Reader", AiReaderActivity.class);
             addCard("API PROVIDERS", "Manage the AI Reader provider key in PageForge settings.",
-                    "Manage API keys", ApiSettingsActivity.class);
+                    "Manage API keys", TabletApiSettingsActivity.class);
         } else if (selected == 4) {
             addCard("PHOTO TO PDF", "Select multiple images, arrange them and export one PDF.",
                     "Choose photos", PhotoToPdfActivity.class);
@@ -197,7 +197,7 @@ public class TabletMainActivity extends Activity {
         addCard("DISPLAY OVER OTHER APPS", "Required for the floating PageForge capture controls.",
                 "Overlay permission", null, 14);
         addCard("API KEYS & PROVIDERS", "Manage Groq, Gemini, OCR.space and custom compatible providers. Keys are encrypted on this device.",
-                "Manage API settings", ApiSettingsActivity.class);
+                "Manage API settings", TabletApiSettingsActivity.class);
         addCard("AI READER", "Open the document assistant and ask questions about your PDFs.",
                 "Open AI Reader", AiReaderActivity.class);
         addCard("APP UPDATES", "Check GitHub for the latest signed PageForge release. Updates are verified against the app signing key.",
