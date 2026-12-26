@@ -1,6 +1,9 @@
 package com.pageforge.capture;
 
 import android.app.Activity;
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.database.Cursor;
@@ -22,6 +25,7 @@ import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -39,6 +43,7 @@ public class TabletMainActivity extends Activity {
     private int cardsInRow;
     private int cardsPerRow = 1;
     private int selected = 0;
+    private CheckBox extractionPermissionCheck;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -135,8 +140,8 @@ public class TabletMainActivity extends Activity {
         if (selected == 0) {
             addCard("OCR WORKSPACE", "Recognise text from PDFs and images, then reconstruct or export it.",
                     "Open OCR", OcrActivity.class);
-            addCard("CAPTURE", "Open PageForge's capture controls and accessibility setup.",
-                    "Open PageForge controls", MainActivity.class);
+            addCard("EXTRACTION VIA PILL", "Start the floating extraction controls directly from this tablet workspace. Confirm permission, enable the pill, then use it over your document viewer.",
+                    "Set up extraction pill", null, 17);
             addCard("AI READER", "Import a PDF and ask questions about the document.",
                     "Open AI Reader", AiReaderActivity.class);
             addCard("DOCUMENT LIBRARY", "Browse saved PDFs, extracted text and captured pages.",
@@ -144,10 +149,7 @@ public class TabletMainActivity extends Activity {
             addCard("PHOTOS TO PDF", "Combine selected images into a single PDF.",
                     "Open converter", PhotoToPdfActivity.class);
         } else if (selected == 1) {
-            addCard("CAPTURE CONTROLS", "Use the existing PageForge capture controls. This tablet edition does not replace or modify the scrolling service.",
-                    "Open PageForge controls", MainActivity.class);
-            addCard("ACCESSIBILITY SETUP", "If automatic scrolling is not enabled yet, manage PageForge's accessibility permission in Android settings.",
-                    "Open accessibility settings", null, 2);
+            buildExtractionPill();
         } else if (selected == 2) {
             addCard("OCR", "Use the same OCR engine, local processing options and saved settings as the mobile edition.",
                     "Open OCR", OcrActivity.class);
@@ -168,9 +170,12 @@ public class TabletMainActivity extends Activity {
             buildSettings();
         }
 
-        // Use the same motion system as the mobile screens after the full
-        // tablet page has been assembled, including when switching tabs.
+        // Rebind tablet interactions and animate the newly rendered workspace.
         PageForgeMotion.apply(root);
+        root.setAlpha(0f);
+        root.setTranslationY(dp(14));
+        root.animate().alpha(1f).translationY(0f).setStartDelay(25).setDuration(320)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
     }
 
     /** Mirrors every preference and maintenance control in the mobile edition. */
@@ -203,6 +208,57 @@ public class TabletMainActivity extends Activity {
         LinearLayout.LayoutParams noteParams = new LinearLayout.LayoutParams(-1, -2);
         noteParams.topMargin = dp(8);
         page.addView(note, noteParams);
+    }
+
+    /** Dedicated tablet-native setup for the floating extraction pill. */
+    private void buildExtractionPill() {
+        addCard("EXTRACTION VIA PILL", "The floating pill works over a document viewer. Enable it here, then open the document you are authorised to capture.", "Enable extraction pill", null, 18);
+        addCard("AUTO-SCROLL ACCESS", "Automatic scrolling requires PageForge's accessibility service to be enabled in Android settings.", "Open accessibility settings", null, 2);
+        addCard("BACKGROUND BATTERY ACCESS", "For reliable background capture, allow unrestricted battery use and enable Autostart if Android provides it.", "Open app settings", null, 3);
+        addCard("STOP AND REMOVE PILL", "Stop an active capture and remove the floating PageForge control from the screen.", "Stop and remove pill", null, 19);
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(21), dp(19), dp(21), dp(18));
+        panel.setBackground(round(surface(), 19));
+        TextView tag = text("PERMISSION CONFIRMATION", 11, ORANGE, true);
+        tag.setLetterSpacing(0.08f);
+        panel.addView(tag);
+        extractionPermissionCheck = new CheckBox(this);
+        extractionPermissionCheck.setText("I own this document or have permission to capture and reproduce it.");
+        extractionPermissionCheck.setTextColor(ink());
+        extractionPermissionCheck.setButtonTintList(ColorStateList.valueOf(ORANGE));
+        LinearLayout.LayoutParams checkParams = new LinearLayout.LayoutParams(-1, -2);
+        checkParams.topMargin = dp(10);
+        panel.addView(extractionPermissionCheck, checkParams);
+        LinearLayout.LayoutParams panelParams = new LinearLayout.LayoutParams(-1, -2);
+        panelParams.bottomMargin = dp(15);
+        page.addView(panel, 0, panelParams);
+    }
+
+    private void enableExtractionPill() {
+        if (extractionPermissionCheck == null || !extractionPermissionCheck.isChecked()) {
+            Toast.makeText(this, "Confirm that you have permission to reproduce this document.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        getSharedPreferences("pageforge", MODE_PRIVATE).edit().putBoolean("authorized_use_confirmed", true).apply();
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 4202);
+            return;
+        }
+        if (!Settings.canDrawOverlays(this)) {
+            startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
+            return;
+        }
+        Intent service = new Intent(this, PillService.class);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(service); else startService(service);
+        Toast.makeText(this, "PageForge extraction pill enabled", Toast.LENGTH_SHORT).show();
+    }
+
+    private void stopAndRemovePill() {
+        Intent stop = new Intent(this, CaptureService.class);
+        stop.setAction(CaptureService.ACTION_STOP_AND_DISMISS);
+        startService(stop);
+        Toast.makeText(this, "Capture stopped and pill removed.", Toast.LENGTH_SHORT).show();
     }
 
     private String currentFontName() {
@@ -395,6 +451,13 @@ public class TabletMainActivity extends Activity {
                 UpdateChecker.check(this, true);
             } else if (route == 16) {
                 startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/ABHVIKisAFK/PageForge")));
+            } else if (route == 17) {
+                selected = 1;
+                render();
+            } else if (route == 18) {
+                enableExtractionPill();
+            } else if (route == 19) {
+                stopAndRemovePill();
             }
         });
 
