@@ -7,7 +7,6 @@ on:
       - main
     paths:
       - android-capture/app/build.gradle
-      - .github/workflows/android-release.yml
 
 permissions:
   contents: write
