@@ -169,6 +169,10 @@ public class TabletMainActivity extends Activity {
             buildSettings();
         }
 
+        // Restore the shared PageForge motion language on tablet screens.
+        // This animates the content and navigation rail only; capture/OCR flows stay untouched.
+        PageForgeMotion.refresh(page);
+        PageForgeMotion.refresh(rail);
     }
 
     /** Mirrors every preference and maintenance control in the mobile edition. */
