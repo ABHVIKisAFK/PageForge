@@ -1,45 +1,55 @@
 name: Publish signed PageForge tablet APK
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - .github/workflows/publish-tablet-release.yml
-  workflow_dispatch:
+  workflow_run:
+    workflows:
+      - PageForge signed tablet APK
+    types:
+      - completed
+      branches:
+        - feature/tablet-edition
 
 permissions:
   actions: read
   contents: write
 
+concurrency:
+  group: pageforge-tablet-release
+  cancel-in-progress: false
+
 jobs:
   publish-tablet:
+    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'feature/tablet-edition' }}
     runs-on: ubuntu-latest
     steps:
-      - name: Download the verified signed tablet artifact
+      - name: Download the signed tablet APK from its exact build
         env:
           GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ github.event.workflow_run.id }}
         run: |
           set -euo pipefail
-          gh run download 51968353484 \
+          gh run download "$SOURCE_RUN_ID" \
             --repo "${GITHUB_REPOSITORY}" \
             --name pageforge-tablet-signed-apk \
             --dir tablet-artifact
-          APK="$(find tablet-artifact -type f -name '*.apk' -print -quit)"
+          APK="$(find tablet-artifact -type f -name 'PageForge-tablet-signed.apk' -print -quit)"
           test -n "$APK"
           cp "$APK" PageForge-tablet-signed.apk
           test -s PageForge-tablet-signed.apk
           sha256sum PageForge-tablet-signed.apk > PageForge-tablet-signed.apk.sha256
 
-      - name: Publish permanent tablet release
+      - name: Publish an independent tablet release
         env:
           GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
+          SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
-          gh release create tablet-2026.12.26-v1 \
+          TAG="tablet-build-${SOURCE_RUN_NUMBER}"
+          gh release create "$TAG" \
             PageForge-tablet-signed.apk \
             PageForge-tablet-signed.apk.sha256 \
             --repo "${GITHUB_REPOSITORY}" \
-            --target "${GITHUB_SHA}" \
-            --title "PageForge Tablet 2026.12.26 v1" \
-            --notes "Signed PageForge tablet edition. Includes the standalone Extraction via Pill control on Home, removes the Open PageForge notification action on tablet, restores tablet screen and navigation animations, and updates API settings to a wide two-column AI/OCR layout. OCR and reconstruction logic are unchanged. Package: com.pageforge.capture.tablet. SHA-256 checksum is attached."
+            --target "$SOURCE_SHA" \
+            --title "PageForge Tablet build ${SOURCE_RUN_NUMBER}" \
+            --notes "Independent signed PageForge tablet release. Built from feature/tablet-edition at commit $SOURCE_SHA. Phone releases use separate v-prefixed tags and do not replace tablet releases. Package: com.pageforge.capture.tablet. SHA-256 checksum is attached."
