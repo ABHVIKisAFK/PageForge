@@ -1,4 +1,4 @@
-name: PageForge signed Android release
+name: PageForge signed phone APK
 
 on:
   workflow_dispatch:
@@ -125,13 +125,18 @@ jobs:
           cp "$APK" "PageForge-$APP_VERSION.apk"
           sha256sum "PageForge-$APP_VERSION.apk" > "PageForge-$APP_VERSION.sha256"
 
-      - name: Publish installable release
+      - name: Publish installable phone release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.RELEASE_TAG }}
-          name: PageForge ${{ env.APP_VERSION }}
+          name: PageForge Phone ${{ env.APP_VERSION }}
           target_commitish: ${{ github.sha }}
           generate_release_notes: true
+          body: |
+            Signed PageForge phone edition.
+            Package: com.pageforge.capture.
+            This release is for phones. Tablet APKs are published separately in the PageForge Tablet Releases list.
+            SHA-256 checksum is attached.
           draft: false
           prerelease: false
           fail_on_unmatched_files: true
