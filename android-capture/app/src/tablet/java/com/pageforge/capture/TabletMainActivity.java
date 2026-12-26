@@ -465,7 +465,8 @@ public class TabletMainActivity extends Activity {
             } else if (route == 14) {
                 startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
             } else if (route == 15) {
-                UpdateChecker.check(this, true);
+                startActivity(new Intent(Intent.ACTION_VIEW,
+                        Uri.parse("https://github.com/ABHVIKisAFK/PageForge/releases")));
             } else if (route == 16) {
                 startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/ABHVIKisAFK/PageForge")));
             } else if (route == 17) {
