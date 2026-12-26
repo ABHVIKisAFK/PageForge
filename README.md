@@ -8,11 +8,11 @@ PageForge is an Android document workspace for capturing pages you can access, r
 
 ## Download
 
-- **Mobile edition:** Download the signed APK from the [official PageForge Releases page](https://github.com/ABHVIKisAFK/PageForge/releases/latest).
+- **Phone edition:** Download from the [separate PageForge Phone Releases list](https://github.com/ABHVIKisAFK/PageForge/releases?q=Phone).
 - **Tablet edition:** Download from the [separate PageForge Tablet Releases list](https://github.com/ABHVIKisAFK/PageForge/releases?q=tablet). Tablet builds publish independently from mobile builds.
 
 
-Install future mobile updates from the official PageForge Releases page, and tablet updates from the separate [Tablet Releases list](https://github.com/ABHVIKisAFK/PageForge/releases?q=tablet). The two release tracks use separate tags and publishing workflows. Updates must use the same signing key and a higher Android version code.
+Install phone updates from the separate [Phone Releases list](https://github.com/ABHVIKisAFK/PageForge/releases?q=Phone), and tablet updates from the separate [Tablet Releases list](https://github.com/ABHVIKisAFK/PageForge/releases?q=tablet). Phone releases are titled “PageForge Phone”; tablet releases are titled “PageForge Tablet”. The two release tracks use separate publishing workflows. Updates must use the same signing key and a higher Android version code.
 
 ### Installation and Play Protect
 
